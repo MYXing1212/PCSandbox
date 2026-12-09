@@ -84,7 +84,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 | LibTorch | 2.6.0 + cu126 | 可选 | 兜底推理后端 |
 | TensorRT | 10.4 | 可选 | 低延迟后端 |
 | Open3D | 0.20.0（源码编译 `BUILD_PYTORCH_OPS=ON`） | 可选 | LAS/LAZ/E57 读入、第四后端 |
-| CUDA Toolkit | 12.6 | 可选 | 八叉树建树加速（`-gencode` 已含 sm_89） |
+| CUDA Toolkit | 12.6 及以上（实测 12.8.93） | 可选 | 八叉树建树加速（`-gencode` 已含 sm_89） |
 | googletest | 1.16 源码 | 可选（跑测试） | `pcdv_tests` |
 
 必需项缺失时 configure 会直接给出提示：没有 Qt 就跳过 GUI 目标，没有 OpenCV 就关掉深度图读入，没有 ORT/LibTorch 就编桩——**不会因为可选依赖缺失而构建失败**。
@@ -129,10 +129,10 @@ cmake --build --preset win-release
 
 ### 4. 运行
 
-运行时需要 Qt 的 `bin` 目录和算法 DLL 依赖的可选运行时（OpenCV、ORT、LibTorch 的 DLL 已随构建复制到 `out/bin`）：
+运行时需要把 Qt 的 `bin` 和 OpenCV 的 DLL 目录加进 `PATH`（ONNX Runtime、LibTorch 的 DLL 构建时已自动复制到 `out/bin`，OpenCV 未纳入自动部署）：
 
 ```bat
-set PATH=D:\Qt\6.5.3\msvc2019_64\bin;%PATH%
+set PATH=D:\Qt\6.5.3\msvc2019_64\bin;D:\deps\opencv\bin;%PATH%
 out\bin\pcdv.exe
 ```
 
@@ -182,7 +182,7 @@ algorithms/   三个算法 DLL（pcdv_denoise / pcdv_register / pcdv_defect）+ 
 inference/    推理后端抽象（ORT / LibTorch / TensorRT / Open3D-ML）+ 模型注册表 + CUDA 上下文
 algo_sdk/     DLL 契约（C ABI 头文件）+ Provider 加载与注册
 common/       点云、标量场、SE(3)、KD 树、法线估计、指标容器、日志
-io/           点云读写（PLY/PCD/ASCII）、深度图、CSV / OBJ 导出
+io/           点云读写（PLY/PCD/ASCII）、深度图、CSV 指标导出（OBJ 为扩展点）
 models/       模型仓库（manifest + 轻量 ONNX）
 samples/      示例点云
 tests/        gtest 套件
