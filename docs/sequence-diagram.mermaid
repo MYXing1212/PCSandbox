@@ -1,0 +1,93 @@
+%% PCDV 关键时序图（抽取自 docs/ARCHITECTURE.md §8）
+%% ===== 1. 导入点云 → LOD 构建 → 渲染（P0-F-03 / P0-E-01）=====
+sequenceDiagram
+    participant U as 用户
+    participant FPC as FilePageController
+    participant IO as PointCloudIO(Open3D)
+    participant DOC as SceneDocument
+    participant OT as OctreeLod(工作线程)
+    participant VW as GlViewportWidget
+    participant RE as RenderEngine
+    participant SB as StatusBarWidget
+
+    U->>FPC: 导入 PLY（48M 点）
+    FPC->>IO: read(path, progress_cb)
+    IO-->>FPC: PointCloud（xyz/rgb/标量）
+    FPC->>DOC: addPointCloud(entity)
+    DOC->>OT: buildAsync(cloud)（QtConcurrent）
+    DOC-->>VW: entityAdded(entityId)
+    VW->>RE: 创建 RenderObject（初始用包围盒代理绘制）
+    OT-->>DOC: buildDone(octree)
+    DOC-->>VW: attributeChanged → 惰性上传叶节点 VBO
+    OT-->>SB: 进度 0→100%（LOD 构建中）
+    VW->>RE: paintGL（每帧）
+    RE->>OT: selectVisible(camera, budget=8M)
+    RE->>RE: glMultiDrawElementsIndirect
+    RE-->>SB: FPS + 当前渲染点数（HUD 同步）
+
+%% ===== 2. 算法执行（DLL 加载 → 推理 → 进度 → 结果 → 视图刷新）=====
+sequenceDiagram
+    participant U as 用户
+    participant PC as DenoisePageController
+    participant REG as ProviderRegistry
+    participant JR as AlgoJobRunner
+    participant DLL as pcdv_denoise.dll
+    participant INF as InferenceManager/ORT
+    participant DOC as SceneDocument
+    participant VW as ViewportLayoutWidget
+    participant SB as StatusBarWidget
+
+    Note over REG: 启动时已完成：扫描 plugins/ → 校验 ABI → list_algorithms → 下拉框
+    U->>PC: 选算法 DMR-Denoise（AlgorithmParamForm 按 schema 生成表单）
+    U->>PC: 填参数 → 点「去噪推理」
+    PC->>JR: run(AlgoJobRequest)
+    JR->>JR: JsonParam 校验 → 组装 PcdvAlgoRequest
+    JR->>DLL: pcdv_algo_execute(req, out)（QThread 工作线程）
+    DLL->>INF: load(model, GPU→CPU 回退链)
+    INF-->>DLL: session 就绪（backend/device 记录）
+    loop ChunkedRunner 分块（Morton 序，≤250k/块）
+        DLL->>DLL: preprocess → session.run → postprocess
+        DLL-->>JR: progress(ratio, stage)（回调）
+        JR-->>SB: 进度条刷新（queued signal）
+        JR-->>DLL: cancel_flag = 1（用户 Esc/中止按钮）
+        DLL-->>JR: PCDV_ERR_CANCELLED（≤2s，分块边界）
+    end
+    DLL-->>JR: PCDV_OK + PcdvAlgoOutput（out_xyz/metrics_json/log）
+    JR->>DOC: addResult(ResultEntity{algoId, params 快照, metrics})
+    DOC-->>VW: attributeChanged → 属性 SSBO 重传（不动八叉树）
+    DOC-->>U: DB Tree「结果」分组新节点（双视口左原始右结果）
+    JR-->>PC: metrics_json → MetricsContainer（阈值判定 → 达标/超标状态色）
+    JR->>DLL: pcdv_algo_free_output(out)
+
+%% ===== 3. 训练任务（P1-T-01）=====
+sequenceDiagram
+    participant U as 用户
+    participant TD as TrainingDialog
+    participant TM as TrainingManager
+    participant QP as QProcess
+    participant PY as python entry.py
+    participant MR as ModelRegistry
+    participant CB as ConsoleWidget
+
+    U->>TD: 训练此算法 → 数据准备（集划分/合成噪声参数）→ 开始
+    TD->>TM: start(TrainingConfig)
+    TM->>QP: start(python.exe -m pcdv_train.entry, workspace)
+    QP->>PY: argv(workspace, task.json)
+    PY->>PY: dataset_prep（下载/合成加噪）
+    PY-->>QP: stdout JSON-lines: progress/log/metric/heartbeat
+    QP-->>TM: readyReadStandardOutput
+    TM-->>TD: 进度/loss 曲线/日志（queued signal）
+    TM-->>CB: 训练日志转发（分级着色）
+    alt 用户中止
+        U->>TD: 中止
+        TD->>TM: cancel()
+        TM->>QP: stdin {"op":"cancel"}
+        PY-->>QP: 保存 checkpoint → {"type":"done","exit":1}
+        QP-->>TM: finished(exitCode)
+    else 正常完成
+        PY->>PY: export_onnx → models/<algo>/<ver>/ + model.json
+        PY-->>QP: {"type":"done","model_dir":...}
+        QP-->>TM: finished(0)
+        TM->>MR: rescan()
+        MR-->>TD: 新模型已入库 → 算法下拉立即可用（US-04）
+    end

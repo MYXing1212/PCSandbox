@@ -1,0 +1,6 @@
+{
+  "_comment": "GeoTransformer 训练体素尺度（cm）。训练侧 dataset_prep.py 与推理侧 RegisterPreprocess 共用本文件，口径一致（Spec §11 坑 / AC-06）。",
+  "voxel_size_cm": 2.5,
+  "source_dataset": "3DMatch",
+  "note": "工业件尺度与此不一致时，推理侧显式归一并提示用户，不静默出错"
+}

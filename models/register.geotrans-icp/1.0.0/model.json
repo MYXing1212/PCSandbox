@@ -1,0 +1,32 @@
+{
+  "algo_id": "register.geotrans-icp",
+  "version": "1.0.0",
+  "backend": "ort",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": true,
+    "normalize_voxel_cm": 2.5,
+    "input_names": ["points"],
+    "output_names": ["transform"],
+    "notes": "深度配准网络：输入前512点source+后512点target（共1024点），输出( w,x,y,z,tx,ty,tz )刚体变换初值，随后 ICP 精配。合成数据训练，仅证明链路，工业精度需重训。"
+  },
+  "metrics_def": [
+    { "key": "rmse", "unit": "mm", "threshold": 5.0, "higher_is_better": false, "label": "RMSE" },
+    { "key": "rre", "unit": "deg", "higher_is_better": false, "label": "旋转误差" },
+    { "key": "rte", "unit": "mm", "higher_is_better": false, "label": "平移误差" },
+    { "key": "overlap", "unit": "ratio", "higher_is_better": true, "label": "重叠率" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "MIT",
+    "source": "PCDV 自研 PointNet 刚体配准网络（合成数据训练）",
+    "commercial_ok": true,
+    "attribution": "PCDV registration net, MIT"
+  },
+  "model_files": {
+    "onnx": "model.onnx",
+    "sha256": "00e1324d9d17744d152c2e8b540be676ef676eff4fd672481bbb9308ceef8f81"
+  },
+  "description": "深度配准网络（PointNet 全局特征 → 6DoF）+ ICP 精配：ONNX 真权重已落地，ops17，输入[1,1024,3]输出[1,7]；训练域为合成刚体变换，工业件须按 voxel.json 归一并重训。"
+}

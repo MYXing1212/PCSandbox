@@ -1,0 +1,56 @@
+<RCC>
+  <qresource prefix="/icons/lucide">
+    <file alias="blend.svg">resources/icons/lucide/blend.svg</file>
+    <file alias="box.svg">resources/icons/lucide/box.svg</file>
+    <file alias="boxes.svg">resources/icons/lucide/boxes.svg</file>
+    <file alias="chart-no-axes-combined.svg">resources/icons/lucide/chart-no-axes-combined.svg</file>
+    <file alias="chevron-down.svg">resources/icons/lucide/chevron-down.svg</file>
+    <file alias="circle-check.svg">resources/icons/lucide/circle-check.svg</file>
+    <file alias="circle-dot.svg">resources/icons/lucide/circle-dot.svg</file>
+    <file alias="circle-x.svg">resources/icons/lucide/circle-x.svg</file>
+    <file alias="columns-2.svg">resources/icons/lucide/columns-2.svg</file>
+    <file alias="contrast.svg">resources/icons/lucide/contrast.svg</file>
+    <file alias="cpu.svg">resources/icons/lucide/cpu.svg</file>
+    <file alias="crosshair.svg">resources/icons/lucide/crosshair.svg</file>
+    <file alias="eye-off.svg">resources/icons/lucide/eye-off.svg</file>
+    <file alias="eye.svg">resources/icons/lucide/eye.svg</file>
+    <file alias="file-text.svg">resources/icons/lucide/file-text.svg</file>
+    <file alias="folder-open.svg">resources/icons/lucide/folder-open.svg</file>
+    <file alias="grid-3x3.svg">resources/icons/lucide/grid-3x3.svg</file>
+    <file alias="hash.svg">resources/icons/lucide/hash.svg</file>
+    <file alias="history.svg">resources/icons/lucide/history.svg</file>
+    <file alias="import.svg">resources/icons/lucide/import.svg</file>
+    <file alias="layers-3.svg">resources/icons/lucide/layers-3.svg</file>
+    <file alias="layout-grid.svg">resources/icons/lucide/layout-grid.svg</file>
+    <file alias="link.svg">resources/icons/lucide/link.svg</file>
+    <file alias="list-tree.svg">resources/icons/lucide/list-tree.svg</file>
+    <file alias="loader.svg">resources/icons/lucide/loader.svg</file>
+    <file alias="maximize-2.svg">resources/icons/lucide/maximize-2.svg</file>
+    <file alias="minus.svg">resources/icons/lucide/minus.svg</file>
+    <file alias="move-3d.svg">resources/icons/lucide/move-3d.svg</file>
+    <file alias="octagon-x.svg">resources/icons/lucide/octagon-x.svg</file>
+    <file alias="palette.svg">resources/icons/lucide/palette.svg</file>
+    <file alias="play.svg">resources/icons/lucide/play.svg</file>
+    <file alias="scan-search.svg">resources/icons/lucide/scan-search.svg</file>
+    <file alias="scan.svg">resources/icons/lucide/scan.svg</file>
+    <file alias="sliders-horizontal.svg">resources/icons/lucide/sliders-horizontal.svg</file>
+    <file alias="square.svg">resources/icons/lucide/square.svg</file>
+    <file alias="tags.svg">resources/icons/lucide/tags.svg</file>
+    <file alias="triangle-alert.svg">resources/icons/lucide/triangle-alert.svg</file>
+    <file alias="triangle.svg">resources/icons/lucide/triangle.svg</file>
+    <file alias="unlink.svg">resources/icons/lucide/unlink.svg</file>
+    <file alias="upload.svg">resources/icons/lucide/upload.svg</file>
+    <file alias="wand-sparkles.svg">resources/icons/lucide/wand-sparkles.svg</file>
+    <file alias="x.svg">resources/icons/lucide/x.svg</file>
+  </qresource>
+  <qresource prefix="/icons/lucide-extended">
+    <file alias="axis-3d.svg">resources/icons/lucide-extended/axis-3d.svg</file>
+    <file alias="brain-circuit.svg">resources/icons/lucide-extended/brain-circuit.svg</file>
+    <file alias="gauge.svg">resources/icons/lucide-extended/gauge.svg</file>
+    <file alias="point-cloud.svg">resources/icons/lucide-extended/point-cloud.svg</file>
+  </qresource>
+  <qresource prefix="/design">
+    <file alias="design-tokens.json">resources/design-tokens.json</file>
+    <file alias="design-tokens.css">resources/design-tokens.css</file>
+  </qresource>
+</RCC>

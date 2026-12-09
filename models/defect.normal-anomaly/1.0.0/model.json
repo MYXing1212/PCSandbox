@@ -1,0 +1,24 @@
+{
+  "algo_id": "defect.normal-anomaly",
+  "version": "1.0.0",
+  "backend": "open3d",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "notes": "法向异常检测经典基线：Open3D 0.20.0 法向估计与统计阈值算子，无需外部权重文件；类别表见 models/defect.classes.json（0=OK,1..5=缺陷）"
+  },
+  "metrics_def": [
+    { "key": "recall_c1", "unit": "ratio", "threshold": 0.85, "higher_is_better": true, "label": "凹坑召回" },
+    { "key": "false_positive_c1", "unit": "ratio", "higher_is_better": false, "label": "误检率" },
+    { "key": "auc", "unit": "ratio", "higher_is_better": true, "report_only": true, "label": "AUROC（GT 附）" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "Apache-2.0",
+    "source": "Open3D 0.20.0 内置法向估计与统计算子（Apache-2.0）",
+    "commercial_ok": true,
+    "attribution": "Open3D: Zhou et al., Apache License 2.0"
+  },
+  "description": "法向异常基线（Open3D 原生算子，不依赖外部模型文件）"
+}

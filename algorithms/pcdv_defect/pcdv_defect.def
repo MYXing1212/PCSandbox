@@ -1,0 +1,9 @@
+LIBRARY pcdv_defect
+EXPORTS
+    pcdv_algo_abi_version
+    pcdv_provider_id
+    pcdv_list_algorithms
+    pcdv_param_schema
+    pcdv_algo_execute
+    pcdv_algo_free_output
+    pcdv_provider_selftest

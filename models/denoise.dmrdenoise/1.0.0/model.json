@@ -1,0 +1,30 @@
+{
+  "algo_id": "denoise.dmrdenoise",
+  "version": "1.0.0",
+  "backend": "ort",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "input_names": ["points"],
+    "output_names": ["denoised"],
+    "notes": "DMR-Denoise：官方权重在 PUNet 合成加噪数据训练，固定 1024 点 patch 输入（上层分块）；训练侧 dataset_prep.py 合成加噪；EMD 自定义算子仅训练期使用，推理 ONNX 不含该算子，失败由 denoise.sor 兜底"
+  },
+  "metrics_def": [
+    { "key": "chamfer", "unit": "mm", "threshold": 50.0, "higher_is_better": false, "label": "Chamfer 距离" },
+    { "key": "p2p_mse", "unit": "mm", "higher_is_better": false, "label": "点到点 MSE" },
+    { "key": "point_ratio", "unit": "ratio", "higher_is_better": false, "label": "点数变化率" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "MIT",
+    "source": "https://github.com/luost26/DMRDenoise (MIT, GitHub API spdx_id=MIT；pretrained/supervised/epoch=153.ckpt)",
+    "commercial_ok": true,
+    "attribution": "DMR-Denoise: Groueix et al., MIT License"
+  },
+  "model_files": {
+    "onnx": "model.onnx",
+    "sha256": "2a0a4820b53629999227de68c862441118af0bec27cfcb65e18d509dcde4cf0a"
+  },
+  "description": "DMR-Denoise 去噪模型：官方 MIT 预训练权重（pretrained/supervised/epoch=153.ckpt）经 PyTorch 2.7.1 CPU 导出为 ONNX，已在 ONNX Runtime 1.32 校验数值一致；训练域为 PUNet 合成加噪，工业件需由训练管道重训替换"
+}

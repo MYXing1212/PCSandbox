@@ -1,0 +1,10 @@
+{
+  "name": "pcdv",
+  "version-string": "0.1.0",
+  "description": "PCDV 鉴云 CloudSentry 点云深度学习算法验证平台（vcpkg manifest 仅管轻量依赖）",
+  "dependencies": [
+    { "name": "gtest", "version>=": "1.15.0" }
+  ],
+  "builtin-baseline": "",
+  "notes": "重依赖（Qt/CUDA/ORT/LibTorch/Open3D/OpenCV）不走 vcpkg，由 tools/fetch_deps.ps1 以官方预编译包落盘 external/（E 盘硬约束）。"
+}

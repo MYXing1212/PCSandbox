@@ -1,0 +1,74 @@
+#pragma once
+
+/**
+ * AlgorithmPageController.h — 三个算法页签共用的控制器基类。
+ * 职责：算法下拉（运行时来自 pcdv_list_algorithms）→ 参数 schema 表单 →
+ * 后端选择 → 异步执行 → 结果入 SceneDocument + 双视口 + L1/L2/L3 面板。
+ */
+
+#include "AlgorithmParamForm.h"
+#include "BackendSelector.h"
+#include "MetricsPanel.h"
+#include "RibbonSetup.h"
+#include "SceneDocument.h"
+#include "StatusBarWidget.h"
+#include "AlgoJobRunner.h"
+
+#include "../renderer/RenderObject.h"
+#include "../renderer/ViewportLayoutWidget.h"
+
+#include <QHash>
+#include <QObject>
+#include <QString>
+
+namespace pcdv::app {
+
+enum class AlgorithmKind { Denoise, Register, Defect };
+
+class AlgorithmPageController : public QObject {
+    Q_OBJECT
+public:
+    AlgorithmPageController(AlgorithmKind kind, RibbonSetup* ribbon, SceneDocument* document,
+                            pcdv::render::ViewportLayoutWidget* views, AlgoJobRunner* runner,
+                            MetricsPanel* metrics, AlgorithmParamForm* form,
+                            StatusBarWidget* status,
+                            QHash<QString, pcdv::render::RenderObject*>* renderObjects,
+                            QObject* parent = nullptr);
+
+    void activate();
+    QString currentAlgoId() const;
+    void setInputEntity(const QString& id);
+    void setSecondaryEntity(const QString& id);
+    QString inputEntity() const { return m_inputId; }
+    QString secondaryEntity() const { return m_secondaryId; }
+
+public slots:
+    void onAlgoChanged();
+    void execute();
+    void abort();
+    void onProgress(int percent, const QString& stage);
+    void onFinished(bool ok, const QString& message);
+    void showAlgorithmInfo();
+    void showParamsHint();
+    void showMetricsHint();
+
+signals:
+    void statusMessage(const QString& text);
+    void resultReady(const QString& entityId);
+
+protected:
+    QString kindKey() const;
+    AlgorithmKind m_kind;
+    RibbonSetup* m_ribbon = nullptr;
+    SceneDocument* m_document = nullptr;
+    pcdv::render::ViewportLayoutWidget* m_views = nullptr;
+    AlgoJobRunner* m_runner = nullptr;
+    MetricsPanel* m_metrics = nullptr;
+    AlgorithmParamForm* m_form = nullptr;
+    StatusBarWidget* m_status = nullptr;
+    QHash<QString, pcdv::render::RenderObject*>* m_renderObjects = nullptr;
+    QString m_inputId;
+    QString m_secondaryId;
+};
+
+}  // namespace pcdv::app

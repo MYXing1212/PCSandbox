@@ -1,0 +1,24 @@
+{
+  "algo_id": "denoise.sor",
+  "version": "1.0.0",
+  "backend": "open3d",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "notes": "Statistical Outlier Removal 经典基线：Open3D 0.20.0 内置算子，无需外部权重文件；与 denoise.dmrdenoise 使用同一组指标口径做公平对照"
+  },
+  "metrics_def": [
+    { "key": "chamfer", "unit": "mm", "threshold": 50.0, "higher_is_better": false, "label": "Chamfer 距离" },
+    { "key": "p2p_mse", "unit": "mm", "higher_is_better": false, "label": "点到点 MSE" },
+    { "key": "point_ratio", "unit": "ratio", "higher_is_better": false, "label": "点数变化率" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "Apache-2.0",
+    "source": "Open3D 0.20.0 内置 open3d.geometry.PointCloud.remove_statistical_outlier（Apache-2.0）",
+    "commercial_ok": true,
+    "attribution": "Open3D: Zhou et al., Apache License 2.0"
+  },
+  "description": "SOR 统计离群点去除基线（Open3D 原生算子，不依赖外部模型文件）"
+}

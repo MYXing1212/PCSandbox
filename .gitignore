@@ -1,0 +1,33 @@
+# 构建输出 / 依赖缓存 / 数据（E 盘策略：全在仓库 out/ 下）
+out/
+external/
+training_data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# IDE / 系统
+.vs/
+.vscode/
+.idea/
+*.user
+Thumbs.db
+
+# Agent 工作区状态（记忆、任务快照），不进源码仓库
+.workbuddy/
+
+# 根目录散落的编译探针 .obj（临时验证用，非产物）
+/*.obj
+
+# 模型权重：大权重不入 git（model.json 清单入）；
+# 三个演示用轻量 ONNX（合计约 1.6MB）随仓库发布，克隆即可跑通链路
+models/**/*.onnx
+models/**/*.pt
+models/**/*.pth
+models/**/*.ckpt
+models/**/*.engine
+!models/denoise.dmrdenoise/1.0.0/model.onnx
+!models/register.geotrans-icp/1.0.0/model.onnx
+!models/defect.pointnet2-seg/1.0.0/model.onnx

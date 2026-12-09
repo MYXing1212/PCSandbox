@@ -1,0 +1,60 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "win-base",
+      "hidden": true,
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "installDir": "${sourceDir}/out/install",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPE": "Release",
+        "PCDV_TUBEINSPECT_3RDPARTY": "E:/Hexagon/TubeInspectSimu/3rdparty",
+        "PCDV_MODEL_DIR": "${sourceDir}/models"
+      }
+    },
+    {
+      "name": "win-release",
+      "displayName": "Windows x64 Release（GPU 可用则启用）",
+      "inherits": "win-base",
+      "cacheVariables": { "PCDV_WITH_CUDA": "ON" }
+    },
+    {
+      "name": "win-debug",
+      "displayName": "Windows x64 Debug",
+      "inherits": "win-base",
+      "cacheVariables": { "CMAKE_CONFIGURATION_TYPE": "Debug" }
+    },
+    {
+      "name": "cpu-only",
+      "displayName": "CPU-only（无 CUDA 机器 / 调试渲染）",
+      "inherits": "win-base",
+      "cacheVariables": { "PCDV_WITH_CUDA": "OFF" }
+    },
+    {
+      "name": "ci-headless",
+      "displayName": "CI/无 Qt 环境（仅 common/algo_sdk/inference/io/DLL）",
+      "inherits": "win-base",
+      "cacheVariables": {
+        "PCDV_WITH_CUDA": "OFF",
+        "PCDV_BUILD_APP": "OFF",
+        "PCDV_BUILD_TESTS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "win-release", "configurePreset": "win-release", "configuration": "Release" },
+    { "name": "win-debug", "configurePreset": "win-debug", "configuration": "Debug" },
+    { "name": "cpu-only", "configurePreset": "cpu-only", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "win-release",
+      "configurePreset": "win-release",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

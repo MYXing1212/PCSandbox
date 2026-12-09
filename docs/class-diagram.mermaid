@@ -1,0 +1,101 @@
+%% PCDV 核心数据结构类图（抽取自 docs/ARCHITECTURE.md §7）
+classDiagram
+    class SceneDocument {
+        +QList~SceneEntity~ entities
+        +addPointCloud(name, points) PointCloudEntity
+        +addResult(parentId, result) ResultEntity
+        +remove(id)
+        +selection : QList~EntityId~
+        +signal entityAdded / entityRemoved / attributeChanged
+    }
+    class SceneEntity {
+        <<abstract>>
+        +id : EntityId
+        +name : QString
+        +visible : bool
+        +transform : Se3
+    }
+    class PointCloudEntity {
+        +cloud : PointCloud
+        +activeScalar : int
+        +renderObj : RenderObject
+        +aabb() Aabb
+    }
+    class PointCloud {
+        +xyz : std::vector~float~
+        +normals : std::vector~float~
+        +rgb : std::vector~uint8_t~
+        +labels : std::vector~uint8_t~
+        +fields : QList~ScalarField~
+        +count() uint64_t
+        +appendScalarField(name, data)
+        +toPcdvPointBuffer() PcdvPointBuffer
+    }
+    class ScalarField {
+        +name : QString
+        +data : std::vector~float~
+        +min / max / nanCount
+    }
+    class DepthImageEntity {
+        +image : DepthImage
+    }
+    class DepthImage {
+        +pixels : std::vector~uint16_t~
+        +w / h : uint32_t
+        +scale / offset : float
+        +rangeMm() (min,max)
+    }
+    class ResultEntity {
+        +source : EntityId
+        +algoId : QString
+        +paramsSnapshot : JSON
+        +resultCloud : PointCloud
+        +transform : Se3
+        +metrics : MetricsContainer
+    }
+    class AlgorithmResult {
+        +outCloud : PointCloud
+        +transform : Se3
+        +metricsJson : JSON
+    }
+    class MetricsContainer {
+        +QList~Metric~ items
+        +fromJson(json)
+        +setThresholds(map)
+        +pass(key) TriState
+    }
+    class Metric {
+        +key / unit / value
+        +threshold : double
+        +higherIsBetter : bool
+    }
+    class OctreeLod {
+        +root : OctreeNode
+        +maxDepth : int
+        +pointBudget : uint32_t
+        +buildAsync(cloud, onDone)
+        +selectVisible(camera, budget) QList~DrawItem~
+    }
+    class RenderObject {
+        +entityId : EntityId
+        +octree : OctreeLod
+        +shadingMode : enum
+        +lut : ColorMapLut
+        +pointSize : float
+        +defectHighlight : bool
+    }
+
+    SceneDocument *-- SceneEntity
+    SceneEntity <|-- PointCloudEntity
+    SceneEntity <|-- DepthImageEntity
+    SceneEntity <|-- ResultEntity
+    PointCloudEntity *-- PointCloud
+    PointCloud *-- ScalarField
+    DepthImageEntity *-- DepthImage
+    ResultEntity *-- PointCloud
+    ResultEntity *-- MetricsContainer
+    ResultEntity ..> AlgorithmResult : 构造自
+    MetricsContainer *-- Metric
+    PointCloudEntity *-- RenderObject
+    RenderObject *-- OctreeLod
+    PointCloud ..> OctreeLod : build

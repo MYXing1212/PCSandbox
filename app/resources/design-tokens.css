@@ -1,0 +1,146 @@
+/*
+ * 鉴云 CloudSentry — Design Token → QSS 变量生成规则
+ * 权威源：docs/SPEC.md v1.0 §8（设计 Token 锁定）+ design-tokens.json
+ * 生成：2026-12-04 | 设计师：颜好看
+ *
+ * 用途：Qt 6.5.3 + SARibbon，ThemeManager 在运行时把本文件变量注入全局 QSS。
+ * 纪律：
+ *   1. 所有颜色/字体/间距/尺寸均从此处的变量引用，禁止在 QSS 与 C++ 代码中硬编码色值。
+ *   2. 唯一例外：#ffffff 仅作为 --accent-on（accent 实色背景上的前景）。
+ *   3. Dark-only：不提供浅色主题；视口双档背景是渲染层 LUT，非 UI 主题切换。
+ *   4. SARibbon 双层主题注入：SARibbonBar 原生暗色主题打底 + 本 QSS Token 覆盖细节。
+ */
+
+:root {
+  /* ============ A1-identity（品牌核心，不可省略） ============ */
+  --bg: #252526;              /* 工业深灰蓝灰，非死黑 */
+  --surface: #2D2D30;         /* 面板高一档 */
+  --surface-warm: #333337;
+  --fg: #E4E4E4;
+  --fg-2: #C0C0C0;
+  --muted: #9A9A9A;
+  --meta: #6E6E6E;
+  --border: #3E3E42;
+  --accent: #0078D7;          /* 醒目科技蓝 */
+  --accent-on: #FFFFFF;       /* 唯一允许纯白处 */
+  --accent-hover: #1A88E0;
+  --accent-active: #0067BC;
+
+  /* ============ A2-semantic（深底已校准对比度 ≥4.5:1） ============ */
+  --success: #4CAF6D;
+  --warn: #E5A83B;
+  --danger: #E5604F;
+  --info: #0078D7;
+
+  /* ============ B-slot（组件别名） ============ */
+  --border-soft: #353538;
+  --selection-bg: rgba(0, 120, 215, 0.28);
+  --selection-border: rgba(0, 120, 215, 0.75);
+  --selection-solid: #0078D7;   /* 渲染层选中色（纯色） */
+  --box-select-fill: rgba(0, 120, 215, 0.18);
+  --ribbon-tab-active-underline: 3px solid var(--accent);
+
+  /* ============ C-extension（渲染/视口专属） ============ */
+  --viewport-bg-1: #0D1013;
+  --viewport-bg-2: #3A3F46;
+  --grid-line: #2A2F37;
+  --axis-x: #E5604F;
+  --axis-y: #4CAF6D;
+  --axis-z: #0078D7;          /* 与 accent 同源 */
+  --normal-line: #E5A83B;
+  --nan-point: #6B7684;       /* AC-13 NaN 中灰 */
+  --defect-ok: #4CAF6D;
+  --defect-ng: #E5604F;
+
+  /* ============ Typography ============ */
+  --font-display: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --font-body: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+  --text-xs: 12px;            /* HUD / 辅助文字 / 字段标签 */
+  --text-sm: 13px;            /* 正文 / 控件 / Ribbon 组标签 */
+  --text-md: 14px;            /* Ribbon 页签标题 */
+  --text-lg: 16px;            /* 面板分组标题 */
+  --text-xl: 22px;            /* 指标面板大号数值（等宽） */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-body: 0;
+  --tracking-caps: 0.06em;    /* ALL CAPS（RMSE/AUROC） */
+  --tracking-title: -0.01em;
+  --leading-body: 1.5;
+  --leading-tight: 1.3;
+
+  /* ============ Spacing（4px 网格） ============ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ============ Radius（工具软件极克制） ============ */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 9999px;
+
+  /* ============ Icon（Lucide 单一库，16/20/24/32） ============ */
+  --icon-inline: 16px;
+  --icon-button: 20px;
+  --icon-standalone: 24px;
+  --icon-ribbon-lg: 32px;
+  --icon-qrc-official: "/icons/lucide/";
+  --icon-qrc-extended: "/icons/lucide-extended/";
+
+  /* ============ Layout（四区布局） ============ */
+  --db-tree-width: 280px;
+  --property-panel-width: 320px;
+  --colorbar-width: 60px;
+  --ribbon-tab-height: 28px;
+  --ribbon-panel-height: 88px;
+  --statusbar-height: 28px;   /* 信息分组 + 日志条 */
+  --console-height: 120px;
+  --splitter-width: 4px;
+  --touch-target: 44px;
+
+  /* ============ Motion（收敛值 150ms，无装饰动效） ============ */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-defect-pulse: 800ms;
+
+  /* ============ Elevation（扁平为主，仅浮层投影） ============ */
+  --elev-flat: none;
+  --elev-raised: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --focus-ring: 0 0 0 1px var(--accent);
+}
+
+/*
+ * ============ QSS 生成规则说明（供 ThemeManager 实现参考） ============
+ * Qt QSS 不支持原生 CSS 变量，ThemeManager 运行时读取 design-tokens.json
+ * 的字符串值填入下方模板，生成最终 QSS setStyleSheet。上面 :root 块是
+ * 人类可读的变量镜像 + 机器可读契约，二者值必须一致（由构建脚本校验）。
+ *
+ * 关键 QSS 片段（值来自 Token，此处用占位表达，实际由 JSON 注入）：
+ *
+ *   QMainWindow, QWidget#central       { background: var(--bg); color: var(--fg); }
+ *   SARibbonBar                         { background: var(--surface); }
+ *   SARibbonTabBar::tab:selected        { border-bottom: var(--ribbon-tab-active-underline); color: var(--accent); }
+ *   QTreeWidget, QDockWidget            { background: var(--surface); border: 1px solid var(--border); color: var(--fg-2); }
+ *   QTreeWidget::item:selected          { background: var(--selection-bg); }
+ *   QLineEdit, QSpinBox, QDoubleSpinBox { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg); }
+ *   QLineEdit:focus                     { border: 1px solid var(--accent); }  (focus-visible)
+ *   QPushButton                         { background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md); }
+ *   QPushButton#primary                 { background: var(--accent); color: var(--accent-on); }
+ *   QPushButton#primary:hover           { background: var(--accent-hover); }
+ *   QPushButton#primary:pressed         { background: var(--accent-active); }
+ *   QPushButton:disabled                { color: var(--meta); background: var(--surface); }
+ *   QProgressBar::chunk                 { background: var(--accent); }
+ *   QScrollBar                          { background: var(--surface); }  (必须自定义，默认暗色下突兀)
+ *   QToolTip, QMenu                     { background: var(--surface-warm); color: var(--fg); border: 1px solid var(--border); }
+ *
+ * 状态语义映射：success/warn/danger 用于状态灯、进度、指标达标色、Console 日志分级；
+ * info 与 accent 同源，不额外占用强调色预算（每屏可见 accent ≤2 处）。
+ *
+ * reduced-motion：Qt 侧无 CSS media query，ThemeManager 检测系统设置后
+ * 将 --motion-* 置为 0ms（功能性缺陷脉冲 --motion-defect-pulse 保留，因其承载信息）。
+ */

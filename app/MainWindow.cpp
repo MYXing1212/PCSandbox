@@ -1,0 +1,411 @@
+#include "MainWindow.h"
+
+#include "../algo_sdk/ProviderRegistry.h"
+#include "../common/Log.h"
+#include "ConsoleWidget.h"
+#include "DBTreeWidget.h"
+#include "Icons.h"
+#include "MetricsPanel.h"
+#include "PropertiesPanel.h"
+#include "ThemeManager.h"
+#include "ViewportControlsWidget.h"
+
+#include "../renderer/ViewportLayoutWidget.h"
+
+#include <QAction>
+#include <QAbstractButton>
+#include <SARibbonBar.h>
+#include <SARibbonSystemButtonBar.h>
+#include <QComboBox>
+#include <QDockWidget>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QFileInfo>
+#include <QKeySequence>
+#include <QMimeData>
+#include <QShortcut>
+#include <QSlider>
+#include <QStringList>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace pcdv::app {
+
+namespace {
+
+/** 只接受本平台支持的本地点云后缀，忽略目录与其它拖入内容。 */
+QStringList supportedDropPaths(const QMimeData* mime) {
+    static const QStringList kSupported{
+        QStringLiteral("ply"), QStringLiteral("pcd"), QStringLiteral("las"),
+        QStringLiteral("laz"), QStringLiteral("obj"), QStringLiteral("stl"),
+        QStringLiteral("txt"), QStringLiteral("asc"), QStringLiteral("xyz")};
+    QStringList paths;
+    if (!mime || !mime->hasUrls()) return paths;
+    for (const QUrl& url : mime->urls()) {
+        if (!url.isLocalFile()) continue;
+        const QString path = url.toLocalFile();
+        if (kSupported.contains(QFileInfo(path).suffix().toLower())) paths << path;
+    }
+    return paths;
+}
+
+}  // namespace
+
+MainWindow::MainWindow(QWidget* parent) : SARibbonMainWindow(parent) {
+    setWindowTitle(QStringLiteral("鉴云 CloudSentry · 点云算法验证平台"));
+    setAcceptDrops(true);
+    setWindowIcon(Icons::get(QStringLiteral("point-cloud"),
+                             Icons::size(QStringLiteral("icon-standalone")),
+                             QStringLiteral("accent")));
+    resize(1600, 960);
+    ThemeManager::instance().applyToApplication();
+
+    m_document = new SceneDocument(this);
+    m_views = new pcdv::render::ViewportLayoutWidget(this);
+    m_views->applyHudStyle(ThemeManager::instance().hudStyle());
+    m_views->applyRendererPalette(ThemeManager::instance().rendererPalette());
+    setCentralWidget(m_views);
+
+    m_ribbon = new RibbonSetup(ribbonBar(), this);
+    m_status = new StatusBarWidget(this);
+    setStatusBar(m_status);
+    m_gpuMonitor = new GpuStatusMonitor(this);
+
+    setupDockLayout();
+    // 视口悬浮控件必须在 setupControllers 之前装配：createRenderControls 会创建
+    // shadingCombo/colorMapCombo/pointSizeSlider 等，setupControllers 要连接它们。
+    setupViewportControls();
+    setupWindowButtons();
+    setupControllers();
+    setupShortcuts();
+
+    connect(m_ribbon, &RibbonSetup::tabChanged, this, &MainWindow::onTabChanged);
+    connect(m_ribbon, &RibbonSetup::backendChanged, this, &MainWindow::onBackendChanged);
+    refreshBackendStatus();
+    m_gpuMonitor->start();
+    onTabChanged(0);
+    updateSceneStats();
+}
+
+MainWindow::~MainWindow() {
+    m_gpuMonitor->stop();
+    qDeleteAll(m_renderObjects);
+    m_renderObjects.clear();
+}
+
+void MainWindow::importPath(const QString& path) {
+    if (m_fileController && !path.isEmpty()) m_fileController->importPath(path);
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (!event) return;
+    if (!supportedDropPaths(event->mimeData()).isEmpty()) {
+        m_status->setModeText(QStringLiteral("放开以导入"));
+        event->acceptProposedAction();
+        return;
+    }
+    SARibbonMainWindow::dragEnterEvent(event);
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent* event) {
+    if (!event) return;
+    if (!supportedDropPaths(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+        return;
+    }
+    SARibbonMainWindow::dragMoveEvent(event);
+}
+
+void MainWindow::dropEvent(QDropEvent* event) {
+    if (!event) return;
+    const QStringList paths = supportedDropPaths(event->mimeData());
+    if (!paths.isEmpty()) {
+        event->acceptProposedAction();
+        m_fileController->importPaths(paths);
+        return;
+    }
+    SARibbonMainWindow::dropEvent(event);
+}
+
+void MainWindow::updateSceneStats() {
+    if (!m_status || !m_document) return;
+    quint64 points = 0;
+    int entities = 0;
+    const QVector<QString> ids = m_document->ids();
+    for (const QString& id : ids) {
+        const SceneEntity* entity = m_document->find(id);
+        if (!entity) continue;
+        ++entities;
+        if (entity->cloud) points += entity->cloud->count();
+    }
+    // 平台只渲染点云/LOD，无三角面实体；面数固定 0。
+    m_status->setSceneStats(points, 0, entities);
+}
+
+void MainWindow::setupDockLayout() {
+    const ThemeTokens& t = ThemeTokens::instance();
+    auto* tree = new DBTreeWidget(m_document, this);
+    m_treeDock = new QDockWidget(QStringLiteral("数据树"), this);
+    m_treeDock->setObjectName(QStringLiteral("dbTreeDock"));
+    m_treeDock->setWidget(tree);
+    addDockWidget(Qt::LeftDockWidgetArea, m_treeDock);
+    m_treeDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("db-tree-width"))));
+
+    auto* properties = new PropertiesPanel(m_document, this);
+    auto* algorithmStack = new QWidget(this);
+    auto* algorithmLayout = new QVBoxLayout(algorithmStack);
+    auto* form = new AlgorithmParamForm(algorithmStack);
+    auto* metrics = new MetricsPanel(algorithmStack);
+    algorithmLayout->addWidget(form, 1);
+    algorithmLayout->addWidget(metrics, 2);
+    algorithmStack->setLayout(algorithmLayout);
+    m_rightStack = new QStackedWidget(this);
+    m_rightStack->addWidget(properties);
+    m_rightStack->addWidget(algorithmStack);
+    m_propertiesDock = new QDockWidget(QStringLiteral("属性 / 算法参数"), this);
+    m_propertiesDock->setObjectName(QStringLiteral("propertiesDock"));
+    m_propertiesDock->setWidget(m_rightStack);
+    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
+    m_propertiesDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("property-panel-width"))));
+
+    auto* console = new ConsoleWidget(this);
+    m_consoleDock = new QDockWidget(QStringLiteral("Console  ·  Ctrl+` 展开"), this);
+    m_consoleDock->setObjectName(QStringLiteral("consoleDock"));
+    m_consoleDock->setWidget(console);
+    addDockWidget(Qt::BottomDockWidgetArea, m_consoleDock);
+    // 默认收起：工业软件视口优先，仅保留标题栏高度；Ctrl+` 展开完整日志。
+    m_consoleDock->setFixedHeight(static_cast<int>(t.number(QStringLiteral("console-collapsed-height"))));
+    m_consoleExpanded = false;
+
+    connect(tree, &DBTreeWidget::entitySelected, this, &MainWindow::onEntitySelected);
+    m_propertiesDock->findChild<PropertiesPanel*>()->setVisible(true);
+}
+
+void MainWindow::setupViewportControls() {
+    // 容器自己按面板尺寸收缩并定位，这里不要再 setGeometry(视口全rect)，
+    // 否则会把容器重新撑满整个视口、挡住 3D 交互。
+    m_viewportControls = new ViewportControlsWidget(m_ribbon, m_views, m_views);
+    m_viewportControls->setObjectName(QStringLiteral("viewportControls"));
+}
+
+/**
+ * 标题栏右上角的最小化/最大化/关闭按钮由 SARibbonSystemButtonBar 自绘。
+ * 它的图标走 Qt 风格内置图元，在深色主题下几乎不可见（实测只剩一块浅蓝方块，
+ * 三个按钮互相糊在一起）。这里显式换成 Lucide 线性图标并统一尺寸，
+ * 让按钮在任何主题下都有清晰可辨的图形。
+ */
+void MainWindow::setupWindowButtons() {
+    SARibbonSystemButtonBar* bar = windowButtonBar();
+    if (!bar) return;
+    const ThemeTokens& t = ThemeTokens::instance();
+    const int size = Icons::size(QStringLiteral("icon-inline"));
+    // 三按钮等宽（46）才显得像 Windows 标题栏；宽度不一致时视觉重心会歪。
+    const int btnW = 46;
+    struct Spec { QAbstractButton* btn; const char* icon; const char* tip; };
+    const Spec specs[] = {
+        {bar->minimizeButton(), "minus", "最小化"},
+        {bar->maximizeButton(), "square", "最大化 / 还原"},
+        {bar->closeButton(), "x", "关闭"},
+    };
+    for (const Spec& s : specs) {
+        if (!s.btn) continue;
+        s.btn->setIcon(Icons::get(QString::fromLatin1(s.icon), size, QStringLiteral("fg")));
+        s.btn->setIconSize(QSize(size, size));
+        s.btn->setToolTip(QString::fromUtf8(s.tip));
+        s.btn->setCursor(Qt::ArrowCursor);
+        s.btn->setFixedWidth(btnW);
+        s.btn->setStyleSheet(QStringLiteral(
+            "QAbstractButton { background: transparent; border: 0; padding: 4px 0; }"
+            "QAbstractButton:hover { background: %1; }"
+            "QAbstractButton:pressed { background: %2; }")
+            .arg(t.value(QStringLiteral("surface-warm")),
+                 t.value(QStringLiteral("surface"))));
+    }
+    if (bar->closeButton()) {
+        bar->closeButton()->setStyleSheet(QStringLiteral(
+            "QAbstractButton { background: transparent; border: 0; padding: 4px 0; }"
+            "QAbstractButton:hover { background: #C42B1C; }"
+            "QAbstractButton:pressed { background: #9E2216; }"));
+    }
+}
+
+void MainWindow::toggleConsole(bool expanded) {
+    if (!m_consoleDock) return;
+    m_consoleExpanded = expanded;
+    const ThemeTokens& t = ThemeTokens::instance();
+    const QString token = expanded ? QStringLiteral("console-height")
+                                   : QStringLiteral("console-collapsed-height");
+    m_consoleDock->setFixedHeight(static_cast<int>(t.number(token)));
+    m_consoleDock->setWindowTitle(expanded ? QStringLiteral("Console  ·  Ctrl+` 收起")
+                                           : QStringLiteral("Console  ·  Ctrl+` 展开"));
+}
+
+void MainWindow::setupControllers() {
+    auto* form = m_propertiesDock->findChild<AlgorithmParamForm*>();
+    auto* metrics = m_propertiesDock->findChild<MetricsPanel*>();
+    // 三个算法页签共享一个 AlgoJobRunner（同时最多一个任务）。
+    auto* runner = new AlgoJobRunner(m_document, this);
+    m_fileController = new FilePageController(m_ribbon, m_document, m_views, m_status,
+                                              &m_renderObjects, this);
+    m_denoiseController = new DenoisePageController(m_ribbon, m_document, m_views, runner,
+                                                    metrics, form, m_status, &m_renderObjects, this);
+    m_registerController = new RegisterPageController(m_ribbon, m_document, m_views, runner,
+                                                      metrics, form, m_status, &m_renderObjects, this);
+    m_defectController = new DefectPageController(m_ribbon, m_document, m_views, runner,
+                                                  metrics, form, m_status, &m_renderObjects, this);
+
+    // 导入完成后再灌一次渲染设置：新对象默认值可能与 Ribbon 当前选中项不一致
+    // （着色模式/色带/点大小），不补这一步就会出现"界面说 RGB、画面按 LUT 近黑"。
+    connect(m_fileController, &FilePageController::importFinished, this,
+            [this](bool ok) { if (ok) onRenderSettingsChanged(); });
+    connect(m_gpuMonitor, &GpuStatusMonitor::updated, m_status, &StatusBarWidget::setGpu);
+    connect(m_views, &pcdv::render::ViewportLayoutWidget::fpsChanged,
+            m_status, &StatusBarWidget::setFps);
+    connect(m_views, &pcdv::render::ViewportLayoutWidget::cursorWorldChanged,
+            m_status, &StatusBarWidget::setCursorWorld);
+    // 3D 右键菜单只发语义键，由主窗口统一转发到 Ribbon action，避免渲染层反向依赖 app。
+    for (pcdv::render::GlViewportWidget* v : m_views->viewports()) {
+        connect(v, &pcdv::render::GlViewportWidget::viewCommandRequested,
+                this, [this](const QString& key) {
+                    if (QAction* a = m_ribbon->action(key)) a->trigger();
+                });
+    }
+    connect(m_fileController, &FilePageController::statusMessage,
+            m_status, &StatusBarWidget::setModeText);
+    connect(m_fileController, &FilePageController::importFinished, this,
+            [this](bool) { updateSceneStats(); });
+    connect(m_document, &SceneDocument::entityAdded, this,
+            [this](const QString&) { updateSceneStats(); });
+    connect(m_document, &SceneDocument::entityRemoved, this,
+            [this](const QString&) { updateSceneStats(); });
+    for (AlgorithmPageController* c : std::initializer_list<AlgorithmPageController*>{
+             m_denoiseController, m_registerController, m_defectController}) {
+        connect(c, &AlgorithmPageController::statusMessage,
+                m_status, &StatusBarWidget::setModeText);
+    }
+    connect(m_ribbon->shadingCombo(), QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::onRenderSettingsChanged);
+    connect(m_ribbon->colorMapCombo(), QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::onRenderSettingsChanged);
+    connect(m_ribbon->pointSizeSlider(), &QSlider::valueChanged,
+            this, &MainWindow::onRenderSettingsChanged);
+    // 这两个信号以前没有接收者，控件点了没反应。接上后它们才真正作用于渲染器。
+    connect(m_ribbon, &RibbonSetup::normalsChanged, this, [this](bool on) {
+        if (!m_views) return;
+        for (pcdv::render::GlViewportWidget* v : m_views->viewports()) {
+            if (v) v->setShowNormals(on);
+        }
+        repaintViewports();
+    });
+    connect(m_ribbon, &RibbonSetup::lodBudgetChanged, this, [this](int millions) {
+        if (!m_views) return;
+        const uint32_t budget = static_cast<uint32_t>(qBound(1, millions, 8)) * 1000000u;
+        for (pcdv::render::GlViewportWidget* v : m_views->viewports()) {
+            if (v) v->setPointBudget(budget);
+        }
+        repaintViewports();
+    });
+
+    m_ribbon->refreshAlgorithms();
+}
+
+void MainWindow::setupShortcuts() {
+    const auto bind = [this](const QString& seq, int tab) {
+        auto* shortcut = new QShortcut(QKeySequence(seq), this);
+        connect(shortcut, &QShortcut::activated, this, [this, tab]() {
+            ribbonBar()->setCurrentIndex(tab);
+        });
+    };
+    bind(QStringLiteral("1"), 0);
+    bind(QStringLiteral("2"), 1);
+    bind(QStringLiteral("3"), 2);
+    bind(QStringLiteral("4"), 3);
+    auto* fit = new QShortcut(QKeySequence(QStringLiteral("F")), this);
+    connect(fit, &QShortcut::activated, m_views, &pcdv::render::ViewportLayoutWidget::fitAll);
+    auto* grid = new QShortcut(QKeySequence(QStringLiteral("G")), this);
+    connect(grid, &QShortcut::activated, this, [this]() {
+        // 只调 trigger()：可勾选动作的 trigger 自己就会翻转状态。
+        // 之前先 setChecked(!checked) 再 trigger()，两次翻转相互抵消，G 键等于失效。
+        if (QAction* a = m_ribbon->action(QStringLiteral("view.grid"))) a->trigger();
+    });
+    auto* esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    connect(esc, &QShortcut::activated, this, [this]() {
+        if (AlgorithmPageController* c = activeController()) c->abort();
+    });
+    // Ctrl+` 展开/收起 Console（工业软件视口优先：默认收起）。
+    auto* consoleToggle = new QShortcut(QKeySequence(QStringLiteral("Ctrl+`")), this);
+    connect(consoleToggle, &QShortcut::activated, this,
+            [this]() { toggleConsole(!m_consoleExpanded); });
+}
+
+void MainWindow::onTabChanged(int index) {
+    m_rightStack->setCurrentIndex(index == 0 ? 0 : 1);
+    switch (index) {
+        case 1: m_denoiseController->activate(); break;
+        case 2: m_registerController->activate(); break;
+        case 3: m_defectController->activate(); break;
+        default: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
+    }
+}
+
+void MainWindow::onEntitySelected(const QString& id) {
+    if (auto* properties = m_propertiesDock->findChild<PropertiesPanel*>()) {
+        properties->showEntity(id);
+    }
+    if (auto* controller = activeController()) controller->setInputEntity(id);
+}
+
+void MainWindow::onBackendChanged(const QString& id) {
+    m_backendId = id;
+    for (BackendSelector* selector : m_ribbon->backendSelectors()) {
+        if (selector->currentBackend() != id) selector->setBackend(id);
+    }
+    refreshBackendStatus();
+}
+
+void MainWindow::refreshBackendStatus() {
+    const BackendViewList views = BackendStatusSource::refresh();
+    for (const BackendView& v : views) {
+        if (v.id == m_backendId) {
+            m_status->setBackend(v.id, v);
+            return;
+        }
+    }
+}
+
+void MainWindow::onRenderSettingsChanged() {
+    const auto shading = static_cast<pcdv::ShadingMode>(m_ribbon->shadingCombo()->currentIndex());
+    const auto map = static_cast<pcdv::ColorMap>(m_ribbon->colorMapCombo()->currentIndex());
+    const float size = static_cast<float>(m_ribbon->pointSizeSlider()->value());
+    for (auto* obj : m_renderObjects) {
+        obj->shading = shading;
+        obj->colorMap = map;
+        obj->pointSize = size;
+    }
+    // QOpenGLWidget 不会因为"数据变了"自动重绘：paintGL 只在收到 update()/遮挡变化时跑。
+    // 之前这里只改字段不请求重绘，于是拖点大小滑块画面纹丝不动，
+    // 必须在视口里点一下（触发一次重绘）才看到效果——这就是"不即时生效"的根因。
+    repaintViewports();
+}
+
+void MainWindow::repaintViewports() {
+    if (!m_views) return;
+    // 单/双/四视口共用同一批 RenderObject，四个 GL 控件都要各自刷新。
+    const auto ports = m_views->viewports();
+    for (pcdv::render::GlViewportWidget* v : ports) {
+        if (v) v->update();
+    }
+    m_views->update();
+}
+
+AlgorithmPageController* MainWindow::activeController() const {
+    switch (ribbonBar()->currentIndex()) {
+        case 1: return m_denoiseController;
+        case 2: return m_registerController;
+        case 3: return m_defectController;
+        default: return nullptr;
+    }
+}
+
+}  // namespace pcdv::app

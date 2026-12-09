@@ -1,0 +1,12 @@
+{
+  "_comment": "缺陷类别默认表（OPEN-DECISIONS 用户拍板：凹坑/划痕/气泡/异物/边缘缺损；UI 内可编辑，model.json 的 classes 字段与此同源）。id 0 固定 OK。",
+  "version": 1,
+  "classes": [
+    { "id": 0, "name": "OK",     "color": "#4CAF6D" },
+    { "id": 1, "name": "凹坑",    "color": "#E5604F" },
+    { "id": 2, "name": "划痕",    "color": "#E5A83B" },
+    { "id": 3, "name": "气泡",    "color": "#3BA3D2" },
+    { "id": 4, "name": "异物",    "color": "#8A6FBF" },
+    { "id": 5, "name": "边缘缺损", "color": "#E08A3C" }
+  ]
+}

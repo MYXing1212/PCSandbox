@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://pcdv.local/schema/model.schema.json",
+  "title": "PCDV 模型注册元信息 model.json",
+  "description": "models/<algo_id>/<ver>/model.json 的校验 schema，供 ModelRegistry 扫描入库时校验。依据 docs/SPEC.md v1.0 §5.5（模型格式链路）与 §6（model.json 字段：algo_id/version/backend/input_schema/metrics_def/license）。每个模型目录必须且只能有一个 model.json。",
+  "type": "object",
+  "required": ["algo_id", "version", "backend", "input_schema", "metrics_def", "license"],
+  "additionalProperties": false,
+  "properties": {
+    "algo_id": {
+      "type": "string",
+      "description": "算法 ID，仅允许 SPEC §5.3 的 6 个值。PointCleanNet / PointCore 不在枚举内，任何商用构建中出现即校验失败（SPEC §10）。",
+      "enum": [
+        "denoise.dmrdenoise",
+        "denoise.sor",
+        "register.geotrans-icp",
+        "register.icp",
+        "defect.pointnet2-seg",
+        "defect.normal-anomaly"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "description": "模型版本，语义化版本 MAJOR.MINOR.PATCH；与所在目录 <ver> 一致。",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "examples": ["1.0.0"]
+    },
+    "backend": {
+      "type": "string",
+      "description": "推理后端内部标识（SPEC §5.4 device_hint_json.backend 四值）。经典基线 SOR/ICP/法向异常走 open3d。",
+      "enum": ["ort", "torch", "trt", "open3d"]
+    },
+    "input_schema": {
+      "type": "object",
+      "description": "模型输入契约：接受的输入种类、点数上限、预处理要求。配准 GeoTransformer 需声明尺度归一要求（SPEC §11 尺度错配坑）。",
+      "required": ["input_kinds", "max_points"],
+      "additionalProperties": true,
+      "properties": {
+        "input_kinds": {
+          "type": "array",
+          "description": "输入种类；pointcloud 为必需主输入，depth 为可选 16bit 深度图。",
+          "items": { "type": "string", "enum": ["pointcloud", "depth"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "contains": { "const": "pointcloud" }
+        },
+        "max_points": {
+          "type": "integer",
+          "description": "单次前向最大点数；超出由 ChunkedRunner 分块（SPEC §10 单块 <=250k 点）。",
+          "minimum": 1,
+          "maximum": 250000
+        },
+        "needs_secondary": {
+          "type": "boolean",
+          "description": "是否需要第二输入（配准目标点云 / 去噪 GT）。配准 SOTA 与基线为 true。",
+          "default": false
+        },
+        "normalize_voxel_cm": {
+          "type": "number",
+          "description": "GeoTransformer 专用：训练体素尺度（cm），工业件须归一到该值。仅 register.geotrans-icp 声明此字段，取值 2.5。",
+          "exclusiveMinimum": 0
+        },
+        "notes": {
+          "type": "string",
+          "description": "其他预处理说明（UTF-8）。"
+        }
+      }
+    },
+    "metrics_def": {
+      "type": "array",
+      "description": "该算法输出的指标定义。metrics_json 中每个 key 必须在此声明（docs/api/ALGO_SDK.md §9）。指标名不写死在 ABI，由此字段驱动。",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/metric_def" }
+    },
+    "license": {
+      "type": "object",
+      "description": "权重/模型来源许可证。商用发布前 commercial_ok 必须为 true；false 或缺省则 ModelRegistry 拒绝入库并进 Console WARN（SPEC §10 许可证合规）。",
+      "required": ["spdx", "source", "commercial_ok"],
+      "additionalProperties": false,
+      "properties": {
+        "spdx": {
+          "type": "string",
+          "description": "SPDX 许可证标识。DMR-Denoise=MIT、GeoTransformer=MIT、PointNet++ 自有实现；基线为 Open3D(Apache-2.0) 原生算子。",
+          "enum": ["MIT", "Apache-2.0", "BSD-3-Clause", "Proprietary-internal"]
+        },
+        "source": {
+          "type": "string",
+          "description": "权重来源 URL 或说明（UTF-8）。",
+          "minLength": 1
+        },
+        "commercial_ok": {
+          "type": "boolean",
+          "description": "是否允许闭源商用。PointCleanNet(CC BY-NC 4.0) 与 PointCore(无 LICENSE) 为 false，禁止入库。"
+        },
+        "attribution": {
+          "type": "string",
+          "description": "署名/引用要求文本（若许可证要求）。"
+        }
+      }
+    },
+    "model_files": {
+      "type": "object",
+      "description": "按后端声明的实际权重文件（相对本模型目录）。backend 对应的文件必须存在，否则 pcdv_provider_selftest 报缺失依赖。ort=model.onnx；torch=model.pt；trt=model.engine；open3d 经典基线无需外部模型文件，此字段可省略。",
+      "additionalProperties": false,
+      "properties": {
+        "onnx": { "type": "string", "description": "ORT/TRT 主链的 ONNX 文件，如 model.onnx。" },
+        "torchscript": { "type": "string", "description": "LibTorch 兜底的 TorchScript 文件，如 model.pt。" },
+        "engine": { "type": "string", "description": "TensorRT engine 文件，如 model.engine（首次构建后缓存 E 盘）。" },
+        "sha256": {
+          "type": "string",
+          "description": "主权重文件 SHA-256，用于完整性校验与可复现（SPEC §5.5）。",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      }
+    },
+    "description": {
+      "type": "string",
+      "description": "模型人类可读说明（UTF-8，中文）。"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "backend": { "const": "trt" } }, "required": ["backend"] },
+      "then": {
+        "description": "TensorRT 后端必须声明 engine 文件与输入规格。",
+        "required": ["model_files"],
+        "properties": {
+          "model_files": { "required": ["engine"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "backend": { "const": "ort" } }, "required": ["backend"] },
+      "then": {
+        "description": "ORT 后端必须声明 ONNX 文件。",
+        "required": ["model_files"],
+        "properties": {
+          "model_files": { "required": ["onnx"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "backend": { "const": "torch" } }, "required": ["backend"] },
+      "then": {
+        "description": "LibTorch 后端必须声明 TorchScript 文件。",
+        "required": ["model_files"],
+        "properties": {
+          "model_files": { "required": ["torchscript"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "algo_id": { "const": "register.geotrans-icp" } }, "required": ["algo_id"] },
+      "then": {
+        "description": "GeoTransformer 必须声明 2.5cm 体素归一要求（SPEC §11 尺度错配坑、AC-06）。",
+        "properties": {
+          "input_schema": { "required": ["normalize_voxel_cm"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "algo_id": { "const": "denoise.dmrdenoise" } }, "required": ["algo_id"] },
+      "then": {
+        "description": "DMR-Denoise 权重来源为 MIT（spdx_id=MIT，API 实测），commercial_ok 必须为 true。",
+        "properties": {
+          "license": { "properties": { "spdx": { "const": "MIT" }, "commercial_ok": { "const": true } } }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "metric_def": {
+      "type": "object",
+      "description": "单条指标定义。与 metrics_json 的 key/unit/threshold/higher_is_better/pass 字段对应。",
+      "required": ["key", "unit", "higher_is_better"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "指标键名，如 chamfer / p2p_mse / rmse / rre / rte / overlap / recall / false_positive / auc / elapsed_ms。",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "description": "单位：mm / deg / ratio / ms / count；无单位用 ratio。",
+          "enum": ["mm", "deg", "rad", "ratio", "ms", "count", "none"]
+        },
+        "threshold": {
+          "type": "number",
+          "description": "达标阈值；缺省表示该指标仅报告（metrics_json 中 pass=null）。"
+        },
+        "higher_is_better": {
+          "type": "boolean",
+          "description": "true=越大越好（如 recall/overlap），false=越小越好（如 chamfer/rmse）。"
+        },
+        "report_only": {
+          "type": "boolean",
+          "description": "true=仅报告不判定达标（如 elapsed_ms、有 GT 时的 AUROC 补充指标）。",
+          "default": false
+        },
+        "label": {
+          "type": "string",
+          "description": "指标中文显示名（UTF-8）。"
+        }
+      }
+    }
+  }
+}

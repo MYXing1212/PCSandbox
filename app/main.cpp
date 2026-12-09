@@ -1,0 +1,105 @@
+/**
+ * main.cpp — 仅装配：GL 格式 / 高 DPI / 日志 / Provider 扫描 / 主题 / 主窗口。
+ * 任何业务逻辑都在 Controller、Renderer 与后端库中，入口不写业务。
+ */
+
+#include "MainWindow.h"
+#include "ThemeManager.h"
+#include "UiSelfCheck.h"
+
+#include "../algo_sdk/ProviderRegistry.h"
+#include "../common/Log.h"
+#include "../inference/ModelRegistry.h"
+
+#include <QApplication>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QPixmap>
+#include <QSurfaceFormat>
+#include <QRegularExpression>
+#include <QTextStream>
+#include <QTimer>
+
+int main(int argc, char* argv[]) {
+    QSurfaceFormat format;
+    format.setVersion(4, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    format.setDepthBufferSize(24);
+    format.setSamples(4);
+    format.setSwapBehavior(QSurfaceFormat::DoubleBuffer);
+    QSurfaceFormat::setDefaultFormat(format);
+
+    QApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("Hexagon"));
+    QCoreApplication::setApplicationName(QStringLiteral("CloudSentry"));
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+        Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+
+    if (!pcdv::app::ThemeManager::instance().initialize()) {
+        QTextStream(stderr) << QStringLiteral("致命错误：design-tokens.json 未能加载\n");
+        return 2;
+    }
+
+    const QString root = QCoreApplication::applicationDirPath();
+    pcdv::Log::init((root + QStringLiteral("/../logs")).toStdString());
+    const QString plugins = root + QStringLiteral("/plugins");
+    pcdv::ProviderRegistry::instance().scanPlugins(plugins);
+
+    // app 侧 ModelRegistry 单例扫描：backend_status() 的状态灯读这份注册表，
+    // 不 scan 会永远显示"模型缺失"（DLL 侧各有自己的单例，由 DLL 内 scan）。
+    const QString models = root + QStringLiteral("/../models");
+    const size_t nModels = pcdv::ModelRegistry::instance().scan(models.toStdString());
+    pcdv::Log::info("main", "模型注册表扫描：" + std::to_string(nModels) + " 条");
+
+    if (QCoreApplication::arguments().contains(QStringLiteral("--selftest"))) {
+        const QString report = pcdv::ProviderRegistry::instance().runSelftests(models);
+        QTextStream(stdout) << report << "\n";
+        return report.contains(QStringLiteral("FAIL")) ? 1 : 0;
+    }
+
+    pcdv::app::MainWindow window;
+    window.show();
+
+    // 无头验收入口：--uitest 走进程内命中测试；--shot=<png> 用 Qt 自身渲染截图；
+    // --open=<文件> 启动即导入样例数据。三者都不依赖窗口是否被别的程序盖住
+    // （宿主 IDE 常驻置顶，系统级截屏/合成点击都不可靠）。
+    const QStringList args = QCoreApplication::arguments();
+    const bool uiTest = args.contains(QStringLiteral("--uitest"));
+    QString shotPath;
+    QString openPath;
+    for (const QString& a : args) {
+        if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
+        else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
+    }
+    if (!openPath.isEmpty()) {
+        QTimer::singleShot(400, &window, [&window, &openPath]() { window.importPath(openPath); });
+    }
+    if (uiTest || !shotPath.isEmpty()) {
+        int code = 0;
+        // 导入点云要等 IO + 建 VBO，截图/自检都往后挪，否则抓到的是空场景。
+        const int delay = openPath.isEmpty() ? 1000 : 2600;
+        QTimer::singleShot(delay, &window, [&window, &shotPath, uiTest, &code]() {
+            if (uiTest) {
+                const QString report = pcdv::app::runUiSelfCheck(&window);
+                QTextStream(stdout) << report << "\n";
+                // 不能直接搜 "FAIL"：报告末尾的 "RESULT N PASS 0 FAIL" 本身含这个词，
+                // 会让全通过也返回 1。只认 RESULT 行的失败计数。
+                static const QRegularExpression kResult(
+                    QStringLiteral("RESULT (\\d+) PASS (\\d+) FAIL"));
+                const auto m = kResult.match(report);
+                code = (m.hasMatch() && m.captured(2) == QStringLiteral("0")) ? 0 : 1;
+            }
+            if (!shotPath.isEmpty()) {
+                const QPixmap shot = window.grab();
+                const bool ok = shot.save(shotPath);
+                QTextStream(stdout) << "SHOT " << shotPath << " " << shot.width() << "x"
+                                    << shot.height() << (ok ? " saved" : " FAILED") << "\n";
+            }
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
+    }
+    return app.exec();
+}

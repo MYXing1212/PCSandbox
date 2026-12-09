@@ -1,0 +1,30 @@
+{
+  "algo_id": "defect.pointnet2-seg",
+  "version": "1.0.0",
+  "backend": "ort",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "input_names": ["points"],
+    "output_names": ["logits"],
+    "notes": "逐点语义分割：输入[1,1024,3]分块，输出[1,1024,6] logits，argmax→类别、softmax→异常分；6类见 defect.classes.json（0=OK,1..5=缺陷）"
+  },
+  "metrics_def": [
+    { "key": "recall_c1", "unit": "ratio", "threshold": 0.85, "higher_is_better": true, "label": "凹坑召回" },
+    { "key": "false_positive_c1", "unit": "ratio", "higher_is_better": false, "label": "误检率" },
+    { "key": "auc", "unit": "ratio", "higher_is_better": true, "report_only": true, "label": "AUROC（GT 附）" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "MIT",
+    "source": "PCDV 自研 PointNet 语义分割网络（合成缺陷数据训练）",
+    "commercial_ok": true,
+    "attribution": "PCDV segmentation net, MIT"
+  },
+  "model_files": {
+    "onnx": "model.onnx",
+    "sha256": "ae9b9a7ef10e5667af9174a73f47914011acf33f7841e3f301b6e1e57b6faf73"
+  },
+  "description": "6类逐点语义分割（PointNet 风格）：ONNX 真权重已落地，ops17；训练域为程序化合成缺陷（凹坑/划痕/气泡/异物/边缘缺损），工业件须用真实标注重训并重标定阈值。"
+}

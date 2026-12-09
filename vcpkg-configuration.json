@@ -1,0 +1,9 @@
+{
+  "default-registry": null,
+  "registries": [],
+  "roaming": false,
+  "binary-caching": {
+    "mode": "read",
+    "env": "VCPKG_DEFAULT_BINARY_CACHE=E:/Hexagon/ni_ai/out/vcpkg_cache"
+  }
+}

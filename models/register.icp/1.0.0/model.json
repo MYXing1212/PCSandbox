@@ -1,0 +1,25 @@
+{
+  "algo_id": "register.icp",
+  "version": "1.0.0",
+  "backend": "open3d",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": true,
+    "notes": "Iterative Closest Point 经典基线：Open3D 0.20.0 内置算子，无需外部权重文件；与 register.geotrans-icp 共用 2.5cm 体素归一（models/register/voxel.json）与同一组指标口径"
+  },
+  "metrics_def": [
+    { "key": "rmse", "unit": "mm", "threshold": 5.0, "higher_is_better": false, "label": "RMSE" },
+    { "key": "rre", "unit": "deg", "higher_is_better": false, "label": "旋转误差" },
+    { "key": "rte", "unit": "mm", "higher_is_better": false, "label": "平移误差" },
+    { "key": "overlap", "unit": "ratio", "higher_is_better": true, "label": "重叠率" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "Apache-2.0",
+    "source": "Open3D 0.20.0 内置 open3d.pipelines.registration.registration_icp（Apache-2.0）",
+    "commercial_ok": true,
+    "attribution": "Open3D: Zhou et al., Apache License 2.0"
+  },
+  "description": "ICP 迭代最近点基线（Open3D 原生算子，不依赖外部模型文件）"
+}
