@@ -17,6 +17,7 @@ class QAction;
 class QButtonGroup;
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QSlider;
 class QSpinBox;
 class QWidget;
@@ -45,6 +46,8 @@ public:
     QSlider* lodBudgetSlider() const { return m_lodSlider; }
     QSpinBox* lodBudgetSpin() const { return m_lodSpin; }
     QList<BackendSelector*> backendSelectors() const { return m_backendSelectors; }
+    /** 文件页签「智能助手」自然语言指令输入框（MainWindow 接线到 CommandIntent）。 */
+    QLineEdit* commandEdit() const { return m_commandEdit; }
     /** Provider 加载后刷新算法下拉；保留当前选择。 */
     void refreshAlgorithms();
     /**
@@ -84,6 +87,7 @@ private:
     QButtonGroup* m_viewportLayoutGroup = nullptr;
     QSlider* m_lodSlider = nullptr;
     QSpinBox* m_lodSpin = nullptr;
+    QLineEdit* m_commandEdit = nullptr;
 };
 
 }  // namespace pcdv::app

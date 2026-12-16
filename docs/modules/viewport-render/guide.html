@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维视口与渲染引擎 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="active" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>三维视口与渲染引擎</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>三维视口与渲染引擎 · 使用与交互指南</h1>
+      <p class="lede">如何操作三维视口：相机、视图预设、着色与色带、点大小、法线、LOD 预算、多视口布局、深度图叠加与拾取，含真实截图。</p>
+      <div class="tags"><span class="tag">相机</span><span class="tag">着色</span><span class="tag">LOD 预算</span><span class="tag">四视口</span><span class="tag">深度图叠加</span><span class="tag">拾取</span></div>
+    </header>
+    <p>本指南说明如何在三维视口中操作相机、切换着色与点大小、调整 LOD 预算、切换视口布局与相机链接，以及使用拾取工具和深度图二维叠加。截图来自真实运行界面。</p>
+<h2 id="s1"><span class="num">1</span>视口区域与悬浮控件</h2>
+<p>视口占据主窗口中央区域。左上角悬浮「视图」面板包含视图预设、网格 / 轴开关与「渲染」分组（着色、色带、点大小、法线线段、LOD 点预算）；右上角是「单 / 双 / 四」布局分段按钮。左下角显示方向轴与比例尺（HUD），右下角状态栏显示光标世界坐标、点数 / 面数与 FPS。</p>
+<figure><div class="shot"><a href="../../assets/screenshots/02_file_imported.png" target="_blank"><img src="../../assets/screenshots/02_file_imported.png" alt="单视口 + 悬浮控件：左上视图 / 渲染分组，右上单 / 双 / 四布局切换，左下方向轴与比例尺" loading="lazy"></a></div><figcaption><b>图 1</b>　单视口 + 悬浮控件：左上视图 / 渲染分组，右上单 / 双 / 四布局切换，左下方向轴与比例尺（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s2"><span class="num">2</span>相机操作</h2>
+<table><thead><tr><th>操作</th><th>效果</th></tr></thead><tbody><tr><td>左键拖动</td><td>绕目标点旋转（orbit）</td></tr><tr><td>中键拖动</td><td>平移目标点（pan）</td></tr><tr><td>滚轮</td><td>缩放（zoom）</td></tr><tr><td><code>F</code> 键 / 悬浮面板「贴合」</td><td>相机贴合当前对象包围盒</td></tr><tr><td><code>G</code> 键 / 悬浮面板「网格」</td><td>切换地面网格显示</td></tr><tr><td>悬浮面板「轴」</td><td>切换坐标轴显示</td></tr><tr><td>视图预设：等轴测 / 俯视 / 前视 / 左视</td><td>切换相机到对应标准视角（六视图 + 等轴测）</td></tr><tr><td>右键（视口内）</td><td>通过 <code>viewCommandRequested</code> 转发视图 / 布局命令</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>着色、色带与点大小</h2>
+<ol class="steps"><li>在左上悬浮面板找到「渲染」分组。</li><li><strong>着色</strong>下拉可选：顶点 RGB、法线、标量场 LUT、强度灰度、类别着色；默认按数据可用属性选择（带 RGB 的点云默认顶点 RGB）。</li><li><strong>色带</strong>下拉可选 viridis / turbo / coolwarm / 灰度 / 定性 8 色；当激活标量场或类别着色时，视口右缘的色标条同步更新。</li><li>拖动<strong>点大小</strong>滑块（1–8 px，默认 2 px），点云大小实时生效并重绘。</li><li><strong>法线线段</strong>选择「关 / 开」：开启后沿法线画线段，便于检查法线与异常方向。</li><li><strong>LOD 点预算</strong>滑块或数值框（1–8M，默认 8M）：控制单帧最多绘制的代表点数，降低预算可提升超大点云的交互帧率。</li></ol>
+<h2 id="s4"><span class="num">4</span>视口布局与相机链接</h2>
+<p>点击视口右上角的「单 / 双 / 四」可切换布局；在双视口或四视口下，可通过 Ribbon / 悬浮层中的相机链接开关让多个视口同步转动，用于对比原图与结果、或同一份数据的两次实验。进入去噪 / 配准页签时平台会自动切到左右双视口，进入缺陷 / 测量页签时自动回到单视口。</p>
+<figure><div class="shot"><a href="../../assets/screenshots/03_viewports_quad.png" target="_blank"><img src="../../assets/screenshots/03_viewports_quad.png" alt="四视口布局：同一场景的四个独立视口，共享 GL 上下文与缓冲区池" loading="lazy"></a></div><figcaption><b>图 2</b>　四视口布局：同一场景的四个独立视口，共享 GL 上下文与缓冲区池（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s5"><span class="num">5</span>深度图二维叠加</h2>
+<p>选中数据树中的深度图实体（如 <code>depth_sample.png</code>）时，视口切换为二维深度图显示：顶部信息条显示文件名、尺寸、位深、原始值范围与标定范围；右侧色标以原始像素值标注。文件页签的「伪彩显示」按钮在 Viridis 伪彩与灰度之间切换。选中任意点云实体即可撤除叠加层返回三维视图。</p>
+<figure><div class="shot"><a href="../../assets/screenshots/04_depth_pseudo.png" target="_blank"><img src="../../assets/screenshots/04_depth_pseudo.png" alt="深度图伪彩叠加：二维显示 + 右侧原始值色标（1000–5000）+ 顶部标定信息条" loading="lazy"></a></div><figcaption><b>图 3</b>　深度图伪彩叠加：二维显示 + 右侧原始值色标（1000–5000）+ 顶部标定信息条（点击图片查看原始分辨率）</figcaption></figure>
+<figure><div class="shot"><a href="../../assets/screenshots/05_depth_grayscale.png" target="_blank"><img src="../../assets/screenshots/05_depth_grayscale.png" alt="深度图灰度叠加：同一数据仅改变色彩映射" loading="lazy"></a></div><figcaption><b>图 4</b>　深度图灰度叠加：同一数据仅改变色彩映射（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>拾取与统计</h2>
+<ul><li><strong>Ctrl + 左键点选</strong>：读取点击处点云坐标，状态栏显示光标世界坐标（X / Y / Z / 单位）。</li><li><strong>Alt + 左键框选</strong>：拖出矩形框选点集，统计选中点数与包围盒并回传视口信号。</li><li>方向轴与比例尺（左下角 HUD）随相机实时更新，帮助判断当前视角与尺度。</li></ul>
+<h2 id="s7"><span class="num">7</span>常见问题与性能提示</h2>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>拖动卡顿？</strong> 降低 LOD 点预算（例如 2M），或隐藏暂时不需要查看的结果实体；关闭法线线段。</li><li><strong>看不到点云？</strong> 按 <code>F</code> 贴合包围盒；检查对象是否被隐藏；确认已选中该实体。</li><li><strong>颜色像是一团？</strong> 检查「着色」是否选在标量场 LUT / 类别着色，而当前对象没有对应属性；切回顶点 RGB 或法线。</li><li><strong>法线开关首次变慢？</strong> 首次开启需要调用法线估计（含加权 PCA），属正常一次性开销。</li><li><strong>深度图与三维点云同时存在？</strong> 深度图是互斥的二维叠加层，选中点云即退出叠加。</li></ul></div>
+<p>相关文档：<a href='../data-io/guide.html'>数据管理与文件导入导出 · 使用指南</a>；<a href='../app-shell/guide.html'>主界面工作台 · 使用指南</a>（快捷键与主题）。</p>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维视口与渲染引擎 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="active" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>三维视口与渲染引擎</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>三维视口与渲染引擎 · 设计文档</h1>
+      <p class="lede">自研 OpenGL 渲染引擎、八叉树 LOD、缓冲区池、相机、着色、色标、深度图叠加与多视口布局的设计。</p>
+      <div class="tags"><span class="tag">RenderEngine</span><span class="tag">RenderObject</span><span class="tag">OctreeLod</span><span class="tag">PointBufferPool</span><span class="tag">Camera</span><span class="tag">ViewportLayoutWidget</span></div>
+    </header>
+    <p>三维视口是平台交互最频繁的区域：自研 OpenGL 4.3 Core 渲染引擎负责百万级点云的交互式绘制，八叉树 LOD 与固定容量缓冲区池控制显存与帧时间，多视口布局支撑「原图 vs 结果」并排对比，深度图以二维叠加层方式复用同一视口区域。</p>
+<h2 id="s1"><span class="num">1</span>设计目标</h2>
+<ul><li><strong>交互帧率优先</strong>：八叉树按屏幕误差选择可见节点（叶容量 4096、最大深度 12、代表点上限 1024），点预算可调 1–8M 并夹紧到 8M 上限。</li><li><strong>显存可控</strong>：<code>PointBufferPool</code> 容量固定 8,000,000 点，VBO + SSBO 双缓冲 LRU 槽位，按需上传、按需淘汰，避免一次性上传整份点云。</li><li><strong>着色统一</strong>：顶点 RGB、法线、标量场 LUT（viridis / turbo / coolwarm / 灰度）、强度灰度、类别着色（定性 8 色）共用同一套 <code>RenderObject</code> 状态；缺陷高亮在着色之上叠加 800ms 脉冲。</li><li><strong>多视口对比</strong>：单 / 左右双 / 四视口切换，四个 <code>GlViewportWidget</code> 常驻并共享 GL 上下文，相机可链接；激活算法页签自动选择布局（去噪 / 配准双视口，缺陷 / 测量单视口）。</li><li><strong>深度图二维叠加</strong>：<code>DepthImageView</code> 用 QPainter 绘制伪彩 / 灰度栅格与原始值色标，不占用三维渲染对象；选中点云实体时自动撤除。</li><li><strong>无遮挡依赖的可测试性</strong>：视口提供 <code>viewCommandRequested</code>、<code>pointPicked</code>、<code>cursorWorldChanged</code> 等信号与确定性命令入口，UI 自检可在进程内投递鼠标 / 滚轮事件断言相机与渲染副作用。</li></ul>
+<h2 id="s2"><span class="num">2</span>源码地图与职责</h2>
+<table><thead><tr><th>文件</th><th>职责</th></tr></thead><tbody><tr><td><code>renderer/ViewportLayoutWidget.*</code></td><td>单 / 双 / 四视口布局、splitter 管理、相机链接、深度图叠加、FPS 与光标信号转发、<code>setBusy</code> 忙碌态</td></tr><tr><td><code>renderer/GlViewportWidget.*</code></td><td>QOpenGLWidget：初始化 GL 资源、paintGL 调用引擎、鼠标 / 滚轮 / 键盘事件、拾取与框选、右键视图命令转发</td></tr><tr><td><code>renderer/RenderEngine.*</code></td><td>一帧渲染编排：调色板、网格 / 轴、HUD、点云、拾取反馈、脉冲高亮；统计信息 <code>RenderStats</code></td></tr><tr><td><code>renderer/RenderObject.*</code></td><td>被渲染对象的轻量描述：点云引用、LOD、着色模式、色带、点大小、可见性、缺陷高亮、法线线段懒构建</td></tr><tr><td><code>renderer/OctreeLod.*</code></td><td>八叉树构建（可 CUDA 加速或 <code>std::execution::par</code>）、可见节点选择、拾取</td></tr><tr><td><code>renderer/PointBufferPool.*</code></td><td>固定 8M 容量的 VBO/SSBO LRU 槽位池与 <code>glMultiDrawArrays</code> 批量绘制</td></tr><tr><td><code>renderer/Camera.* / CameraController.*</code></td><td>轨道相机（yaw / pitch / distance / ortho）、六视图 + 等轴测预设、<code>fit</code>、射线生成；鼠标到相机操作映射</td></tr><tr><td><code>renderer/ColorMapLut.* / Palette.*</code></td><td>色带 LUT 与渲染调色板（主题令牌驱动）</td></tr><tr><td><code>renderer/GridAxisRenderer.* / HudOverlay.* / ColorRulerWidget.* / SelectionRenderer.*</code></td><td>网格与坐标轴、HUD（方向标 / 比例尺 / 统计）、视口右缘色标条、框选矩形与拾取环</td></tr><tr><td><code>renderer/DepthImageView.*</code></td><td>深度图二维显示：Viridis 伪彩 / 灰度、原始值色标、标题条（尺寸 / 位深 / 标定）</td></tr><tr><td><code>app/ViewportControlsWidget.*</code></td><td>把 Ribbon 视图 / 渲染控件 reparent 到视口悬浮层（左上视图与渲染分组，右上单 / 双 / 四分段）</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>渲染状态与关键参数</h2>
+<table><thead><tr><th>状态 / 参数</th><th>取值</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>ShadingMode</code></td><td>顶点 RGB / 法线 / 标量场 LUT / 强度灰度 / 类别着色</td><td>顶点 RGB（无 RGB 时按可用属性回退）</td><td>由 Ribbon「着色」下拉即时切换并触发重绘</td></tr><tr><td><code>ColorMap</code></td><td>viridis / turbo / coolwarm / 灰度 / 定性 8 色</td><td>viridis</td><td>标量场与缺陷类别着色使用；视口右缘色标联动</td></tr><tr><td>点大小</td><td>1–8 px</td><td>2 px</td><td>实时生效</td></tr><tr><td>法线线段</td><td>关 / 开</td><td>关</td><td>开启时按法线向量画出线段，懒构建法线属性</td></tr><tr><td>LOD 点预算</td><td>1–8M（滑块 + 数值框）</td><td>8M</td><td>传给 <code>setPointBudget</code>，引擎内再次夹到 8M</td></tr><tr><td>背景</td><td>深 / 浅双档</td><td>深</td><td>仅指视口背景，应用整体仅深色主题</td></tr><tr><td>网格 / 坐标轴</td><td>开关（G 键切换网格）</td><td>开 / 开</td><td>GridAxisRenderer 绘制</td></tr><tr><td>视图预设</td><td>六视图 + 等轴测</td><td>—</td><td>前 / 后 / 左 / 右 / 俯 / 仰 / 等轴测；<code>F</code> 贴合包围盒</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/viewport-render-class.svg" target="_blank"><img src="../../assets/diagrams/viewport-render-class.svg" alt="三维视口与渲染引擎类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　三维视口与渲染引擎类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：相机交互与绘制时序</h2>
+<p>一次鼠标拖动只改变相机参数；视口重绘时 <code>RenderEngine</code> 才向 <code>RenderObject</code> 请求当前相机与预算下的可见 LOD 节点，再由缓冲区池保证对应槽位驻留后批量绘制。拾取与框选走独立路径，结果通过 <code>pointPicked</code> 与状态栏统计回传。</p>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/viewport-render-seq.svg" target="_blank"><img src="../../assets/diagrams/viewport-render-seq.svg" alt="相机交互与一帧绘制时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　相机交互与一帧绘制时序（UML Sequence Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：点云上传与 LOD 绘制</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/viewport-render-activity.svg" target="_blank"><img src="../../assets/diagrams/viewport-render-activity.svg" alt="点云上传与 LOD 绘制活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　点云上传与 LOD 绘制活动流程（UML Activity Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：布局与相机链接</h2>
+<p>布局状态机决定哪些视口可见以及相机是否联动：去噪与配准页签激活时切换到 Split 以便原图与结果并排；缺陷与测量页签激活时回到 Single；深度图实体被选中时进入二维叠加态，选中点云后退出。</p>
+<figure><div class="diagram"><a href="../../assets/diagrams/viewport-render-state.svg" target="_blank"><img src="../../assets/diagrams/viewport-render-state.svg" alt="视口布局与相机链接状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　视口布局与相机链接状态图（UML State Machine Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>性能与正确性设计</h2>
+<table><thead><tr><th>主题</th><th>设计</th><th>权衡</th></tr></thead><tbody><tr><td>八叉树 LOD</td><td>自顶向下按视距 / 屏幕误差选择节点，优先展开靠近相机的节点直到用满点预算</td><td>数千万点无法全量绘制；预算上限保证帧时间可预测</td></tr><tr><td>缓冲区池</td><td>固定容量 8M，VBO + SSBO 双缓冲，LRU 淘汰；<code>glMultiDrawArrays</code> 合并批次</td><td>显存占用有上界；切换视角时可能出现少量重新上传</td></tr><tr><td>CUDA 加速建树</td><td>可选 CUDA 路径（<code>-gencode</code> 含 sm_89），无 CUDA 时 <code>std::execution::par</code></td><td>建树是导入后的主要耗时；两条路径结果一致</td></tr><tr><td>属性变更</td><td><code>RenderEngine::refreshAttributes</code> 处理着色 / 点大小 / 色带变化，避免重建八叉树与 VBO</td><td>着色切换必须即时（<1 帧），不能触发重传几何</td></tr><tr><td>缺陷高亮</td><td>800ms 周期脉冲，基于 <code>PulseTime</code> 的着色器 uniform</td><td>持续动画的刷新与 UI 事件循环解耦，仅在存在缺陷结果时启用</td></tr><tr><td>拾取</td><td>Alt+左键框选统计点数与包围盒；Ctrl+左键点选读取世界坐标并由 <code>cursorWorldChanged</code> 更新状态栏</td><td>拾取直接在 CPU 侧 LOD / 点集上完成，不引入额外 GPU 拾取缓冲</td></tr></tbody></table>
+<div class="callout"><div class="title">边界与约束</div><ul><li>OpenGL 4.3 Core Profile 是硬性要求（<code>main.cpp</code> 通过 <code>QSurfaceFormat</code> 设置 4.3 Core / 24 位深度 / 4x MSAA）。</li><li>v1 仅深色应用主题；「背景双档」只影响视口背景深浅。</li><li>法线着色与法线线段依赖 <code>NormalEstimator</code> 懒估计结果，首次开启会有一次计算开销。</li><li>类别着色默认使用定性 8 色调色板；缺陷类别表在 <code>models/defect.classes.json</code> 中定义。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

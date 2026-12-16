@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云去噪 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="active" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云去噪</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>点云去噪 · 设计文档</h1>
+      <p class="lede">pcdv_denoise.dll 的 5 个去噪 / 上采样算法、回退链、统一指标口径与去噪页签控制器的设计。</p>
+      <div class="tags"><span class="tag">pcdv_denoise</span><span class="tag">DMR-Denoise</span><span class="tag">SOR</span><span class="tag">ROR</span><span class="tag">PU-Net</span><span class="tag">DenoisePageController</span></div>
+    </header>
+    <p>点云去噪模块由独立的 <code>pcdv_denoise.dll</code> 与 GUI 侧 <code>DenoisePageController</code> 组成，提供 5 个算法 id：3 个深度学习算法（DMR-Denoise、ScoreDenoise、PU-Net 上采样）与 2 个经典基线（SOR、ROR）。页签的固定工作流是「选择算法 → 指定输入 → 参数配置 → 执行 → 结果入右视口 → 与左视口原图并排对比 → 评估指标」。</p>
+<h2 id="s1"><span class="num">1</span>设计目标与算法清单</h2>
+<table><thead><tr><th>算法 id</th><th>名称</th><th>类型</th><th>参数 schema（默认值）</th><th>模型 / 回退</th><th>指标</th></tr></thead><tbody><tr><td><code>denoise.dmrdenoise</code></td><td>DMR-Denoise（深度学习）</td><td>DL</td><td>chunk_points=250000（32768–1000000）；device_mode=auto（auto/gpu/cpu）</td><td>模型 <code>models/denoise.dmrdenoise/1.0.0</code>（官方 MIT 权重转 ONNX）；不可用回退 <strong>SOR(20, 1.0)</strong></td><td>chamfer, p2p_mse, point_ratio, elapsed_ms</td></tr><tr><td><code>denoise.score-denoise</code></td><td>ScoreDenoise（深度学习）</td><td>DL</td><td>knn=8（3–64）；radius_mul=1.5（0.1–5）；chunk_points=250000</td><td>无权重，回退 <strong>ROR(knn, radius_mul)</strong></td><td>chamfer, p2p_mse, point_ratio, elapsed_ms</td></tr><tr><td><code>denoise.upsample</code></td><td>PU-Net 上采样 / 补全（深度学习）</td><td>DL</td><td>factor=2（2–8）；knn=6（3–16）；smoothing=0.3（0.0–1.0）</td><td>无权重，回退几何细分上采样（factor、knn、smoothing）</td><td>point_ratio, elapsed_ms</td></tr><tr><td><code>denoise.sor</code></td><td>统计离群点移除（SOR）</td><td>经典</td><td>knn=20（4–200）；std_mul=1.0（0.1–5）；chunk_points=250000</td><td>纯 CPU，确定性</td><td>chamfer, p2p_mse, point_ratio, elapsed_ms</td></tr><tr><td><code>denoise.ror</code></td><td>半径离群点剔除（ROR）</td><td>经典</td><td>knn=8（3–64）；radius_mul=1.5（0.1–5）；chunk_points=250000</td><td>纯 CPU，确定性</td><td>chamfer, p2p_mse, point_ratio, elapsed_ms</td></tr></tbody></table>
+<h2 id="s2"><span class="num">2</span>职责与源码地图</h2>
+<table><thead><tr><th>文件</th><th>职责</th></tr></thead><tbody><tr><td><code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code></td><td>7 个 C ABI 导出；算法清单与 5 份参数 schema JSON；<code>pcdv_algo_execute</code> 分派与 DMR / ScoreDenoise / Upsample 的模型回退；汇总指标与 <code>log_text</code></td></tr><tr><td><code>algorithms/pcdv_denoise/AlgoDmr.*</code></td><td>DMR-Denoise 推理：1024 点 patch、上层按 <code>chunk_points</code> 分块，返回实际 backend / device</td></tr><tr><td><code>algorithms/pcdv_denoise/AlgoScoreDenoise.* / AlgoUpsample.*</code></td><td>score 场去噪与学习型上采样入口；无权重时返回 <code>NO_MODEL</code> 触发 Provider 回退</td></tr><tr><td><code>algorithms/pcdv_denoise/AlgoSor.* / AlgoRor.*</code></td><td>SOR / ROR 经典基线，纯 CPU 确定性实现</td></tr><tr><td><code>algorithms/pcdv_denoise/DenoiseMetrics.*</code></td><td>统一去噪指标：chamfer、p2p_mse、point_ratio</td></tr><tr><td><code>app/DenoisePageController.*</code></td><td>去噪页签动作：<code>compare.denoise</code>（切 Split 并排）、<code>data.train.denoise</code>（选择训练集目录）、<code>data.noise.denoise</code>（对选中点云叠加高斯噪声 N(0,0.004²)，seed 20261206，命名「· 合成噪声」）</td></tr><tr><td><code>app/AlgorithmPageController.*</code></td><td>四方向共享基类：算法切换、schema 表单、输入校验、后台执行、结果入场景、指标展示、布局联动</td></tr><tr><td><code>app/AlgoJobRunner.*</code></td><td>后台线程执行、取消令牌、结果回传</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>接口契约与指标口径</h2>
+<table><thead><tr><th>指标</th><th>定义</th><th>方向</th><th>备注</th></tr></thead><tbody><tr><td><code>point_ratio</code></td><td>输出点数 / 输入点数</td><td>—</td><td>去噪通常 <1；上采样 = factor；SOR/ROR 反映保留比例</td></tr><tr><td><code>chamfer</code></td><td>输出点云与参考（次级输入或 GT）的双向最近邻平均距离</td><td>越低越好</td><td>无 GT 时仅作自评估（MetricsPanel 标注「无 GT，仅自评估」）</td></tr><tr><td><code>p2p_mse</code></td><td>点对点均方误差</td><td>越低越好</td><td>同上</td></tr><tr><td><code>elapsed_ms</code></td><td>DLL 内 execute 墙钟耗时（毫秒）</td><td>越低越好</td><td>每次执行写入 metrics_json</td></tr></tbody></table>
+<pre><code>// metrics_json 结构（所有算法一致）
+{
+  "algorithm_id": "denoise.dmrdenoise",
+  "params": { "chunk_points": 250000, "device_mode": "auto" },
+  "device": { "backend": "ort", "device": "cpu" },     // 回退 / 经典算法时为 classic / cpu
+  "data":   { "points_in": 3000, "points_out": 3000 },
+  "metrics": [
+    { "key": "point_ratio", "value": 1.0, "unit": "ratio", "higher_is_better": false },
+    ...
+  ],
+  "thresholds": { ... }                                 // 来自 model.json，供 MetricsPanel 判定达标 / 超标
+}</code></pre>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/denoise-class.svg" target="_blank"><img src="../../assets/diagrams/denoise-class.svg" alt="去噪模块类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　去噪模块类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：DMR-Denoise 执行与对比时序</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/denoise-seq.svg" target="_blank"><img src="../../assets/diagrams/denoise-seq.svg" alt="DMR-Denoise 执行与前后对比时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　DMR-Denoise 执行与前后对比时序（UML Sequence Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：分派、回退与指标汇总</h2>
+<p>所有算法入口先做统一校验，再按 <code>algorithm_id</code> 分派。DL 算法返回 <code>PCDV_ERR_NO_MODEL</code> 或 <code>PCDV_ERR_BACKEND_UNAVAILABLE</code> 时，Provider 释放已分配输出、调用对应经典基线并把回退说明写入 <code>log_text</code>；指标中的 backend / device 快照如实记录真实执行路径（回退后为 <code>classic / cpu</code>）。</p>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/denoise-activity.svg" target="_blank"><img src="../../assets/diagrams/denoise-activity.svg" alt="pcdv_algo_execute 去噪分派与回退活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　pcdv_algo_execute 去噪分派与回退活动流程（UML Activity Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：去噪实验工作流</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/denoise-state.svg" target="_blank"><img src="../../assets/diagrams/denoise-state.svg" alt="去噪实验工作流状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　去噪实验工作流状态图（UML State Machine Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>输入准备辅助</h2>
+<ul><li><strong>训练集</strong>（<code>data.train.denoise</code>）：选择训练集目录并在状态栏提示当前训练集路径，用于记录实验配置；本版本不包含训练管道。</li><li><strong>合成噪声</strong>（<code>data.noise.denoise</code>）：复制当前选中点云并叠加高斯噪声 N(0, 0.004²)（固定种子 20261206），生成命名带「· 合成噪声」的新实体并自动选中，便于在没有真实噪声样例时验证去噪效果与指标变化。</li><li><strong>外置 GT</strong>：<code>PcdvAlgoRequest.secondary</code> 可携带参考点云或真值；<code>secondary.scalar</code> 前 16 个浮点可携带配准真值矩阵（由配准算法使用）。</li></ul>
+<h2 id="s9"><span class="num">9</span>设计决策与权衡</h2>
+<table><thead><tr><th>决策</th><th>理由 / 权衡</th></tr></thead><tbody><tr><td>DMR 失败回退 SOR 而非直接报错</td><td>保持「任何机器上都能跑完闭环」；同时在 log_text 与 Console 明示回退，避免误当模型精度</td></tr><tr><td>ScoreDenoise / Upsample 回退到与语义最接近的基线（ROR / 几何细分）</td><td>回退结果仍满足算法契约（上采样输出点数 = factor × 输入）</td></tr><tr><td>分块参数 <code>chunk_points</code> 对所有算法暴露</td><td>统一参数表单风格；大点云避免一次性占满显存</td></tr><tr><td>指标统一由 Provider 计算并写入 metrics_json</td><td>UI 不重复实现指标口径；CSV 导出与并排对比天然一致</td></tr><tr><td>去噪结果在 Split 布局下固定放入 <code>viewports[1]</code></td><td>左视口保留原输入、右视口显示结果，形成稳定对比约定</td></tr></tbody></table>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

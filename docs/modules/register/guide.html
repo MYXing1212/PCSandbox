@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云配准 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="active" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云配准</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>点云配准 · 使用与交互指南</h1>
+      <p class="lede">如何使用点云配准页签：指定源与目标、选择算法、执行推理、对比与叠加显示、解读指标并导出 4×4 变换矩阵，含真实截图。</p>
+      <div class="tags"><span class="tag">配准</span><span class="tag">源/目标</span><span class="tag">GeoTransformer+ICP</span><span class="tag">指标</span><span class="tag">变换导出</span></div>
+    </header>
+    <p>点云配准页签把一份源点云对齐到目标点云：指定源与目标、选择配准算法与参数、执行推理，然后在双视口中检查对齐效果，读取重叠率 / RMSE 等指标，并按需导出 4×4 变换矩阵或切换叠加显示。</p>
+<h2 id="s1"><span class="num">1</span>准备数据与进入页签</h2>
+<ol class="steps"><li>在「文件」页签导入至少两份点云。示例流程：先导入 <code>samples/cube_rgb.asc</code>（3000 点），再导入 <code>samples/plane_defect.xyz</code>（2000 点）。</li><li>点击 Ribbon「点云配准」页签（数字键 <code>3</code>），平台自动切换到左右双视口。</li><li>在「算法选择」选择 <code>register.geotrans-icp</code>（或 <code>register.icp</code>、<code>register.quality-eval</code>），并确认推理后端。</li></ol>
+<h2 id="s2"><span class="num">2</span>指定目标与源（关键操作顺序）</h2>
+<ol class="steps"><li><strong>先选目标</strong>：在数据树中选中目标点云（示例为 <code>plane_defect.xyz</code>），点击「数据准备」面板的<strong>指定目标</strong>。</li><li><strong>再选源</strong>：在数据树中选中源点云（示例为 <code>cube_rgb.asc</code>），点击<strong>指定源</strong>。</li><li>此时源与目标都已就绪：主视口显示源点云，次视口显示目标点云。记住：在数据树中<strong>选中实体本身会更新源输入</strong>，因此顺序必须是「目标 → 源」；若中途改变了选中，重新点一次「指定目标 / 指定源」即可。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/08_register_ready.png" target="_blank"><img src="../../assets/screenshots/08_register_ready.png" alt="配准页签就绪状态：算法 register.geotrans-icp、双视口、指定目标与指定源面板" loading="lazy"></a></div><figcaption><b>图 1</b>　配准页签就绪状态：算法 register.geotrans-icp、双视口、指定目标与指定源面板（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s3"><span class="num">3</span>参数与算法</h2>
+<table><thead><tr><th>算法</th><th>参数</th><th>默认 / 范围</th><th>说明</th></tr></thead><tbody><tr><td>GeoTransformer+ICP</td><td>ICP 迭代上限 max_iter</td><td>30（1–200）</td><td>ICP 精配阶段迭代上限</td></tr><tr><td>GeoTransformer+ICP</td><td>收敛容差 tolerance</td><td>1e-4（1e-8–1.0）</td><td>相邻迭代变换增量低于该值视为收敛</td></tr><tr><td>GeoTransformer+ICP</td><td>体素尺度 voxel_cm</td><td>2.5（0.1–50）cm</td><td>预处理体素；应与 <code>models/register/voxel.json</code> 训练口径一致</td></tr><tr><td>ICP</td><td>迭代上限 / 收敛容差</td><td>50（1–500） / 1e-4</td><td>纯 CPU point-to-point ICP 基线</td></tr><tr><td>配准质量评估</td><td>max_iter / tolerance / inlier_dist</td><td>50 / 1e-4 / 5.0 mm（0.01–1000）</td><td>内点距离阈值决定内点集合与重叠率</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>执行推理与查看结果</h2>
+<ol class="steps"><li>确认源与目标均已指定后，点击「配准推理」主按钮。运行期间状态栏显示推理中，可按 <code>Esc</code> 或点「中止」取消。</li><li>完成后结果实体出现在数据树「结果」分组（名称形如 <code>cube_rgb.asc · register.geotrans-icp</code>），右视口显示对齐后的点云。</li><li>右侧指标面板显示结论与指标：rmse、rre、rte、overlap、elapsed_ms，以及算法 / 后端 / 有无 GT 的快照。</li><li>点击「生成对比视图」（compare.register）切到双视口并排对比；点击「叠加显示」（overlay.register）在视口中叠加显示配准结果；点击「评估指标」（eval.register）读取阈值提示。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/09_register_result.png" target="_blank"><img src="../../assets/screenshots/09_register_result.png" alt="配准执行完成：结果实体入树、右视口显示对齐结果、右侧指标面板显示配准指标与结论" loading="lazy"></a></div><figcaption><b>图 2</b>　配准执行完成：结果实体入树、右视口显示对齐结果、右侧指标面板显示配准指标与结论（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s5"><span class="num">5</span>导出变换矩阵</h2>
+<p>点击「导出变换」（<code>transform.export</code>）将最近一次 <code>register.*</code> 结果写出为 JSON 文件。若最近一次结果不是配准算法（或尚未执行），导出会被拒绝并提示。文件格式如下：</p>
+<pre><code>{
+  "algorithm_id": "register.geotrans-icp",
+  "transform_row_major": [
+    0.99998, 0.00312, -0.00540, 0.0123,
+    -0.00310, 0.99999, 0.00021, -0.0045,
+    0.00541, -0.00019, 0.99999, 0.0201,
+    0.0, 0.0, 0.0, 1.0
+  ]
+}</code></pre>
+<h2 id="s6"><span class="num">6</span>指标解读</h2>
+<table><thead><tr><th>指标</th><th>含义</th><th>判断</th></tr></thead><tbody><tr><td>rmse</td><td>配准后源到目标最近邻均方根距离（mm）</td><td>越低越好，通常作为对齐精度的主指标</td></tr><tr><td>rre / rte</td><td>旋转相对误差（度）/ 平移相对误差（mm）</td><td>仅在提供 GT 变换时有意义；无 GT 时面板标注仅自评估</td></tr><tr><td>overlap</td><td>重叠率：配准后源点在目标邻域内的比例</td><td>越高说明重叠越充分</td></tr><tr><td>quality_score</td><td>overlap · exp(-rmse / thr)</td><td>仅质量评估算法输出，越高越好</td></tr><tr><td>inlier_rmse</td><td>内点 RMSE（mm）</td><td>仅质量评估算法输出，越低越好</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>越低越好</td></tr></tbody></table>
+<div class="callout warn"><div class="title">关于回退与结果解读</div><ul><li>GeoTransformer+ICP 在模型或推理后端不可用时回退 ICP，Console 日志会写明「已回退 ICP 基线」，指标中的 backend 为 <code>classic</code>；主动选择 <code>register.icp</code> 不算降级。</li><li>没有 GT 变换时，rre / rte 无法反映真实误差，指标面板会显示「无 GT，仅自评估」；此时应重点看 rmse 与 overlap，或叠加显示人工核对。</li><li>预处理按 <code>models/register/voxel.json</code> 的 <code>voxel_size_cm</code>（默认 2.5 cm）归一；工业件尺度与训练集差异较大时，优先调整 <code>voxel_cm</code> 或使用 ICP 基线。</li></ul></div>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>点击执行提示缺少次级输入？</strong> 配准算法需要目标点云：选中目标后点击「指定目标」；执行前确认源与目标两侧都已指定。</li><li><strong>左右视口显示不对？</strong> 左视口是源（主输入），右视口显示结果；在数据树中选中某个实体只会更新源输入，不会改变已指定的目标。</li><li><strong>导出变换提示失败？</strong> 需先成功执行一次 <code>register.*</code> 算法，且最近一次结果属于配准方向。</li><li><strong>配准结果旋转了 90° 或完全不重叠？</strong> 对初始位姿要求较高的深度配准可能落入局部最优；先用 <code>view.*</code> 预设确认两边朝向，或改用 ICP / 提供更接近的初始对齐。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

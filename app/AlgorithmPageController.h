@@ -23,7 +23,7 @@
 
 namespace pcdv::app {
 
-enum class AlgorithmKind { Denoise, Register, Defect };
+enum class AlgorithmKind { Denoise, Register, Defect, Measure };
 
 class AlgorithmPageController : public QObject {
     Q_OBJECT
@@ -69,6 +69,9 @@ protected:
     QHash<QString, pcdv::render::RenderObject*>* m_renderObjects = nullptr;
     QString m_inputId;
     QString m_secondaryId;
+    /** 三页签共享同一个 AlgoJobRunner，其 progress/finished 会广播给全部控制器。
+     *  只有发起任务的控制器（owner）才允许消费进度与结果，避免一次推理三倍落库。 */
+    bool m_jobActive = false;
 };
 
 }  // namespace pcdv::app

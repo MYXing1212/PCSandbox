@@ -1,6 +1,6 @@
 # 模型仓库说明（PCDV / 鉴云 CloudSentry）
 
-本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。六个 algo_id 由 SPEC §5.3 锁定，manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
+本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。算法 id 白名单由 `ModelRegistry::validAlgoIds()` 锁定（现 17 个），manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
 
 README 只描述当前仓库里真实存在的文件与已验证的事实。
 
@@ -14,6 +14,21 @@ README 只描述当前仓库里真实存在的文件与已验证的事实。
 | register.icp | open3d | 不需要 | point-to-point ICP 基线 |
 | defect.pointnet2-seg | ort | `model.onnx`（62 KB，已落地） | **新**：PointNet 风格 6 类逐点语义分割（合成缺陷训练）；替换原 PointNet++ 13 类 S3DIS 权重（类别语义不符） |
 | defect.normal-anomaly | open3d | 不需要 | 局部曲率异常基线 |
+
+## 待部署权重的算法（P0–P2 新增）
+
+以下算法 id 已登记进白名单与各自 Provider 的 `list_algorithms`，但仓库暂无对应 `models/<algo_id>/<ver>/model.json` 与权重；调用时 `loadSotaBackend` 返回 NO_MODEL，Provider 自动回退到确定性经典基线并在 `log_text` 明示"已回退"。补齐权重时按同样目录约定放入 `model.json` + `model.onnx` 即可无缝切换。
+
+| algo_id | 目标模型 | 当前回退基线 | 输入/输出约定（供训练导出参考） |
+|---|---|---|---|
+| denoise.score-denoise | ScoreDenoise / PointCleanNet 风格去噪 | ROR 半径离群点移除 | 1024 点 patch |
+| denoise.upsample | 点云上采样/补全 | 几何细分（factor=2） | 1024 点 patch |
+| defect.ptv3-seg | PointTransformer V3 风格分割 | 法向异常（同 pointnet2-seg 回退） | `{1,1024,3}` → `{1,1024,6}` |
+| defect.anomaly-3d | 3D 无监督异常检测 | 局部平面残差 + contamination 分位数阈值 | `{1,1024,3}` → `{1,1024,1}` sigmoid 概率 |
+| defect.multimodal-seg | 点云+深度图多模态分割 | 曲率 + 深度梯度深度融合基线 | `{1,1024,3}` → `{1,1024,6}` |
+| defect.text-prompt-seg | 文本提示分割（CLIP 类提示+点云） | 关键词→类别 + 曲率阈值 | `{1,1024,3}` → `{1,1024,6}` |
+
+`defect.instance-seg`、`register.quality-eval`、`measure.primitive-seg`、`measure.dimensions` 为经典/几何算法，无模型依赖（`type: classic`）。
 
 辅助配置：`defect.classes.json`（6 类缺陷表，UI 可编辑）、`register/voxel.json`（2.5 cm 体素归一，训练/推理同源）。两者被代码直接引用，不能删除。
 

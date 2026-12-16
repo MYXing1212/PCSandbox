@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理后端与模型仓库 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="active" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>推理后端与模型仓库</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>推理后端与模型仓库 · 设计文档</h1>
+      <p class="lede">ONNX Runtime / LibTorch / TensorRT / Open3D-ML 四后端五方法契约、固定回退链、模型清单扫描与后端状态灯的设计。</p>
+      <div class="tags"><span class="tag">IInferenceBackend</span><span class="tag">InferenceManager</span><span class="tag">ModelRegistry</span><span class="tag">回退链</span><span class="tag">BackendSelector</span><span class="tag">ChunkedRunner</span></div>
+    </header>
+    <p>推理层把所有深度学习算法的执行差异收敛到五个方法：<code>status() / loadModel() / bind() / runAsync() / wait()</code>。上层算法 DLL 只面向 <code>InferenceManager</code> 与 <code>ModelSpec</code>，不感知 ONNX Runtime、LibTorch、TensorRT、Open3D-ML 的差异；<code>ModelRegistry</code> 负责把 <code>models/</code> 下的清单与权重变为可查询的 <code>ModelSpec</code>；UI 的状态灯与后端下拉完全由 <code>backend_status()</code> 驱动。</p>
+<h2 id="s1"><span class="num">1</span>设计目标</h2>
+<ul><li><strong>四选一 + 固定回退</strong>：ONNX Runtime（默认）、LibTorch、TensorRT、Open3D-ML；加载失败按 <code>ort → torch → trt → open3d</code> 回退，耗尽后由算法层回退经典基线。</li><li><strong>零成本缺省</strong>：缺库的后端编译为 Stub 桩，状态灯显示灰色并给出中文原因，不阻塞构建与启动，未使用的后端零显存 / 零库加载。</li><li><strong>统一张量视图</strong>：<code>TensorView</code>（裸指针 + shape + dtype + onDevice）与四后端共享的单一主 CUDA stream、同一 device buffer 实现零拷贝桥接。</li><li><strong>显存自适应</strong>：<code>ChunkedRunner</code> 按 <code>ModelSpec.maxPoints</code> 分块，剩余显存低于 2GB 自动减半块大小；<code>CudaContext</code> 以 1Hz 刷新显存水位。</li><li><strong>可追溯</strong>：每次加载把实际使用的 <code>usedBackend / usedDevice</code> 回显给算法 DLL，再写入 <code>metrics_json.device</code>。</li><li><strong>Qt-free</strong>：整个 <code>inference/</code> 不依赖 Qt、不硬依赖 CUDA 头文件（stream 为 <code>void*</code>），便于被四个 DLL 与测试直接复用。</li></ul>
+<h2 id="s2"><span class="num">2</span>职责与源码地图</h2>
+<table><thead><tr><th>文件</th><th>职责</th></tr></thead><tbody><tr><td><code>inference/IInferenceBackend.h</code></td><td>核心契约：<code>GpuInfo</code>、<code>TensorView</code>、<code>ModelSpec</code>、<code>BackendStatus</code>、<code>IInferenceBackend</code> 五方法</td></tr><tr><td><code>inference/InferenceManager.*</code></td><td>单例：四后端成员、<code>backend_status()</code>（固定顺序）、<code>load()</code> 回退链、<code>gpuInfo() / queryGpuMemory() / mainStream()</code></td></tr><tr><td><code>inference/ModelRegistry.*</code></td><td>扫描 <code>models/&lt;algo_id&gt;/&lt;version&gt;/model.json</code>，按 <code>models/schema/model.schema.json</code> 校验，<code>commercial_ok=false</code> 拒绝入库；<code>latestModel</code> 按语义版本降序取最新可用模型</td></tr><tr><td><code>inference/OrtBackend.* / OrtBackendStub.cpp</code></td><td>ONNX Runtime 1.20：CUDA EP + CPU EP，无 GPU 自动落 CPU；Stub 返回 BACKEND_UNAVAILABLE 并给出原因</td></tr><tr><td><code>inference/LibTorchBackend.* / LibTorchBackendStub.cpp</code></td><td>LibTorch 2.6 TorchScript 兜底实现 / 桩</td></tr><tr><td><code>inference/TensorRTBackend.* / TensorRTBackendStub.cpp</code></td><td>TensorRT 10.4：需 engine（首次推理构建并缓存）；缺 engine 不就绪 / 桩</td></tr><tr><td><code>inference/Open3dMlBackend.* / Open3dMlBackendStub.cpp</code></td><td>Open3D-ML 0.20 第四后端 / 桩；LAS/LAZ/E57 读入依赖 Open3D</td></tr><tr><td><code>inference/BackendBase.* / CudaContext.* / ChunkedRunner.h</code></td><td>四后端公共基类、CUDA 主 stream 与显存水位、分块自适应执行器</td></tr><tr><td><code>app/BackendSelector.* / BackendStatusSource.* / GpuStatusMonitor.*</code></td><td>后端 4 选 1 下拉（未就绪项灰显 + tooltip reason）、状态灯数据源、GPU 1Hz 轮询</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>接口契约</h2>
+<pre><code>// 五方法统一返回 PcdvStatus（六值），不抛异常跨界
+virtual BackendStatus status() const = 0;                       // UI 状态灯唯一数据源（指针指向内部静态存储）
+virtual PcdvStatus loadModel(const ModelSpec&amp; spec) = 0;        // NO_MODEL / BACKEND_UNAVAILABLE / EXEC_FAILED
+virtual PcdvStatus bind(PcdvStream stream,
+const TensorView&amp; in, const TensorView&amp; out) = 0; // 共享主 stream + 同一 device buffer，零拷贝
+virtual PcdvStatus runAsync() = 0;                              // 异步提交到主 stream
+virtual PcdvStatus wait(int timeoutMs = -1) = 0;                // 显式同步；&lt;0 表示无限等待</code></pre>
+<table><thead><tr><th>后端 id</th><th>就绪条件（status）</th><th>device</th><th>不可用原因示例</th></tr></thead><tbody><tr><td><code>ort</code></td><td>已实现（非 Stub）+ 运行库可加载 + 权重文件存在</td><td>GPU（CUDA EP）或 CPU（无 GPU 自动落 CPU EP）</td><td>「ONNX Runtime 运行库缺失」/「模型文件缺失」</td></tr><tr><td><code>torch</code></td><td>已实现 + LibTorch 运行库可加载 + TorchScript 权重存在</td><td>GPU / CPU</td><td>「LibTorch 未编译（桩）」/「缺少 TorchScript 权重」</td></tr><tr><td><code>trt</code></td><td>已实现 + TensorRT 库加载 + <code>engineFilePresent</code> 或可由 ONNX 构建</td><td>GPU</td><td>「TensorRT engine 未构建」/「无 CUDA 设备」</td></tr><tr><td><code>open3d</code></td><td>已实现 + Open3D-ML 运行库（需源码编译 PyTorch ops）</td><td>CPU / GPU</td><td>「Open3D-ML 未启用 PyTorch ops」</td></tr></tbody></table>
+<p>回退链在 <code>InferenceManager::load(spec, pref, usedBackend, usedDevice, err)</code> 内实现：优先尊重用户偏好与 <code>spec.backend</code>，候选不可用或 <code>loadModel</code> 失败时按固定顺序继续；全部失败返回 <code>nullptr</code>，由算法 DLL 决定回退经典基线并写 <code>log_text</code>。UI 的 <code>BackendSelector</code> 从 <code>backend_status()</code> 构造视图：未就绪项灰化并附 <code>reason</code> tooltip，切换后即时更新状态栏「后端 · 设备」。</p>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/inference-class.svg" target="_blank"><img src="../../assets/diagrams/inference-class.svg" alt="推理后端与模型仓库类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　推理后端与模型仓库类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：加载、回退与推理时序</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/inference-seq.svg" target="_blank"><img src="../../assets/diagrams/inference-seq.svg" alt="模型加载、回退推理与状态灯刷新时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　模型加载、回退推理与状态灯刷新时序（UML Sequence Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：就绪判定与加载回退</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/inference-activity.svg" target="_blank"><img src="../../assets/diagrams/inference-activity.svg" alt="后端就绪判定与加载回退活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　后端就绪判定与加载回退活动流程（UML Activity Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：模型入库与推理会话</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/inference-state.svg" target="_blank"><img src="../../assets/diagrams/inference-state.svg" alt="模型入库与推理会话生命周期状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　模型入库与推理会话生命周期状态图（UML State Machine Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>模型仓库与清单</h2>
+<ul><li>目录约定：<code>models/&lt;algo_id&gt;/&lt;version&gt;/</code> 每个算法版本一份 <code>model.json</code> 清单，SOTA 算法另有权重文件（<code>model.onnx</code> / <code>.pt</code> / <code>.engine</code>）。</li><li>清单字段：<code>backend</code>、<code>input_schema</code>、<code>output_schema</code>、<code>metrics_def</code>（阈值）、<code>license.commercial_ok</code>（false 直接拒绝入库）、<code>model_files</code>、<code>classes</code>（缺陷类别表）。</li><li>扫描入口：app 启动时 <code>main.cpp</code> 扫描 <code>out/bin/../models</code>；算法 DLL 内是各自独立的 <code>ModelRegistry</code> 单例，由 <code>ensureModelsScanned(req)</code> 按 <code>ctx.model_dir</code> 幂等扫描。</li><li>纯文本配置（指标阈值、<code>defect.classes.json</code>、<code>register/voxel.json</code>）可直接修改，无需重编。</li></ul>
+<h2 id="s9"><span class="num">9</span>设计权衡与边界</h2>
+<table><thead><tr><th>决策</th><th>理由 / 权衡</th></tr></thead><tbody><tr><td>固定回退顺序而非任意轮询</td><td>结果可预测、日志可解释；用户偏好优先，但不可用时有序降级</td></tr><tr><td>缺库编译为 Stub 而非条件编译掉类</td><td><code>InferenceManager</code> 成员与接口保持稳定，状态灯能给出准确的中文原因</td></tr><tr><td>进程内单例 + 各 DLL 独立注册表</td><td>静态库链接到不同模块会各自持有一份单例；显式 <code>ensureModelsScanned</code> 消除模型可见性分裂</td></tr><tr><td>主 CUDA stream 共享 + 同一 device buffer</td><td>避免四套重复的拷贝与同步逻辑，分块推理时降低显存峰值</td></tr><tr><td>显存 <2GB 自动减半 BLOCK</td><td>在显存受限机器上优先保证任务完成而不是 OOM 失败</td></tr><tr><td>模型许可证门禁入入库阶段</td><td><code>commercial_ok=false</code> 的模型即使文件齐全也不参与加载，避免合规风险</td></tr></tbody></table>
+<div class="callout warn"><div class="title">当前已知限制</div><p>随附权重为合成数据训练/转换的轻量模型（约 1.6 MB），只证明链路与指标可计算，不代表工业件精度；P0–P2 新增的学习型算法尚无随附权重，当前自动回退经典基线。详见仓库 README 与 <code>models/README.md</code>。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,482 @@
+/**
+ * test_provider_execute.cpp — 三个算法 DLL 的真实执行冒烟测试。
+ *
+ * 运行时从 out/bin 动态加载 pcdv_denoise / pcdv_register / pcdv_defect，
+ * 直接经 C ABI 调用 pcdv_algo_execute，验证 Provider 层的 metrics 回填、
+ * 显式基线不误报回退、配准 transform 与取消令牌。
+ * DLL 或模型目录缺失时跳过（GTEST_SKIP），不依赖链接期导入库。
+ */
+
+#include "PcdvAlgoTypes.h"
+
+#include <gtest/gtest.h>
+
+#include <windows.h>
+
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+using ExecuteFn = PcdvStatus (*)(const PcdvAlgoRequest*, PcdvAlgoOutput*);
+using FreeOutputFn = void (*)(PcdvAlgoOutput*);
+
+struct LoadedDll {
+    HMODULE mod = nullptr;
+    ExecuteFn execute = nullptr;
+    FreeOutputFn freeOutput = nullptr;
+    bool ok() const { return mod && execute && freeOutput; }
+};
+
+fs::path exeDir() {
+    char buf[MAX_PATH] = {};
+    const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return {};
+    return fs::path(buf).parent_path();
+}
+
+LoadedDll loadDll(const char* name) {
+    LoadedDll d;
+    d.mod = LoadLibraryA(name);
+    if (!d.mod) return d;
+    d.execute = reinterpret_cast<ExecuteFn>(
+        reinterpret_cast<void*>(GetProcAddress(d.mod, "pcdv_algo_execute")));
+    d.freeOutput = reinterpret_cast<FreeOutputFn>(
+        reinterpret_cast<void*>(GetProcAddress(d.mod, "pcdv_algo_free_output")));
+    return d;
+}
+
+constexpr uint64_t kN = 2000;
+
+/** 2000 点平面网格（带轻微 z 起伏），满足 DMR/PointNet2 的 1024 点 patch 下限。 */
+std::vector<float> makeGrid() {
+    std::vector<float> xyz;
+    xyz.reserve(kN * 3);
+    for (uint64_t i = 0; i < kN; ++i) {
+        const int ix = static_cast<int>(i % 50);
+        const int iy = static_cast<int>(i / 50);
+        xyz.push_back(static_cast<float>(ix) * 0.5f);
+        xyz.push_back(static_cast<float>(iy) * 0.5f);
+        xyz.push_back(0.02f * std::sin(static_cast<float>(ix)) * std::cos(static_cast<float>(iy)));
+    }
+    return xyz;
+}
+
+/** 源点云平移 (+0.3, -0.2, 0) 并绕 Z 微旋 2° 生成目标，供 ICP 对齐。 */
+std::vector<float> makeShifted(const std::vector<float>& src) {
+    const double a = 2.0 * 3.14159265358979323846 / 180.0;
+    const float c = static_cast<float>(std::cos(a));
+    const float s = static_cast<float>(std::sin(a));
+    std::vector<float> out(src.size());
+    for (size_t i = 0; i < src.size(); i += 3) {
+        const float x = src[i], y = src[i + 1], z = src[i + 2];
+        out[i] = c * x - s * y + 0.3f;
+        out[i + 1] = s * x + c * y - 0.2f;
+        out[i + 2] = z;
+    }
+    return out;
+}
+
+PcdvAlgoRequest makeRequest(const char* algoId, const char* params,
+                            const std::vector<float>& xyz, const std::string& modelDir) {
+    PcdvAlgoRequest req{};
+    req.abi_version = PCDV_ALGO_ABI_VERSION;
+    req.algorithm_id = algoId;
+    req.params_json = params;
+    req.device = PCDV_DEVICE_AUTO;
+    req.input.xyz = xyz.data();
+    req.input.count = xyz.size() / 3;
+    req.ctx.model_dir = modelDir.c_str();
+    return req;
+}
+
+std::string jsonText(const char* p) { return p ? std::string(p) : std::string(); }
+
+bool hasKv(const std::string& metrics, const std::string& key, const std::string& value) {
+    const std::string needle = "\"" + key + "\"" + ":" + value;
+    return metrics.find(needle) != std::string::npos;
+}
+
+struct Env {
+    fs::path modelDir;
+    LoadedDll denoise, reg, defect, measure;
+    bool ready() const { return !modelDir.empty() && denoise.ok() && reg.ok() && defect.ok(); }
+};
+
+Env& env() {
+    static Env e = [] {
+        Env x;
+        const fs::path bin = exeDir();
+        const fs::path m = bin / ".." / "models";
+        if (fs::exists(m / "denoise.dmrdenoise") && fs::exists(m / "register")) {
+            x.modelDir = fs::weakly_canonical(m);
+        }
+        x.denoise = loadDll("pcdv_denoise.dll");
+        x.reg = loadDll("pcdv_register.dll");
+        x.defect = loadDll("pcdv_defect.dll");
+        x.measure = loadDll("pcdv_measure.dll");
+        return x;
+    }();
+    return e;
+}
+
+}  // namespace
+
+TEST(ProviderExecute, DenoiseSor与Dmr真实执行并回填metrics) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失: " << e.modelDir.string();
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // SOR 基线：显式基线不算回退，log 不应出现"回退"提示。
+    {
+        PcdvAlgoRequest req = makeRequest("denoise.sor", "{\"knn\":20,\"std_mul\":1.0}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.denoise.execute(&req, &out), PCDV_OK);
+        EXPECT_GT(out.out_count, 0u);
+        EXPECT_LE(out.out_count, kN);
+        EXPECT_NE(out.out_xyz, nullptr);
+        const std::string metrics = jsonText(out.metrics_json);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(metrics.find("\"points_in\":2000"), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"points_out\""), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"elapsed_ms\""), std::string::npos) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "backend", "\"classic\"")) << metrics;
+        EXPECT_EQ(log.find("回退"), std::string::npos) << log;
+        e.denoise.freeOutput(&out);
+    }
+    // DMR（DL 主算法）：无 ORT 权重时允许回退 SOR，但 metrics 必须回填真实 backend/device。
+    {
+        PcdvAlgoRequest req = makeRequest("denoise.dmrdenoise", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.denoise.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        const std::string metrics = jsonText(out.metrics_json);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(metrics.find("\"points_in\":2000"), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"backend\":\""), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"device\":\""), std::string::npos) << metrics;
+        if (!log.empty()) EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        e.denoise.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, RegisterIcp输出transform与points_target) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> src = makeGrid();
+    const std::vector<float> dst = makeShifted(src);
+    const std::string modelDir = e.modelDir.string();
+    PcdvAlgoRequest req = makeRequest("register.icp", "{\"max_iter\":50,\"tolerance\":0.0001}", src, modelDir);
+    req.secondary.xyz = dst.data();
+    req.secondary.count = dst.size() / 3;
+    PcdvAlgoOutput out{};
+    ASSERT_EQ(e.reg.execute(&req, &out), PCDV_OK);
+    EXPECT_EQ(out.out_count, kN);
+    for (int i = 0; i < 16; ++i) EXPECT_TRUE(std::isfinite(out.transform[i])) << i;
+    // 行主序 4x4：末元素为 1，近似刚体（平移量非零但有限）
+    EXPECT_FLOAT_EQ(out.transform[15], 1.0f);
+    const std::string metrics = jsonText(out.metrics_json);
+    const std::string log = jsonText(out.log_text);
+    EXPECT_NE(metrics.find("\"points_target\":2000"), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"backend\":\""), std::string::npos) << metrics;
+    EXPECT_EQ(log.find("回退"), std::string::npos) << log;
+    e.reg.freeOutput(&out);
+
+    // 缺少目标点云：必须明确失败而非返回单位阵
+    PcdvAlgoRequest bare = makeRequest("register.icp", "{}", src, modelDir);
+    PcdvAlgoOutput bad{};
+    EXPECT_EQ(e.reg.execute(&bare, &bad), PCDV_ERR_INVALID_ARG);
+    e.reg.freeOutput(&bad);
+}
+
+TEST(ProviderExecute, DefectNormalAnomaly与PointNet2Seg输出标签) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // 法向异常基线
+    {
+        PcdvAlgoRequest req = makeRequest("defect.normal-anomaly", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_NE(metrics.find("\"points_in\":2000"), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"has_gt\":false"), std::string::npos) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "backend", "\"classic\"")) << metrics;
+        e.defect.freeOutput(&out);
+    }
+    // PointNet2-Seg（DL 主算法）：无权重时允许回退，但标签与 metrics 必须有效。
+    {
+        PcdvAlgoRequest req = makeRequest(
+            "defect.pointnet2-seg", "{\"num_classes\":6,\"chunk_points\":250000}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        const std::string log = jsonText(out.log_text);
+        const std::string metrics = jsonText(out.metrics_json);
+        if (!log.empty()) EXPECT_NE(log.find("回退法向异常"), std::string::npos) << log;
+        EXPECT_NE(metrics.find("\"has_gt\":false"), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"backend\":\""), std::string::npos) << metrics;
+        e.defect.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, 取消令牌返回ABORTED) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+    volatile int32_t cancel = 1;
+    PcdvAlgoRequest req = makeRequest("denoise.sor", "{\"knn\":20,\"std_mul\":1.0}", xyz, modelDir);
+    req.ctx.cancel_flag = &cancel;
+    PcdvAlgoOutput out{};
+    EXPECT_EQ(e.denoise.execute(&req, &out), PCDV_ERR_ABORTED);
+    e.denoise.freeOutput(&out);
+}
+
+TEST(ProviderExecute, DenoiseScoreRorAndUpsample) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // ScoreDenoise（DL）：无权重时回退 ROR 并在 log_text 明示
+    {
+        PcdvAlgoRequest req = makeRequest("denoise.score-denoise", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.denoise.execute(&req, &out), PCDV_OK);
+        EXPECT_GT(out.out_count, 0u);
+        EXPECT_LE(out.out_count, kN);
+        EXPECT_NE(out.out_xyz, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退 ROR"), std::string::npos) << log;
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_TRUE(hasKv(metrics, "backend", "\"classic\"")) << metrics;
+        e.denoise.freeOutput(&out);
+    }
+    // ROR 显式基线：不算回退
+    {
+        PcdvAlgoRequest req = makeRequest("denoise.ror", "{\"knn\":8,\"radius_mul\":1.5}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.denoise.execute(&req, &out), PCDV_OK);
+        EXPECT_GT(out.out_count, 0u);
+        EXPECT_LE(out.out_count, kN);
+        EXPECT_EQ(jsonText(out.log_text).find("回退"), std::string::npos);
+        e.denoise.freeOutput(&out);
+    }
+    // Upsample（DL）：无权重时回退几何细分，输出点数为 factor * N
+    {
+        PcdvAlgoRequest req = makeRequest("denoise.upsample", "{\"factor\":2}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.denoise.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN * 2);
+        EXPECT_NE(out.out_xyz, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        e.denoise.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, RegisterQualityEval输出质量分) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> src = makeGrid();
+    const std::vector<float> dst = makeShifted(src);
+    const std::string modelDir = e.modelDir.string();
+    PcdvAlgoRequest req = makeRequest(
+        "register.quality-eval", "{\"max_iter\":20,\"tolerance\":0.0001,\"inlier_dist\":5.0}",
+        src, modelDir);
+    req.secondary.xyz = dst.data();
+    req.secondary.count = dst.size() / 3;
+    PcdvAlgoOutput out{};
+    ASSERT_EQ(e.reg.execute(&req, &out), PCDV_OK);
+    EXPECT_EQ(out.out_count, kN);
+    const std::string metrics = jsonText(out.metrics_json);
+    EXPECT_NE(metrics.find("\"quality_score\""), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"overlap\""), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"inlier_rmse\""), std::string::npos) << metrics;
+    EXPECT_EQ(jsonText(out.log_text).find("回退"), std::string::npos);
+    e.reg.freeOutput(&out);
+}
+
+TEST(ProviderExecute, DefectAnomaly3DPtv3AndInstanceSeg) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // 3D 无监督异常（DL）：无权重回退局部平面残差基线
+    {
+        PcdvAlgoRequest req = makeRequest(
+            "defect.anomaly-3d", "{\"contamination\":0.02,\"threshold\":0.0}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        EXPECT_NE(out.out_scalar, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        e.defect.freeOutput(&out);
+    }
+    // PointTransformer V3（DL）：无权重回退法向异常
+    {
+        PcdvAlgoRequest req = makeRequest("defect.ptv3-seg", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        e.defect.freeOutput(&out);
+    }
+    // 实例分割：输入 labels 前景分两簇 → instances == 2
+    {
+        std::vector<uint8_t> labels(kN, 0);
+        for (uint64_t i = 0; i < 10; ++i) {
+            labels[i] = 1;          // 簇 A：y=0 行前 10 点
+            labels[1900 + i] = 1;   // 簇 B：y=19 行前 10 点（与 A 相距甚远）
+        }
+        PcdvAlgoRequest req = makeRequest(
+            "defect.instance-seg", "{\"radius\":0.0,\"min_points\":5}", xyz, modelDir);
+        req.input.labels = labels.data();
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        ASSERT_NE(out.out_labels, nullptr);
+        EXPECT_GT(out.out_labels[0], 0);
+        EXPECT_GT(out.out_labels[1900], 0);
+        EXPECT_EQ(out.out_labels[0], out.out_labels[5]);
+        EXPECT_NE(out.out_labels[0], out.out_labels[1900]);
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_TRUE(hasKv(metrics, "instances", "2")) << metrics;
+        e.defect.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, DefectMultimodalAndTextPrompt) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // 多模态：无深度图 → 回退曲率基线并明示
+    {
+        PcdvAlgoRequest req = makeRequest("defect.multimodal-seg", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        EXPECT_NE(log.find("曲率"), std::string::npos) << log;
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_NE(metrics.find("\"has_depth\":false"), std::string::npos) << metrics;
+        e.defect.freeOutput(&out);
+    }
+    // 多模态：带小深度图 → 回退深度融合基线
+    {
+        std::vector<uint16_t> depth(16, 0);
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x)
+                depth[static_cast<size_t>(y * 4 + x)] = static_cast<uint16_t>(1000 + 200 * x + 50 * y);
+        PcdvAlgoRequest req = makeRequest("defect.multimodal-seg", "{}", xyz, modelDir);
+        req.depth.depth = depth.data();
+        req.depth.w = 4;
+        req.depth.h = 4;
+        req.depth.scale = 1.0f;
+        req.depth.offset = 0.0f;
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_labels, nullptr);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        EXPECT_NE(log.find("深度"), std::string::npos) << log;
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_NE(metrics.find("\"has_depth\":true"), std::string::npos) << metrics;
+        e.defect.freeOutput(&out);
+    }
+    // 文本提示分割：划线类提示 + 极低阈值 → 仅输出 0/2 且存在 2
+    {
+        std::vector<float> bumpy = makeGrid();
+        for (uint64_t i = 0; i < kN; i += 7) bumpy[3 * i + 2] += 0.3f;  // 制造局部曲率异常
+        PcdvAlgoRequest req = makeRequest(
+            "defect.text-prompt-seg",
+            "{\"prompt\":\"划痕\",\"threshold\":0.000001,\"chunk_points\":250000}", bumpy, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        ASSERT_NE(out.out_labels, nullptr);
+        uint64_t hits = 0;
+        for (uint64_t i = 0; i < kN; ++i) {
+            EXPECT_TRUE(out.out_labels[i] == 0 || out.out_labels[i] == 2) << static_cast<int>(out.out_labels[i]);
+            if (out.out_labels[i] == 2) ++hits;
+        }
+        EXPECT_GT(hits, 0u);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_TRUE(hasKv(metrics, "backend", "\"classic\"")) << metrics;
+        e.defect.freeOutput(&out);
+    }
+    // 空提示 → INVALID_ARG
+    {
+        PcdvAlgoRequest req = makeRequest("defect.text-prompt-seg", "{\"prompt\":\"\"}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        EXPECT_EQ(e.defect.execute(&req, &out), PCDV_ERR_INVALID_ARG);
+        e.defect.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, MeasurePrimitiveSegAndDimensions) {
+    Env& e = env();
+    if (!e.ready() || !e.measure.ok()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> xyz = makeGrid();
+    const std::string modelDir = e.modelDir.string();
+
+    // 基元分割：网格近平面 → 至少识别 1 个平面
+    {
+        PcdvAlgoRequest req = makeRequest(
+            "measure.primitive-seg",
+            "{\"max_planes\":2,\"distance_threshold\":0.05,\"min_inliers\":50,\"iterations\":100}",
+            xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.measure.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        ASSERT_NE(out.out_labels, nullptr);
+        uint64_t assigned = 0;
+        for (uint64_t i = 0; i < kN; ++i)
+            if (out.out_labels[i] != 0) ++assigned;
+        EXPECT_GT(assigned, 0u);
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_NE(metrics.find("\"planes\""), std::string::npos) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "planes", "1")) << metrics;
+        EXPECT_NE(metrics.find("\"inlier_ratio\""), std::string::npos) << metrics;
+        e.measure.freeOutput(&out);
+    }
+    // 尺寸测量：PCA 定向包围盒 + AABB + 厚度/平面度
+    {
+        PcdvAlgoRequest req = makeRequest("measure.dimensions", "{}", xyz, modelDir);
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(e.measure.execute(&req, &out), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(out.out_scalar, nullptr);
+        const std::string metrics = jsonText(out.metrics_json);
+        EXPECT_NE(metrics.find("\"extent_x\""), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"thickness\""), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"flatness\""), std::string::npos) << metrics;
+        EXPECT_NE(metrics.find("\"aabb_x\""), std::string::npos) << metrics;
+        EXPECT_EQ(jsonText(out.log_text).find("回退"), std::string::npos);
+        e.measure.freeOutput(&out);
+    }
+}

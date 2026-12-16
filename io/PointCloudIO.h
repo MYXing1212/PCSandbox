@@ -8,6 +8,7 @@
  *       不依赖 Open3D：Open3D 只认固定字段，AOI 数据常带自定义标量列。
  *   PCD（binary）— 自研解析（P0-F-03 覆盖，Open3D 未装也能读）。
  *   TXT/ASC/XYZ — 自研 ASCII 解析（空格/TAB/逗号分隔、注释/表头、RGB/强度列）。
+ *   OBJ/STL — 自研（OBJ 取顶点与可选顶点色；STL 二进制/ASCII 三角顶点去重），不依赖 Open3D。
  *   LAS — Open3D 0.19（PCDV_HAVE_OPEN3D 时编译入；缺失则返回不支持错误）。
  *   E57（P1）— Open3D reader 可用性探测（T-06 验证项，本实现留探测接口）。
  * 写：io/PlyWriter.h、io/PcdWriter.h（自研，CloudCompare 兼容，P0-F-05）。

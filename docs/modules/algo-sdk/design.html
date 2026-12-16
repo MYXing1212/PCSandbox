@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算法 SDK 与插件体系 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="active" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>算法 SDK 与插件体系</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>算法 SDK 与插件体系 · 设计文档</h1>
+      <p class="lede">七个 C ABI 导出、POD 布局约束、主程序侧插件加载器与 DLL 侧公共助手的完整契约设计。</p>
+      <div class="tags"><span class="tag">C ABI</span><span class="tag">PcdvAlgoTypes</span><span class="tag">AlgoProvider</span><span class="tag">ProviderRegistry</span><span class="tag">algo_common</span><span class="tag">selftest</span></div>
+    </header>
+    <p>算法 SDK 是主程序与四个算法 DLL 之间的唯一契约面：一组纯 C ABI 导出函数、一组固定布局的 POD 结构体，以及薄薄的主程序侧加载器（<code>AlgoProvider / ProviderRegistry</code>）与 DLL 侧公共助手（<code>algo_common</code>）。它保证“换实现不换边界”：任何算法都可以独立编译成 DLL，主程序不重新链接；任何越界都被收敛成 <code>PcdvStatus</code> 返回码。</p>
+<h2 id="s1"><span class="num">1</span>设计目标</h2>
+<ul><li><strong>C ABI 稳定</strong>：仅 7 个 <code>PCDV_API</code> 导出函数与 POD 参数，无 STL / Qt / 异常跨边界；ABI 版本号 = 1，<code>static_assert</code> 固化字段偏移与结构体大小。</li><li><strong>内存归属清晰</strong>：输出缓冲区只在 DLL 内分配，主程序只能调用 <code>pcdv_algo_free_output</code> 归还，避免跨 CRT <code>free</code>。</li><li><strong>插件即目录</strong>：<code>ProviderRegistry::scanPlugins</code> 扫描 <code>plugins/pcdv_*.dll</code>，握手校验后解析 <code>pcdv_list_algorithms</code> 聚合为算法目录，Ribbon 算法下拉与参数表单完全由它驱动。</li><li><strong>统一校验与回退</strong>：<code>algo_common</code> 把参数校验、取消/进度上报、SOTA 模型加载与回退、指标 JSON 生成等重复逻辑集中，四个 DLL 只写算法本体。</li><li><strong>可自检</strong>：每个 DLL 实现 <code>pcdv_provider_selftest</code>，聚合为 <code>pcdv.exe --selftest</code>，在无 GUI 环境验证四 DLL 的加载、模型可见性与最小执行链路。</li></ul>
+<h2 id="s2"><span class="num">2</span>七导出 C ABI 契约</h2>
+<pre><code>PCDV_API uint32_t    pcdv_algo_abi_version(void);                          // 固定返回 1
+PCDV_API const char* pcdv_provider_id(void);                              // 如 "pcdv_denoise"
+PCDV_API const char* pcdv_list_algorithms(void);                          // JSON 数组（AlgoMeta 字段）
+PCDV_API const char* pcdv_param_schema(const char* algo_id);              // 参数表 JSON，驱动 UI 表单
+PCDV_API PcdvStatus  pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out); // 同步执行
+PCDV_API void        pcdv_algo_free_output(PcdvAlgoOutput* out);          // 唯一合法释放通道
+PCDV_API PcdvStatus  pcdv_provider_selftest(const char* model_dir, char* report, size_t cap);</code></pre>
+<table><thead><tr><th>POD 结构体</th><th>大小</th><th>关键字段（偏移由 static_assert 锁定）</th></tr></thead><tbody><tr><td><code>PcdvStatus</code> / <code>PcdvDevice</code></td><td>4B / 4B</td><td>OK=0, INVALID_ARG=1, NO_MODEL=2, BACKEND_UNAVAILABLE=3, EXEC_FAILED=4, ABORTED=5；Auto / CPU / GPU</td></tr><tr><td><code>PcdvPointBuffer</code></td><td>40B</td><td>xyz@0, normals@8, scalar@16, labels@24, count@32</td></tr><tr><td><code>PcdvImageBuffer</code></td><td>24B</td><td>depth@0（uint16_t*）, width, height（可选单位 / id 字段）</td></tr><tr><td><code>PcdvAlgoRequest</code></td><td>184B</td><td>algo_id, input, secondary, depth, device, ctx, params_json 等</td></tr><tr><td><code>PcdvJobContext</code></td><td>48B</td><td>cancel（原子标志）、progress 回调、log_text/model_dir/model_version、host 用户数据</td></tr><tr><td><code>PcdvAlgoOutput</code></td><td>112B</td><td>result、secondary、active_learning_cloud、reflow、metrics_json、log_text、device 快照</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>主程序侧与 DLL 侧结构</h2>
+<table><thead><tr><th>层</th><th>组件</th><th>职责</th></tr></thead><tbody><tr><td>主程序侧</td><td><code>algo_sdk/AlgoProvider.*</code></td><td>封装 <code>QLibrary</code>：<code>load()</code> 解析 7 符号并校验 ABI；包装 <code>execute / freeOutput / selftest / listAlgorithmsJson / paramSchema</code>，失败以 <code>bool / PcdvStatus</code> 返回</td></tr><tr><td>主程序侧</td><td><code>algo_sdk/ProviderRegistry.*</code></td><td>单例：<code>scanPlugins(dir)</code>、<code>algorithmsByKind(kind)</code>、<code>allAlgorithms()</code>、<code>findAlgorithm(id)</code>、<code>paramSchema(id)</code>（惰性拉取缓存）、<code>providerFor(id)</code>、<code>runSelftests(modelDir)</code></td></tr><tr><td>DLL 侧</td><td><code>algorithms/algo_common/AlgoOutput.*</code></td><td><code>initOutput / freeOutput / allocXyz / allocScalar / allocLabels / makeMetricsJson / setCStr</code></td></tr><tr><td>DLL 侧</td><td><code>AlgoValidate.*</code></td><td><code>validateRequest(req, out)</code>（返回 INVALID_ARG 并写 log_text）、<code>cancelled(req)</code>、<code>reportProgress(req, ratio, stage)</code>、<code>algoIdMatches(algo_id, kind)</code></td></tr><tr><td>DLL 侧</td><td><code>AlgoInfer.h / AlgoModelScan.*</code></td><td><code>loadSotaBackend(req, algoId, usedBackend, usedDevice, err)</code>（内部调用 <code>InferenceManager::load</code>）、<code>inferHostF32</code>（主机端张量 ↔ <code>TensorView</code>）、<code>ensureModelsScanned(req)</code> 幂等扫描模型目录</td></tr><tr><td>四个插件</td><td><code>algorithms/pcdv_{denoise,register,defect,measure}/</code></td><td>各自实现 7 导出（Provider.cpp）+ 算法类 + 指标构建器；通过 <code>CMake</code> 输出到 <code>out/bin/plugins/</code></td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/algo-sdk-class.svg" target="_blank"><img src="../../assets/diagrams/algo-sdk-class.svg" alt="算法 SDK 与插件契约类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　算法 SDK 与插件契约类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：加载握手、执行与自检时序</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/algo-sdk-seq.svg" target="_blank"><img src="../../assets/diagrams/algo-sdk-seq.svg" alt="插件加载握手、同步执行与自检时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　插件加载握手、同步执行与自检时序（UML Sequence Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>请求校验与错误码流程</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/algo-sdk-activity.svg" target="_blank"><img src="../../assets/diagrams/algo-sdk-activity.svg" alt="请求校验与错误码返回活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　请求校验与错误码返回活动流程（UML Activity Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>状态机：DLL 生命周期与模型扫描幂等</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/algo-sdk-state.svg" target="_blank"><img src="../../assets/diagrams/algo-sdk-state.svg" alt="DLL 生命周期与模型扫描幂等状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　DLL 生命周期与模型扫描幂等状态图（UML State Machine Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>返回码与约定</h2>
+<table><thead><tr><th>返回码</th><th>值</th><th>典型触发</th><th>调用方动作</th></tr></thead><tbody><tr><td><code>PCDV_OK</code></td><td>0</td><td>执行成功，输出有效</td><td>读取输出并入库实体 / 指标面板</td></tr><tr><td><code>PCDV_INVALID_ARG</code></td><td>1</td><td>空指针、未知 algo_id、缺少输入/辅助点云/深度图、空提示词等</td><td>弹出 WARN / 提示修正参数；<code>log_text</code> 说明缺少项</td></tr><tr><td><code>PCDV_NO_MODEL</code></td><td>2</td><td>算法需要权重但模型目录中无可用 <code>ModelSpec</code></td><td>SOTA 算法通常已内部回退基线；直返时按错误提示</td></tr><tr><td><code>PCDV_BACKEND_UNAVAILABLE</code></td><td>3</td><td>四后端均不可用或加载失败</td><td>同上：调用方决定回退基线或报错</td></tr><tr><td><code>PCDV_EXEC_FAILED</code></td><td>4</td><td>算法内部异常 / 空结果</td><td>弹出错误并写 Console；不产生实体</td></tr><tr><td><code>PCDV_ABORTED</code></td><td>5</td><td>用户点击取消，<code>cancelled(req)</code> 检出</td><td>状态栏显示已取消，不产生实体</td></tr></tbody></table>
+<h2 id="s9"><span class="num">9</span>扩展新算法的约定</h2>
+<ol class="steps"><li>在对应 <code>algorithms/pcdv_&lt;kind&gt;/</code> 下新增算法类（实现 <code>run / metrics</code>）与参数表条目（<code>paramSchema</code> 增加字段与范围）。</li><li>在 <code>list_algorithms</code> 中追加 <code>AlgoMeta</code>（id、name、kind、type、backend、metrics、needsSecondary 等），<code>execute</code> 按 <code>algo_id</code> 分派。</li><li>若为学习型算法：通过 <code>algo_common/AlgoInfer.h</code> 的 <code>loadSotaBackend</code> 接入 <code>InferenceManager</code>，失败时回退确定性基线并在 <code>log_text</code> 写明；在 <code>models/&lt;algo_id&gt;/&lt;version&gt;/model.json</code> 声明清单。</li><li>同步更新文档：<code>docs/modules/&lt;模块&gt;/design.html</code> 与 <code>guide.html</code>（由 <code>tools/docgen/content_&lt;模块&gt;.py</code> 生成），以及 <code>docs/architecture.html</code> 中涉及的算法表与契约。</li><li>运行 <code>scripts/build.sh --clean</code> 后执行 <code>pcdv.exe --selftest</code> 与 <code>pcdv_tests.exe</code> 验证新算法注册与最小执行。</li></ol>
+<div class="callout info"><div class="title">不保留历史修改记录</div><p>按项目文档约定，算法新增 / 调整时直接更新上述 HTML 的当前内容并重新生成，不追加变更日志章节。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

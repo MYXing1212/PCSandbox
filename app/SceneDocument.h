@@ -6,6 +6,7 @@
  * 算法结果不复制几何，只新增实体与结果元信息。
  */
 
+#include "../common/DepthImage.h"
 #include "../common/PointCloud.h"
 
 #include <QObject>
@@ -27,6 +28,7 @@ struct SceneEntity {
     QString parentId;          // 来源实体 id
     QString metricsJson;
     std::shared_ptr<pcdv::PointCloud> cloud;
+    std::shared_ptr<pcdv::DepthImage> depth;   // DepthImage 实体
 };
 
 class SceneDocument : public QObject {
@@ -38,6 +40,8 @@ public:
                           const QString& group = QStringLiteral("scene"));
     QString addResult(const QString& parentId, const QString& algoId,
                       std::shared_ptr<pcdv::PointCloud> cloud, const QString& metricsJson);
+    QString addDepthImage(const QString& name, std::shared_ptr<pcdv::DepthImage> depth,
+                          const QString& group = QStringLiteral("scene"));
     void remove(const QString& id);
 
     const SceneEntity* find(const QString& id) const;

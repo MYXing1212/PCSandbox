@@ -46,8 +46,11 @@ void DenoisePageController::addSyntheticNoise() {
     std::mt19937 rng(20261206u);
     std::normal_distribution<float> gauss(0.0f, 0.004f);
     for (size_t i = 0; i < xyz.size(); ++i) xyz[i] += gauss(rng);
-    const QString newId = m_document->addPointCloud(src->name + QStringLiteral(" · 合成噪声"), noisy);
-    emit statusMessage(QStringLiteral("已生成带噪点云：") + newId);
+    const QString newName = src->name + QStringLiteral(" · 合成噪声");
+    const QString newId = m_document->addPointCloud(newName, noisy);
+    // 选中新实体：经 DBTree 选中联动自动建 RenderObject、进视口并刷新属性面板。
+    m_document->setSelected(newId);
+    emit statusMessage(QStringLiteral("已生成带噪点云：") + newName);
 }
 
 void DenoisePageController::toggleCompareView() {

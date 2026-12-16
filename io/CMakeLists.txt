@@ -4,6 +4,7 @@ add_library(pcdv_io STATIC
     formats/PlyReader.cpp
     formats/PcdReader.cpp
     formats/AsciiReader.cpp
+    formats/MeshReader.cpp
     PlyWriter.cpp
     PcdWriter.cpp
     MeshWriter.cpp
@@ -20,6 +21,15 @@ if(PCDV_OPENCV_FOUND)
         target_link_libraries(pcdv_io PRIVATE ${PCDV_OPENCV_LIB})
     endif()
     target_compile_definitions(pcdv_io PUBLIC PCDV_HAVE_OPENCV)
+    # OpenCV 运行库部署到 out/bin：pcdv.exe / pcdv_tests.exe 现在真正调用 imread，
+    # 不把 DLL 放到 exe 同目录会直接在启动时报 0xc0000135（找不到 DLL）。
+    if(PCDV_OPENCV_DLL AND EXISTS "${PCDV_OPENCV_DLL}")
+        add_custom_command(TARGET pcdv_io POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${PCDV_OUTPUT_DIR}/bin"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${PCDV_OPENCV_DLL}" "${PCDV_OUTPUT_DIR}/bin/opencv_world4120.dll"
+            COMMENT "Deploy opencv_world4120.dll 到 out/bin")
+    endif()
     message(STATUS "PCDV: io 深度图读 = OpenCV")
 else()
     message(STATUS "PCDV: io 深度图读不可用（OpenCV 缺失）；PLY/PCD 读写不受影响")

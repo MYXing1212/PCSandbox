@@ -21,12 +21,19 @@ PropertiesPanel::PropertiesPanel(SceneDocument* document, QWidget* parent)
     title->setObjectName(QStringLiteral("sectionTitle"));
     root->addWidget(title);
     auto* form = new QFormLayout;
+    m_form = form;
     form->setContentsMargins(0, pad / 2, 0, 0);
     form->setSpacing(static_cast<int>(t.number(QStringLiteral("space-2"))));
     m_name = addRow(QStringLiteral("名称"), form);
     m_source = addRow(QStringLiteral("来源"), form);
     m_kind = addRow(QStringLiteral("类型"), form);
     m_points = addRow(QStringLiteral("点数"), form);
+    m_size = addRow(QStringLiteral("尺寸"), form);
+    m_range = addRow(QStringLiteral("数值范围"), form);
+    m_calib = addRow(QStringLiteral("标定"), form);
+    setRowVisible(m_size, false);
+    setRowVisible(m_range, false);
+    setRowVisible(m_calib, false);
     root->addLayout(form);
     m_fields = new QListWidget(this);
     m_fields->setObjectName(QStringLiteral("scalarFields"));
@@ -62,19 +69,54 @@ QLabel* PropertiesPanel::addRow(const QString& label, QFormLayout* form) {
     return value;
 }
 
+void PropertiesPanel::setRowVisible(QLabel* value, bool visible) {
+    if (!value) return;
+    value->setVisible(visible);
+    if (m_form) {
+        if (QWidget* label = m_form->labelForField(value)) label->setVisible(visible);
+    }
+}
+
 void PropertiesPanel::showEntity(const QString& id) {
     const SceneEntity* e = m_document->find(id);
     m_fields->clear();
     m_hint->setVisible(!e);
     m_fields->setVisible(e && e->cloud && !e->cloud->fields().empty());
+    const bool isDepth = e && e->kind == EntityKind::DepthImage && e->depth;
+    setRowVisible(m_points, !isDepth);
+    setRowVisible(m_size, isDepth);
+    setRowVisible(m_range, isDepth);
+    setRowVisible(m_calib, isDepth);
     if (!e) {
         m_name->setText(QStringLiteral("—"));
         m_source->setText(QStringLiteral("—"));
         m_kind->setText(QStringLiteral("—"));
         m_points->setText(QStringLiteral("—"));
+        m_size->setText(QStringLiteral("—"));
+        m_range->setText(QStringLiteral("—"));
+        m_calib->setText(QStringLiteral("—"));
         return;
     }
     m_name->setText(e->name);
+    if (isDepth) {
+        const pcdv::DepthImage& d = *e->depth;
+        m_source->setText(d.sourcePath().empty() ? QStringLiteral("深度图")
+                                                 : QString::fromStdString(d.sourcePath()));
+        m_kind->setText(QStringLiteral("深度图 · %1bit").arg(d.bitDepth()));
+        m_size->setText(QStringLiteral("%1 × %2").arg(d.width()).arg(d.height()));
+        const auto [lo, hi] = d.rawRange();
+        m_range->setText(QStringLiteral("%1 ~ %2").arg(lo).arg(hi));
+        if (d.calibrated()) {
+            m_calib->setText(QStringLiteral("scale=%1, offset=%2\n物理深度 %3 ~ %4 mm")
+                                 .arg(QString::number(d.scale(), 'g', 6),
+                                      QString::number(d.offset(), 'g', 6),
+                                      QString::number(d.depthMm(lo), 'f', 3),
+                                      QString::number(d.depthMm(hi), 'f', 3)));
+        } else {
+            m_calib->setText(QStringLiteral("未标定（缺少同名 sidecar .json，按原始值归一化显示）"));
+        }
+        return;
+    }
     m_source->setText(e->cloud ? QString::fromStdString(e->cloud->sourcePath())
                                : QStringLiteral("算法结果"));
     m_kind->setText(e->kind == EntityKind::Result

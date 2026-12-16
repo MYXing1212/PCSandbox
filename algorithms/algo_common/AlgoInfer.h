@@ -20,11 +20,16 @@ namespace pcdv::algo {
 /**
  * 按 algo_id 加载其最新 SOTA 模型并选后端。
  * 返回 nullptr 时用 errPrefix 区分 NO_MODEL（"NO_MODEL:"）与后端不可用。
+ * usedBackend/usedDevice（可选）回显实际选中的后端与设备，供 metrics_json 留痕。
  */
 inline IInferenceBackend* loadSotaBackend(const PcdvAlgoRequest* req, const char* algoId,
-                                          std::string& err, bool& noModel) {
+                                          std::string& err, bool& noModel,
+                                          std::string* usedBackend = nullptr,
+                                          std::string* usedDevice = nullptr) {
     ModelSpec spec;
     noModel = false;
+    if (usedBackend) usedBackend->clear();
+    if (usedDevice) usedDevice->clear();
     if (!ModelRegistry::instance().latestModel(algoId, spec)) {
         noModel = true;
         err = std::string(algoId) + ": model.json 未入库（检查 models/ 部署）";
@@ -32,7 +37,11 @@ inline IInferenceBackend* loadSotaBackend(const PcdvAlgoRequest* req, const char
     }
     std::string used, device;
     IInferenceBackend* be = InferenceManager::instance().load(spec, req->device, used, device, err);
-    if (be) err = "后端 " + used + " / " + device;
+    if (be) {
+        err = "后端 " + used + " / " + device;
+        if (usedBackend) *usedBackend = used;
+        if (usedDevice) *usedDevice = device;
+    }
     return be;
 }
 

@@ -23,12 +23,17 @@ public:
 
 private:
     QLabel* addRow(const QString& label, QFormLayout* layout);
+    void setRowVisible(QLabel* value, bool visible);
 
     SceneDocument* m_document = nullptr;
+    QFormLayout* m_form = nullptr;
     QLabel* m_name = nullptr;
     QLabel* m_source = nullptr;
     QLabel* m_points = nullptr;
     QLabel* m_kind = nullptr;
+    QLabel* m_size = nullptr;       // 深度图：尺寸
+    QLabel* m_range = nullptr;      // 深度图：原始值域
+    QLabel* m_calib = nullptr;      // 深度图：sidecar 标定
     QLabel* m_hint = nullptr;
     QListWidget* m_fields = nullptr;
 };

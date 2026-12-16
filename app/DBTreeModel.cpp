@@ -7,7 +7,7 @@ namespace pcdv::app {
 
 DBTreeModel::DBTreeModel(SceneDocument* document, QObject* parent)
     : QStandardItemModel(parent), m_document(document) {
-    setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("点数")});
+    setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("点数 / 尺寸")});
     connect(document, &SceneDocument::entityAdded, this, &DBTreeModel::onDocumentChanged);
     connect(document, &SceneDocument::entityRemoved, this, &DBTreeModel::onDocumentChanged);
     connect(document, &SceneDocument::visibilityChanged, this, &DBTreeModel::onDocumentChanged);
@@ -17,7 +17,7 @@ DBTreeModel::DBTreeModel(SceneDocument* document, QObject* parent)
 
 void DBTreeModel::rebuild() {
     clear();
-    setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("点数")});
+    setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("点数 / 尺寸")});
     const auto makeGroup = [this](const QString& title, const QString& group) {
         auto* item = new QStandardItem(title);
         item->setData(group, Qt::UserRole + 1);
@@ -37,10 +37,16 @@ void DBTreeModel::rebuild() {
         name->setFlags(name->flags() & ~Qt::ItemIsEditable);
         const QString icon = e->kind == EntityKind::Result
                                  ? QStringLiteral("list-tree")
-                                 : QStringLiteral("point-cloud");
+                                 : e->kind == EntityKind::DepthImage
+                                       ? QStringLiteral("scan")
+                                       : QStringLiteral("point-cloud");
         name->setIcon(Icons::get(icon, Icons::size(QStringLiteral("icon-inline")),
                                  QStringLiteral("fg-2")));
-        auto* count = new QStandardItem(QString::number(e->cloud ? e->cloud->count() : 0));
+        QString countText = QString::number(e->cloud ? e->cloud->count() : 0);
+        if (e->kind == EntityKind::DepthImage && e->depth) {
+            countText = QStringLiteral("%1×%2").arg(e->depth->width()).arg(e->depth->height());
+        }
+        auto* count = new QStandardItem(countText);
         QFont mono = count->font();
         mono.setFamily(ThemeTokens::instance().value(QStringLiteral("font-mono")));
         mono.setPointSizeF(9.0);

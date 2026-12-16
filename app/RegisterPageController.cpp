@@ -30,26 +30,29 @@ RegisterPageController::RegisterPageController(
     if (QAction* target = ribbon->action(QStringLiteral("register.target"))) {
         connect(target, &QAction::triggered, this, &RegisterPageController::setTarget);
     }
+    if (QAction* compare = ribbon->action(QStringLiteral("compare.register"))) {
+        connect(compare, &QAction::triggered, this, &RegisterPageController::toggleCompareView);
+    }
 }
 
 void RegisterPageController::setSource() {
-    const QString id = m_document->selectedId();
-    if (id.isEmpty()) {
-        emit statusMessage(QStringLiteral("请先在左侧数据树选中源点云"));
+    const SceneEntity* e = m_document->find(m_document->selectedId());
+    if (!e || !e->cloud) {
+        emit statusMessage(QStringLiteral("请先在左侧数据树选中一个点云作为源点云"));
         return;
     }
-    setInputEntity(id);
-    emit statusMessage(QStringLiteral("源点云：") + id);
+    setInputEntity(e->id);
+    emit statusMessage(QStringLiteral("源点云：") + e->name);
 }
 
 void RegisterPageController::setTarget() {
-    const QString id = m_document->selectedId();
-    if (id.isEmpty()) {
-        emit statusMessage(QStringLiteral("请先在左侧数据树选中目标点云"));
+    const SceneEntity* e = m_document->find(m_document->selectedId());
+    if (!e || !e->cloud) {
+        emit statusMessage(QStringLiteral("请先在左侧数据树选中一个点云作为目标点云"));
         return;
     }
-    setSecondaryEntity(id);
-    emit statusMessage(QStringLiteral("目标点云：") + id);
+    setSecondaryEntity(e->id);
+    emit statusMessage(QStringLiteral("目标点云：") + e->name);
 }
 
 void RegisterPageController::setOverlay(bool on) {
@@ -59,26 +62,45 @@ void RegisterPageController::setOverlay(bool on) {
         // 红绿叠加：用同一 LUT 的定性 8 色表达两实体，视觉判定不写入导出数据。
         obj->colorMap = on ? pcdv::ColorMap::Qualitative8 : pcdv::ColorMap::Viridis;
         obj->shading = on ? pcdv::ShadingMode::Classify : pcdv::ShadingMode::ScalarLut;
+        view->update();
     }
     pcdv::Log::info(QStringLiteral("UI").toStdString(), on ? "已开启叠加对比视图" : "已关闭叠加对比视图");
 }
 
+void RegisterPageController::toggleCompareView() {
+    m_views->setLayoutMode(pcdv::render::ViewportLayout::Split);
+    emit statusMessage(QStringLiteral("已切换配准前后对比视图（左：源 / 右：结果）"));
+}
+
 void RegisterPageController::exportTransform() {
+    if (m_runner->isRunning()) {
+        emit statusMessage(QStringLiteral("配准任务尚未完成，暂不能导出变换"));
+        return;
+    }
+    const pcdv::AlgorithmResult& r = m_runner->lastResult();
+    const QString algo = QString::fromStdString(r.algorithmId());
+    if (!algo.startsWith(QStringLiteral("register."))) {
+        emit statusMessage(QStringLiteral("尚无配准结果，请先执行配准推理"));
+        return;
+    }
     const QString path = QFileDialog::getSaveFileName(nullptr, QStringLiteral("导出 4×4 变换"),
                                                       QString(), QStringLiteral("JSON (*.json)"));
     if (path.isEmpty()) return;
-    const pcdv::AlgorithmResult& r = m_runner->lastResult();
     QJsonObject root;
     QJsonArray m;
     for (int row = 0; row < 4; ++row) {
         for (int col = 0; col < 4; ++col) m.append(r.transform()(row, col));
     }
     root.insert(QStringLiteral("transform_row_major"), m);
-    root.insert(QStringLiteral("algorithm_id"), QString::fromStdString(r.algorithmId()));
+    root.insert(QStringLiteral("algorithm_id"), algo);
     QFile file(path);
     if (file.open(QIODevice::WriteOnly)) {
         file.write(QJsonDocument(root).toJson());
         pcdv::Log::info(QStringLiteral("UI").toStdString(), "已导出 4×4 变换: " + path.toStdString());
+        emit statusMessage(QStringLiteral("已导出 4×4 变换：") + path);
+    } else {
+        pcdv::Log::error(QStringLiteral("UI").toStdString(), "无法写入变换文件: " + path.toStdString());
+        emit statusMessage(QStringLiteral("导出失败：无法写入 ") + path);
     }
 }
 

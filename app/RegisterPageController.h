@@ -21,6 +21,7 @@ public slots:
     void setTarget();
     void exportTransform();
     void checkScaleConsistency();
+    void toggleCompareView();
 };
 
 }  // namespace pcdv::app

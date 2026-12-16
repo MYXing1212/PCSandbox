@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云测量 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="active" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云测量</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>点云测量 · 设计文档</h1>
+      <p class="lede">pcdv_measure.dll 的尺寸测量与基元分割算法、统一的指标口径，以及测量页签的 JSON 报告导出设计。</p>
+      <div class="tags"><span class="tag">pcdv_measure</span><span class="tag">尺寸测量</span><span class="tag">基元分割</span><span class="tag">JSON 报告</span><span class="tag">MeasurePageController</span></div>
+    </header>
+    <p>点云测量模块由 <code>pcdv_measure.dll</code>（<code>measure.dimensions</code> 尺寸测量、<code>measure.primitive-seg</code> 基元分割）与 <code>MeasurePageController</code> 组成。两个算法均为纯 CPU 确定性几何算法，输出统一指标 JSON 与带标签 / 标量的结果点云，并支持一键导出测量 JSON 报告，作为 AOI 主软件可直接消费的量化结论。</p>
+<h2 id="s1"><span class="num">1</span>算法清单与参数</h2>
+<table><thead><tr><th>算法 id</th><th>名称</th><th>参数（默认 / 范围）</th><th>输出与指标</th></tr></thead><tbody><tr><td><code>measure.dimensions</code></td><td>尺寸测量（定向包围盒）</td><td>chunk_points=250000（32768–1000000）</td><td>PCA 主轴定向包围盒尺寸 <code>extent_x/y/z</code>、AABB 三向尺寸 <code>aabb_x/y/z</code>、<code>thickness</code>、<code>flatness</code>、<code>elapsed_ms</code>（单位 mm）</td></tr><tr><td><code>measure.primitive-seg</code></td><td>基元分割（平面 / 球面）</td><td>max_planes=3（1–8）；distance_threshold=0.05 mm（0.00001–100）；min_inliers=50（3–100000）；iterations=200（1–5000）；chunk_points=250000</td><td>RANSAC 平面 + 最小二乘球拟合，逐点基元标签与残差；指标 <code>planes</code>、<code>spheres</code>、<code>inlier_ratio</code>、<code>elapsed_ms</code></td></tr></tbody></table>
+<h2 id="s2"><span class="num">2</span>职责与源码地图</h2>
+<table><thead><tr><th>文件</th><th>职责</th></tr></thead><tbody><tr><td><code>algorithms/pcdv_measure/MeasureProvider.cpp</code></td><td>7 个 C 导出；算法清单与 2 份参数 schema；<code>pcdv_algo_execute</code> 分派；构造指标并写入 <code>metrics_json</code>（backend=classic, device=cpu）</td></tr><tr><td><code>algorithms/pcdv_measure/AlgoDimensions.*</code></td><td>PCA 主轴定向、OBB 与 AABB 尺寸、厚度与平面度计算，返回 <code>DimensionInfo</code></td></tr><tr><td><code>algorithms/pcdv_measure/AlgoPrimitiveSeg.*</code></td><td>RANSAC 平面循环提取（最多 max_planes）与最小二乘球拟合，输出逐点基元标签、残差与 <code>PrimitiveInfo</code></td></tr><tr><td><code>app/MeasurePageController.*</code></td><td>测量页签专属动作 <code>measure.report</code>：导出 JSON 报告；运行中拒绝；仅接受最近一次 <code>measure.*</code> 结果</td></tr><tr><td><code>app/AlgorithmPageController.*</code></td><td>激活时切 Single 单视口；结果入库、着色与指标展示；execute / abort 统一链路</td></tr><tr><td><code>common/MetricsContainer.*</code></td><td>解析 <code>metrics_json</code> 为键值记录，供面板与 CSV / 报告复用</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>结果实体与报告契约</h2>
+<table><thead><tr><th>项目</th><th>约定</th></tr></thead><tbody><tr><td>结果点云</td><td>尺寸测量结果沿用输入点云（带指标）；基元分割结果逐点写入基元标签与残差标量，渲染对象自动套用 <code>Classify + Qualitative8</code>（当存在 labels），亦可用标量场 LUT 查看残差分布</td></tr><tr><td>指标 JSON</td><td><code>algorithm_id / params / device{classic,cpu} / data{points_in,points_out,...} / metrics[]</code>；数值单位随单位字段（mm / count / ratio / ms）</td></tr><tr><td>报告文件名</td><td><code>out/reports/measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>（时间戳精确到秒，目录自动创建）</td></tr><tr><td>报告内容</td><td><code>{ "algorithm_id": "measure.*", "created_at": "...", "metrics": ... }</code>；指标内容原样保留（字段 <code>metrics</code> 或 <code>metrics_raw</code>）</td></tr><tr><td>导出前置条件</td><td>当前没有运行中的任务，且最近一次结果为 <code>measure.*</code>；不满足时拒绝导出并提示原因</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/measure-class.svg" target="_blank"><img src="../../assets/diagrams/measure-class.svg" alt="点云测量模块类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　点云测量模块类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：执行与报告导出时序</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/measure-seq.svg" target="_blank"><img src="../../assets/diagrams/measure-seq.svg" alt="尺寸测量执行与 JSON 报告导出时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　尺寸测量执行与 JSON 报告导出时序（UML Sequence Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：算法执行与报告校验</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/measure-activity.svg" target="_blank"><img src="../../assets/diagrams/measure-activity.svg" alt="测量算法执行与报告导出活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　测量算法执行与报告导出活动流程（UML Activity Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：结果与报告</h2>
+<figure><div class="diagram"><a href="../../assets/diagrams/measure-state.svg" target="_blank"><img src="../../assets/diagrams/measure-state.svg" alt="测量结果与报告状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　测量结果与报告状态图（UML State Machine Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>指标口径</h2>
+<table><thead><tr><th>指标</th><th>定义</th><th>单位</th><th>说明</th></tr></thead><tbody><tr><td><code>extent_x / y / z</code></td><td>PCA 主轴定向包围盒（OBB）三向尺寸</td><td>mm</td><td>适用于任意姿态的零件；三个值按主轴方向排列</td></tr><tr><td><code>aabb_x / y / z</code></td><td>世界坐标轴对齐包围盒（AABB）三向尺寸</td><td>mm</td><td>用于与 OBB 对照；零件倾斜时 AABB 会大于 OBB</td></tr><tr><td><code>thickness</code></td><td>点云厚度估计</td><td>mm</td><td>沿最薄主轴方向的范围 / 厚度估计</td></tr><tr><td><code>flatness</code></td><td>平面度（比值）</td><td>ratio</td><td>越低越平；用于快速判断表面平整程度</td></tr><tr><td><code>planes / spheres</code></td><td>识别出的平面 / 球面基元数量</td><td>count</td><td>受 max_planes 与 min_inliers 约束</td></tr><tr><td><code>inlier_ratio</code></td><td>被基元模型覆盖的内点比例</td><td>ratio</td><td>越高说明场景越能由平面 / 球面解释</td></tr><tr><td><code>elapsed_ms</code></td><td>执行耗时</td><td>ms</td><td>所有算法输出</td></tr></tbody></table>
+<h2 id="s9"><span class="num">9</span>设计权衡</h2>
+<table><thead><tr><th>决策</th><th>理由</th></tr></thead><tbody><tr><td>尺寸测量同时给 OBB 与 AABB</td><td>OBB 反映零件真实几何尺寸，AABB 反映其在当前世界坐标系下的占地；两者对照可快速发现姿态问题</td></tr><tr><td>基元分割只做平面 + 球（最小二乘）</td><td>覆盖工业件最常见基元且完全确定性；柱面 / 锥面可在后续版本以新算法 id 扩展</td></tr><tr><td>报告导出独立为 <code>measure.report</code> 而非自动保存</td><td>用户决定哪些结果进入交付物；运行中拒绝避免导出半成品；校验 algoId 避免误导出其他方向结果</td></tr><tr><td>两个算法均不依赖模型 / 后端</td><td>测量与基元是基础几何能力，必须在任意环境可用；也在 gtest 与 selftest 中作为确定性冒烟路径</td></tr></tbody></table>
+<div class="callout ok"><div class="title">扩展点</div><p>新增测量算法（如圆柱拟合、高度差、孔位测量）时，在 <code>pcdv_measure.dll</code> 增加 <code>Algo*</code> 与 schema，注册到 <code>kAlgorithmsJson</code>、<code>pcdv_param_schema</code>、<code>pcdv_algo_execute</code> 与 <code>ModelRegistry::validAlgoIds()</code>；报告导出按 <code>measure.*</code> 前缀自动兼容。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

@@ -2,6 +2,7 @@
 add_library(pcdv_register SHARED
     RegisterProvider.cpp
     AlgoIcp.cpp
+    AlgoQualityEval.cpp
     AlgoGeoTransformer.cpp
     RegisterPreprocess.cpp
     RegistrationMetrics.cpp

@@ -17,6 +17,7 @@ add_library(pcdv_renderer STATIC
     HudOverlay.cpp
     ColorRulerWidget.cpp
     GlViewportWidget.cpp
+    DepthImageView.cpp
     ViewportLayoutWidget.cpp
 )
 

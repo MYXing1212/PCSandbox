@@ -12,7 +12,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 - **同一条流水线** — 导入 → 推理 → 前后对比 → 误差着色 → 定量指标 → 导出，每一步的输入、参数、结果都在同一次会话里留痕，而不是一堆一次性脚本。
 - **同一个口径** — 每个深度学习算法都必须与同方向的经典基线（SOR / ICP / 法向异常）在相同数据、相同指标定义下并排跑。达标与超标用状态色直接给结论，"看起来还行"不构成结论。
-- **同一个交付形态** — 三个方向各自编译成一个独立 DLL，接口契约与精度指标一起交付。验证通过即可嵌进 AOI 主软件；验证不过就留在平台上继续迭代，不污染产线代码。
+- **同一个交付形态** — 四个方向各自编译成一个独立 DLL，接口契约与精度指标一起交付。验证通过即可嵌进 AOI 主软件；验证不过就留在平台上继续迭代，不污染产线代码。
 - **同一份推理底座** — ONNX Runtime / LibTorch / TensorRT / Open3D-ML 四选一，业务代码不感知后端差异；选中的后端不可用时按固定顺序回退，并在 Console 留下原因。
 
 它不是点云编辑器（不是 CloudCompare 替代品）——视口手感对标 CloudCompare，但产品目标是"验证算法"，不是"编辑模型"。
@@ -23,10 +23,10 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 | 能力 | 说明 |
 | --- | --- |
-| 点云导入 | PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 `#` 注释、表头、空格/TAB/逗号分隔）；LAS / LAZ / E57 需安装 Open3D |
-| 深度图导入 | 16bit PNG / TIFF（OpenCV，可选依赖），带 sidecar 标定 |
+| 点云导入 | PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 `#` 注释、表头、空格/TAB/逗号分隔）、OBJ（顶点 + 可选顶点色）、STL（二进制/ASCII，三角顶点去重）；LAS / LAZ / E57 需安装 Open3D |
+| 深度图导入 | 16bit / 8bit 单通道 PNG / TIFF（OpenCV 可选依赖，缺失时明确提示）；同名 `.json` sidecar 提供 `scale/offset` 标定；选中后在视口二维显示（Viridis 伪彩 / 灰度可切换，带原始值色标与标定信息），属性面板显示尺寸、位深、原始值域与物理深度范围；支持拖放与最近文件 |
 | 导出 | 点云 PLY / PCD，指标 CSV（追加行，便于多次实验汇总） |
-| 数据组织 | 数据树按来源/结果分组，属性面板显示点数、包围盒、来源路径、标量场统计；支持拖放导入 |
+| 数据组织 | 数据树按来源/结果分组，属性面板显示点数/尺寸、来源路径、标量场统计（深度图显示尺寸/位深/值域/标定）；支持拖放导入 |
 
 ### 3D 视口
 
@@ -37,17 +37,30 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **视口布局**：单视口 / 左右分屏 / 四视口，相机可链接（对比场景下两个视口同步转动）。
 - **拾取**：Alt+左键框选统计点数与包围盒，Ctrl+左键点选读取坐标。
 
-### 三个算法方向
+### 四个算法方向（共 17 个算法 id，统一 C ABI）
 
-每个方向 = 1 个深度学习算法 + 1 个经典基线，共用同一套指标口径。
+每个方向 = 1 个 DLL、多个算法，统一登记在 `ModelRegistry::validAlgoIds()`，共用同一套指标口径。深度学习算法无权重/后端不可用时按约定回退到确定性经典基线，并在 `log_text` 明示"已回退"。
 
-| 方向 | 深度学习算法 | 经典基线 | 输出指标 |
-| --- | --- | --- | --- |
-| 点云去噪 | DMR-Denoise（ONNX，1024 点 patch，上层分块） | 统计离群点移除 SOR | Chamfer 距离、P2P MSE、点数变化率、耗时 |
-| 点云配准 | 深度配准网络（PointNet 6DoF 回归，输出四元数+平移）+ ICP 精配 | ICP（point-to-point） | RMSE、旋转误差、平移误差、重叠率、耗时；4×4 变换可导出 |
-| 缺陷检测 | PointNet 逐点语义分割（6 类：OK / 凹坑 / 划痕 / 气泡 / 异物 / 边缘缺损） | 局部曲率法向异常 | 每类召回率、误检率、AUROC（有 GT 时）、类别着色 |
+| 方向（DLL） | 算法 id | 说明 |
+| --- | --- | --- |
+| 点云去噪（`pcdv_denoise`） | `denoise.dmrdenoise` | DMR-Denoise（ONNX，1024 点 patch，上层分块） |
+| | `denoise.score-denoise` | ScoreDenoise / PointCleanNet 风格去噪（DL，缺失回退 ROR） |
+| | `denoise.upsample` | 点云上采样/补全（DL，缺失回退几何细分，factor=2/4） |
+| | `denoise.sor` / `denoise.ror` | 统计离群点移除 / 半径离群点移除基线 |
+| 点云配准（`pcdv_register`） | `register.geotrans-icp` | 深度配准网络（PointNet 6DoF 回归）+ ICP 精配 |
+| | `register.icp` | point-to-point ICP 基线 |
+| | `register.quality-eval` | 配准质量评估：重叠率、内点 RMSE、综合质量分 `overlap·exp(-rmse/thr)` |
+| 缺陷检测（`pcdv_defect`） | `defect.pointnet2-seg` | PointNet 逐点语义分割（6 类：OK / 凹坑 / 划痕 / 气泡 / 异物 / 边缘缺损） |
+| | `defect.ptv3-seg` | PointTransformer V3 风格分割（DL，缺失回退法向异常） |
+| | `defect.anomaly-3d` | 3D 无监督异常检测（DL，缺失回退局部平面残差 + 分位数阈值） |
+| | `defect.normal-anomaly` | 局部曲率法向异常基线 |
+| | `defect.instance-seg` | 3D 实例分割（前景残差/标签 + 半径搜索 + 并查集连通分量） |
+| | `defect.multimodal-seg` | 多模态缺陷检测（点云曲率 + 深度图梯度融合；无深度图回退曲率基线） |
+| | `defect.text-prompt-seg` | 文本提示分割（关键词 → 目标类别 + 曲率阈值；空提示返回 INVALID_ARG） |
+| 点云测量（`pcdv_measure`） | `measure.primitive-seg` | 基元分割：RANSAC 平面 + 最小二乘球拟合，逐点基元标签与残差 |
+| | `measure.dimensions` | 尺寸测量：PCA 主轴定向包围盒、AABB 三向尺寸、厚度、平面度 |
 
-缺陷结果按类别着色，缺陷点红色脉冲高亮（800ms 循环），并给出 OK / NG 结论与按类计数。
+缺陷结果按类别着色，缺陷点红色脉冲高亮（800ms 循环），并给出 OK / NG 结论与按类计数。测量结果可一键导出 JSON 报告（`out/reports/measure_*.json`）；缺陷页签支持"回流训练样本"（当前结果写入 `out/active_learning/` 作为主动学习样本，含 PLY + JSON 元数据含标签直方图）。
 
 ### 推理后端
 
@@ -62,7 +75,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 ### 工程形态
 
-- **三个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
+- **四个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect` / `pcdv_measure`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
 - **异步执行**：推理在后台线程，长任务可中止（Esc / 按钮），UI 不冻结。
 - **分块推理**：大点云按块喂给网络，避免一次性占满显存。
 - **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用与渲染联动（空场景 19 项、导入点云后 20 项），不依赖窗口是否被别的程序遮挡。
@@ -138,7 +151,7 @@ out\bin\pcdv.exe
 
 `run_pcdv.bat` 是作者机器上的一键启动脚本，同样需要按本机路径修改。
 
-启动后：文件页签导入点云 → 左侧数据树选中对象 → 切到算法页签（点云去噪 / 点云配准 / 缺陷检测）→ 选算法与后端 → 执行 → 看指标面板与视口高亮 → 导出结果。
+启动后：文件页签导入点云 → 左侧数据树选中对象 → 切到算法页签（点云去噪 / 点云配准 / 缺陷检测 / 点云测量，数字键 1–5 可切页签含文件）→ 选算法与后端 → 执行 → 看指标面板与视口高亮 → 导出结果。文件页签的"智能助手"输入框支持自然语言/短指令（如：俯视、等轴测、去噪推理、测量推理、缺陷高亮、导出指标、回流训练样本、中止）。
 
 仓库自带 4 份可直接导入的样例（`samples/`，mm 量级，2000–3000 点）：
 
@@ -154,11 +167,13 @@ out\bin\pcdv.exe
 在仓库根目录执行：
 
 ```bat
-out\bin\pcdv.exe --selftest                                :: 三个 DLL 的 ABI 握手 + 模型清点
+out\bin\pcdv.exe --selftest                                :: 四个 DLL 的 ABI 握手 + 模型清点
 out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（19 项）
 out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（20 项）
+out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 16 张 UI 截图
+out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件
+out\bin\pcdv_tests.exe                                     :: gtest 套件（43 项：ABI/17 算法注册表/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
 ```
 
 `--uitest` 输出形如 `RESULT 20 PASS 0 FAIL`，退出码 0 表示全过。
@@ -178,11 +193,11 @@ out\bin\pcdv_tests.exe                                     :: gtest 套件
 ```
 app/          主程序：Ribbon 页签、四区布局、数据树、属性/参数面板、Console、状态栏、UI 自检
 renderer/     OpenGL 渲染引擎：八叉树 LOD、相机、着色、色标条、网格轴、HUD、视口布局
-algorithms/   三个算法 DLL（pcdv_denoise / pcdv_register / pcdv_defect）+ 公共校验
+algorithms/   四个算法 DLL（pcdv_denoise / pcdv_register / pcdv_defect / pcdv_measure）+ 公共校验
 inference/    推理后端抽象（ORT / LibTorch / TensorRT / Open3D-ML）+ 模型注册表 + CUDA 上下文
 algo_sdk/     DLL 契约（C ABI 头文件）+ Provider 加载与注册
-common/       点云、标量场、SE(3)、KD 树、法线估计、指标容器、日志
-io/           点云读写（PLY/PCD/ASCII）、深度图、CSV 指标导出（OBJ 为扩展点）
+common/       点云、标量场、SE(3)、KD 树、法线估计（含加权 PCA）、指标容器、自然语言指令映射、日志
+io/           点云读写（PLY/PCD/ASCII/OBJ/STL）、深度图读写、CSV 指标导出
 models/       模型仓库（manifest + 轻量 ONNX）
 samples/      示例点云
 tests/        gtest 套件
@@ -195,6 +210,10 @@ tools/        依赖拉取脚本
 
 | 文档 | 内容 |
 | --- | --- |
+| `docs/index.html` | **HTML 文档中心入口**（概念导航：9 个功能模块的设计文档 + 使用指南、整体架构、16 张 UI 截图索引） |
+| `docs/architecture.html` | **HTML 整体软件架构设计**（分层组件图、端到端数据流、线程/并发、DLL 契约、后端回退、一次推理完整时序、部署与构建验证） |
+| `docs/modules/<模块>/design.html` | 每个功能模块的设计方案 + UML 类图 / 时序图 / 活动（流程）图 / 状态图 |
+| `docs/modules/<模块>/guide.html` | 每个功能模块的交互与使用指南，含真实 UI 截图 |
 | `docs/PRD.md` | 产品定位、用户故事、需求池与优先级 |
 | `docs/ARCHITECTURE.md` | 技术选型矩阵、模块依赖、渲染管线、DLL 契约、推理后端分层 |
 | `docs/SPEC.md` | 规格契约：MVP 范围、接口锁定、验收标准（EARS） |
@@ -204,12 +223,20 @@ tools/        依赖拉取脚本
 | `docs/decisions/` | 架构决策记录（ADR）与未决项登记册 |
 | `models/README.md` | 模型清单、权重来源与校验方式 |
 
+HTML 文档由 `tools/docgen/` 生成（需要 Python 3 与 Graphviz `dot`）：
+
+```bat
+python tools\docgen\build_docs.py
+```
+
+生成器会重写 `docs/*.html`、`docs/modules/*/*.html`、`docs/assets/diagrams/*.svg` 与 `docs/assets/doc.css`，并校验本地引用、SVG 合法性与占位符。功能升级/新增时请同步更新对应 `tools/docgen/content_*.py` 并重新生成；文档只描述当前实现，不保留历史修改记录。
+
 ## 已知限制
 
 - 仅 Windows；仅深色主题（双档仅指视口背景深浅）。
-- OBJ / STL 已在格式枚举中登记，读取器尚未实现，当前不能作为输入。
 - LAS / LAZ / E57 依赖 Open3D；未安装时导入会明确报错。
-- 训练管道、报告导出（HTML/PDF）、指标历史库属后续迭代，当前版本不含。
+- 训练管道、HTML/PDF 报告导出、指标历史库属后续迭代，当前版本不含（测量报告为 JSON）。
+- P0–P2 新增的深度学习算法（`denoise.score-denoise`、`denoise.upsample`、`defect.ptv3-seg`、`defect.anomaly-3d`、`defect.multimodal-seg`、`defect.text-prompt-seg`）尚无随附权重，当前自动回退到确定性经典基线并在日志明示。
 - 随附权重为合成数据训练，见上文"模型"一节。
 
 ## 许可

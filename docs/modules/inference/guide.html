@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理后端与模型仓库 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="active" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>推理后端与模型仓库</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>推理后端与模型仓库 · 使用与交互指南</h1>
+      <p class="lede">如何查看与切换推理后端、理解状态灯与回退日志、安装可选依赖并维护模型清单，含真实界面截图。</p>
+      <div class="tags"><span class="tag">推理后端</span><span class="tag">ONNX Runtime</span><span class="tag">回退链</span><span class="tag">模型清单</span><span class="tag">状态栏</span></div>
+    </header>
+    <p>推理后端选择出现在每个算法页签的 Ribbon「推理后端」面板中，默认 ONNX Runtime。本指南说明如何查看后端就绪状态、切换后端、理解回退日志、安装可选依赖与编辑模型清单。</p>
+<h2 id="s1"><span class="num">1</span>界面上的后端入口</h2>
+<figure><div class="shot"><a href="../../assets/screenshots/06_denoise_ready.png" target="_blank"><img src="../../assets/screenshots/06_denoise_ready.png" alt="算法页签 Ribbon 中的「推理后端」下拉（当前 ONNX Runtime）；底部状态栏右侧显示当前后端与设备（ONNX Runtime · CPU）" loading="lazy"></a></div><figcaption><b>图 1</b>　算法页签 Ribbon 中的「推理后端」下拉（当前 ONNX Runtime）；底部状态栏右侧显示当前后端与设备（ONNX Runtime · CPU）（点击图片查看原始分辨率）</figcaption></figure>
+<ul><li><strong>推理后端下拉</strong>：位于每个算法页签（去噪 / 配准 / 缺陷 / 测量）的 Ribbon 中段。就绪的后端可选；未就绪的后端置灰，鼠标悬停时 tooltip 显示中文原因（缺运行库 / 缺权重 / 缺 engine / 无 CUDA 设备等）。</li><li><strong>状态栏</strong>：右下角持续显示当前推理后端与设备（例如 <code>ONNX Runtime · CPU</code>、<code>ONNX Runtime · GPU</code>、<code>设备 CPU</code>），并随 GPU 监视器 1Hz 刷新。</li><li><strong>Console</strong>：按 <code>Ctrl+`</code> 展开，可看到模型扫描条数、实际执行后端与任何「已回退」日志。</li></ul>
+<h2 id="s2"><span class="num">2</span>切换后端与回退规则</h2>
+<ol class="steps"><li>进入任一算法页签（例如「点云去噪」），在 Ribbon 的推理后端下拉中选择后端。</li><li>执行算法时，DLL 请求 <code>InferenceManager::load(spec, pref)</code>：优先用户选择与模型清单声明的后端；若不可用，按固定顺序 <code>ort → torch → trt → open3d</code> 回退。</li><li>如果所有后端都不可用，或算法本身没有随附权重，DLL 自动回退到确定性经典基线，并在 <code>log_text</code> 写明「已回退」（Console 可见）；指标里的 <code>device.backend</code> 为实际使用的值（回退时为 <code>classic</code>）。</li><li>在右侧指标面板「结论」卡片下方可看到本次实际使用的 <code>算法 id · backend · 设备</code> 快照与「无 GT，仅自评估」提示。</li></ol>
+<h2 id="s3"><span class="num">3</span>四后端说明与依赖安装</h2>
+<table><thead><tr><th>后端</th><th>适用场景</th><th>缺失时的表现</th><th>获取方式</th></tr></thead><tbody><tr><td>ONNX Runtime 1.20（默认）</td><td>多数 DL 算法；有 GPU 用 CUDA EP，无 GPU 自动落 CPU EP</td><td>运行库缺失时下拉灰显；DL 算法回退经典基线</td><td><code>powershell -ExecutionPolicy Bypass -File tools/fetch_deps.ps1 -OnnxRuntime</code></td></tr><tr><td>LibTorch 2.6</td><td>TorchScript 兜底、难导出 ONNX 的算子</td><td>未编译或缺少运行时→灰显；回退链继续</td><td><code>fetch_deps.ps1 -LibTorch</code></td></tr><tr><td>TensorRT 10.4</td><td>低延迟产线路径；首次推理构建 engine 并缓存</td><td>缺 engine 或运行库→灰显，原因「TensorRT engine 未构建」</td><td><code>fetch_deps.ps1 -TensorRT</code>（或审阅构建选项）</td></tr><tr><td>Open3D-ML 0.20</td><td>第四后端；LAS/LAZ/E57 读入也依赖它</td><td>未启用 PyTorch ops→灰显；LAS/E57 导入明确报错</td><td>需源码编译 <code>BUILD_PYTORCH_OPS=ON</code>，见 README</td></tr></tbody></table>
+<pre><code># 按需获取官方预编译包到 external/（不入 git）
+powershell -ExecutionPolicy Bypass -File tools/fetch_deps.ps1 -OnnxRuntime -LibTorch
+
+# 无 CUDA 机器：构建时关闭 CUDA
+cmake -S . -B out\release-build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+-DPCDV_WITH_CUDA=OFF -DCMAKE_PREFIX_PATH="D:/Qt/6.5.3/msvc2019_64"
+cmake --build out\release-build</code></pre>
+<h2 id="s4"><span class="num">4</span>模型仓库与清单维护</h2>
+<ul><li>模型目录：<code>models/&lt;algo_id&gt;/&lt;version&gt;/model.json</code>（可选 <code>model.onnx</code> / 其他权重）。启动时扫描 <code>out/bin/../models</code>，Console 会打印「模型注册表扫描：N 条」。</li><li>修改阈值无需重编：指标阈值在 <code>model.json</code> 的 metrics_def；缺陷类别在 <code>models/defect.classes.json</code>；配准训练体素尺度在 <code>models/register/voxel.json</code>。</li><li>许可证门禁：<code>license.commercial_ok=false</code> 的模型会被 <code>ModelRegistry</code> 拒绝入库，状态灯不会把它算作可用权重。</li><li>替换 / 新增模型后重启 <code>pcdv.exe</code>（或等待重新扫描）；<code>--selftest</code> 会清点各 DLL 的模型可见性。</li></ul>
+<figure><div class="shot"><a href="../../assets/screenshots/16_console.png" target="_blank"><img src="../../assets/screenshots/16_console.png" alt="展开 Console（Ctrl+`）查看模型扫描、实际后端与回退日志" loading="lazy"></a></div><figcaption><b>图 2</b>　展开 Console（Ctrl+`）查看模型扫描、实际后端与回退日志（点击图片查看原始分辨率）</figcaption></figure>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>下拉里其他三个后端都是灰的？</strong> 这是正常的「缺库编译为桩」：将鼠标悬停可看到原因；需要相应后端时按上表安装依赖并重新配置构建。</li><li><strong>选了 GPU 后端但指标显示 CPU？</strong> 当前机器无可用 CUDA 设备或 CUDA EP 初始化失败，ONNX Runtime 自动落 CPU EP；无 GPU 时这是预期行为。</li><li><strong>日志显示「已回退 SOR / ROR / 法向异常 / ICP」？</strong> 对应 DL 算法缺少权重或后端不可用，DLL 已回退到确定性基线以保证闭环；不要把这类结果当成模型精度结论。</li><li><strong>模型放进 models/ 后状态仍显示缺失？</strong> 检查版本目录、<code>model.json</code> 是否符合 <code>models/schema/model.schema.json</code>、<code>license.commercial_ok</code> 是否为 true，然后重启程序。</li><li><strong>TensorRT 首次推理很慢？</strong> 首次需要构建 engine 并缓存到磁盘，后续加载会显著加快。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云测量 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="active" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云测量</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>点云测量 · 使用与交互指南</h1>
+      <p class="lede">如何使用点云测量页签：执行尺寸测量与基元分割、调整参数、解读指标并导出测量 JSON 报告，含真实截图。</p>
+      <div class="tags"><span class="tag">尺寸测量</span><span class="tag">基元分割</span><span class="tag">JSON 报告</span><span class="tag">OBB/AABB</span></div>
+    </header>
+    <p>点云测量页签提供两个纯几何测量能力：<strong>尺寸测量</strong>输出定向包围盒尺寸、AABB 尺寸、厚度与平面度；<strong>基元分割</strong>用 RANSAC 平面与最小二乘球拟合输出逐点基元标签与残差。结果可一键导出 JSON 报告。</p>
+<h2 id="s1"><span class="num">1</span>进入页签与执行尺寸测量</h2>
+<ol class="steps"><li>在「文件」页签导入点云（示例 <code>samples/cube_rgb.asc</code> 或 <code>samples/plane_defect.xyz</code>）。</li><li>点击 Ribbon「点云测量」页签（数字键 <code>5</code>），平台自动切到单视口。</li><li>在「算法选择」选择 <code>measure.dimensions</code>（尺寸测量），在数据树选中输入点云。</li><li>确认参数（单块点数，默认 250000），点击「测量推理」（<code>exec.measure</code>）。</li><li>完成后结果实体进入数据树「结果」分组，右侧指标面板列出 extent / aabb / thickness / flatness。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/12_measure_ready.png" target="_blank"><img src="../../assets/screenshots/12_measure_ready.png" alt="点云测量页签就绪：算法选择尺寸测量、单视口、右侧参数与指标区" loading="lazy"></a></div><figcaption><b>图 1</b>　点云测量页签就绪：算法选择尺寸测量、单视口、右侧参数与指标区（点击图片查看原始分辨率）</figcaption></figure>
+<figure><div class="shot"><a href="../../assets/screenshots/13_measure_result.png" target="_blank"><img src="../../assets/screenshots/13_measure_result.png" alt="尺寸测量执行完成：结果实体入树，指标面板显示三个定向尺寸、AABB、厚度与平面度" loading="lazy"></a></div><figcaption><b>图 2</b>　尺寸测量执行完成：结果实体入树，指标面板显示三个定向尺寸、AABB、厚度与平面度（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s2"><span class="num">2</span>基元分割</h2>
+<ol class="steps"><li>在「算法选择」切换到 <code>measure.primitive-seg</code>（基元分割：平面 / 球面）。</li><li>在右侧参数表单设置最大平面数（默认 3）、内点距离阈值（默认 0.05 mm）、最小内点数（默认 50）、RANSAC 迭代次数（默认 200）。</li><li>点击「测量推理」执行。结果点云按基元标签着色（平面 / 球面 / 未归属），并可切换着色为标量场查看逐点残差。</li><li>指标面板显示识别到的平面数、球面数与内点覆盖率 <code>inlier_ratio</code>。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/14_measure_primitive.png" target="_blank"><img src="../../assets/screenshots/14_measure_primitive.png" alt="基元分割执行结果：逐点基元标签着色与指标面板" loading="lazy"></a></div><figcaption><b>图 3</b>　基元分割执行结果：逐点基元标签着色与指标面板（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s3"><span class="num">3</span>参数说明</h2>
+<table><thead><tr><th>算法</th><th>参数</th><th>默认 / 范围</th><th>作用</th></tr></thead><tbody><tr><td>尺寸测量</td><td>单块点数 chunk_points</td><td>250000（32768–1000000）</td><td>分块大小（本算法计算量小，通常无需调整）</td></tr><tr><td>基元分割</td><td>最大平面数 max_planes</td><td>3（1–8）</td><td>最多提取多少个 RANSAC 平面</td></tr><tr><td>基元分割</td><td>内点距离阈值 distance_threshold</td><td>0.05 mm（0.00001–100）</td><td>点到平面的距离小于该值判为内点；噪声大时适当放宽</td></tr><tr><td>基元分割</td><td>最小内点数 min_inliers</td><td>50（3–100000）</td><td>少于该内点数的平面被丢弃，抑制误检平面</td></tr><tr><td>基元分割</td><td>RANSAC 迭代次数 iterations</td><td>200（1–5000）</td><td>越大越稳定但越慢</td></tr><tr><td>基元分割</td><td>单块点数 chunk_points</td><td>250000</td><td>分块大小</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>导出测量报告</h2>
+<ol class="steps"><li>完成一次测量推理后，点击「导出报告」（<code>measure.report</code>）。</li><li>平台校验当前没有运行中的任务，且最近一次结果为 <code>measure.*</code>；通过后写入 <code>out/reports/measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，状态栏提示报告路径。</li><li>报告 JSON 示例：</li></ol>
+<pre><code>{
+  "algorithm_id": "measure.dimensions",
+  "created_at": "2026-12-16T12:00:00",
+  "metrics": {
+    "algorithm_id": "measure.dimensions",
+    "params": { "chunk_points": 250000 },
+    "device": { "backend": "classic", "device": "cpu" },
+    "data": { "points_in": 3000, "points_out": 3000 },
+    "metrics": [
+      { "key": "extent_x", "value": 100.0, "unit": "mm" },
+      { "key": "extent_y", "value": 80.0, "unit": "mm" },
+      { "key": "extent_z", "value": 60.0, "unit": "mm" }
+    ]
+  }
+}</code></pre>
+<h2 id="s5"><span class="num">5</span>指标解读</h2>
+<table><thead><tr><th>指标</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>extent_x / y / z</td><td>PCA 主轴定向包围盒三向尺寸（mm）</td><td>反映零件真实几何尺寸，不受摆放姿态影响</td></tr><tr><td>aabb_x / y / z</td><td>轴对齐包围盒三向尺寸（mm）</td><td>世界坐标下的占地；与 extent 差异大说明零件倾斜</td></tr><tr><td>thickness</td><td>厚度（mm）</td><td>沿最薄方向的范围估计</td></tr><tr><td>flatness</td><td>平面度比值</td><td>越小越接近理想平面</td></tr><tr><td>planes / spheres</td><td>识别到的平面 / 球面数量</td><td>受最大平面数与最小内点数约束</td></tr><tr><td>inlier_ratio</td><td>基元内点覆盖率</td><td>越高说明数据越能由平面 / 球面模型解释</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>用于比较参数与数据规模的影响</td></tr></tbody></table>
+<div class="callout warn"><div class="title">常见问题与注意事项</div><ul><li><strong>导出报告被拒绝？</strong> 两种原因：正在执行推理时不允许导出；最近一次结果不是 <code>measure.*</code> 算法（例如刚切到缺陷页签跑了别的算法）时也不允许。重新执行一次测量即可。</li><li><strong>报告目录不存在？</strong> 导出时自动创建 <code>out/reports/</code>；报告文件名为 <code>measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，同一秒内重复导出会覆盖同名文件。</li><li><strong>基元分割识别不到平面？</strong> 检查内点距离阈值是否小于点云噪声水平（默认 0.05 mm 对含噪数据偏严），或降低最小内点数；平面数上限为 8。</li><li><strong>OBB 与 AABB 差很多？</strong> 正常现象：立方体被旋转摆放时 AABB 会变大，判断零件真实尺寸应参考 extent_x/y/z。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

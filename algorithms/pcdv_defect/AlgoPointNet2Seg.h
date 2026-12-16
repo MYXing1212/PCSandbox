@@ -7,8 +7,12 @@
 
 #include "../../algo_sdk/PcdvAlgoApi.h"
 
+#include <string>
+
 namespace pcdv::algo {
 
-PcdvStatus runPointNet2Seg(const PcdvAlgoRequest* req, PcdvAlgoOutput& out);
+/** 逐点语义分割；usedBackend/usedDevice 回显实际推理后端与设备。 */
+PcdvStatus runPointNet2Seg(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
+                           std::string* usedBackend = nullptr, std::string* usedDevice = nullptr);
 
 }  // namespace pcdv::algo

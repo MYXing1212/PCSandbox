@@ -27,8 +27,11 @@ public:
     ~AlgoJobRunner() override;
 
     bool isRunning() const { return m_running.load(std::memory_order_acquire); }
-    void start(const QString& algoId, const QString& inputId, const QString& secondaryId,
-               const QJsonObject& params, const QString& backend);
+    /** 启动异步任务；已有任务在跑时返回 false 且不排队（调用方提示用户）。
+     *  输入实体无效时返回 false 并发 finished(false, 原因)。 */
+    bool start(const QString& algoId, const QString& inputId, const QString& secondaryId,
+               const QJsonObject& params, const QString& backend,
+               const QString& depthId = QString());
     void cancel();
     const pcdv::AlgorithmResult& lastResult() const { return m_result; }
 
@@ -39,6 +42,7 @@ signals:
 private:
     void runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> input,
                 std::shared_ptr<pcdv::PointCloud> secondary,
+                std::shared_ptr<pcdv::DepthImage> depth,
                 QJsonObject params, QString backend);
     void onFinished(bool ok, const QString& message);
     static void progressThunk(void* user, double ratio, const char* stage);

@@ -19,6 +19,8 @@ public slots:
     void setHighlight(bool on);
     void showClassLegend();
     void showDefectCount();
+    /** 主动学习样本回流：将选中点云导出为 out/active_learning/<uuid>.ply + 元数据 JSON。 */
+    void saveReflowSample();
 };
 
 }  // namespace pcdv::app

@@ -20,6 +20,10 @@ add_executable(pcdv_tests
     test_metrics.cpp
     test_model_scan.cpp
     test_normal_estimator.cpp
+    test_mesh_reader.cpp
+    test_depth_image.cpp
+    test_provider_execute.cpp
+    test_command_intent.cpp
     # 指标实现直接编入测试（与 DLL 共享同源，避免为测试单独建 DLL 依赖）
     ${CMAKE_SOURCE_DIR}/algorithms/pcdv_denoise/DenoiseMetrics.cpp
     ${CMAKE_SOURCE_DIR}/algorithms/pcdv_register/RegistrationMetrics.cpp

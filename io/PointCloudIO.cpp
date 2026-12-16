@@ -9,6 +9,7 @@
 #include "formats/PlyReader.h"
 #include "formats/PcdReader.h"
 #include "formats/AsciiReader.h"
+#include "formats/MeshReader.h"
 
 #include "../common/Log.h"
 
@@ -62,6 +63,10 @@ bool readPointCloud(const std::string& path, PointCloud& out, std::string& err,
         case PointCloudFormat::Asc:
         case PointCloudFormat::Xyz:
             return readAsciiFile(path, out, err, progress);
+        case PointCloudFormat::Obj:
+            return readObjFile(path, out, err, progress);
+        case PointCloudFormat::Stl:
+            return readStlFile(path, out, err, progress);
         default:
             break;
     }
@@ -108,7 +113,15 @@ bool readPointCloud(const std::string& path, PointCloud& out, std::string& err,
     }
 #endif
 
-    err = "不支持的点云格式（或缺少 Open3D）: " + path;
+    {
+        const PointCloudFormat fmt = detectFormat(path);
+        if (fmt == PointCloudFormat::Las || fmt == PointCloudFormat::Laz ||
+            fmt == PointCloudFormat::E57) {
+            err = "LAS/LAZ/E57 需要 Open3D（当前构建未启用）: " + path;
+        } else {
+            err = "不支持的点云格式: " + path;
+        }
+    }
     return false;
 }
 

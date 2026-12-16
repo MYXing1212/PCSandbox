@@ -24,4 +24,11 @@ namespace pcdv {
  */
 std::vector<float> estimateNormals(const PointCloud& cloud);
 
+/**
+ * 强化版法向估计：距离加权 kNN-PCA（边缘点权重更低，抗噪与抗离群更稳）。
+ * 仅对小/中点云（≤150k）逐点拟合；更大点云退回体素路径（与 estimateNormals 一致）。
+ * @param kNeighbors 邻域点数（≥6，内部夹紧到 [6,64]）。
+ */
+std::vector<float> estimateNormalsWeighted(const PointCloud& cloud, int kNeighbors = 16);
+
 }  // namespace pcdv

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缺陷检测 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="active" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>缺陷检测</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>缺陷检测 · 使用与交互指南</h1>
+      <p class="lede">如何使用缺陷检测页签：选择 7 个算法之一、执行推理、解读类别着色与高亮、查看类别图例、统计缺陷数量并回流训练样本，含真实截图。</p>
+      <div class="tags"><span class="tag">缺陷检测</span><span class="tag">PointNet++</span><span class="tag">类别表</span><span class="tag">缺陷计数</span><span class="tag">回流训练样本</span></div>
+    </header>
+    <p>缺陷检测页签用于从点云中找出表面缺陷并给出逐点类别：选择算法与输入点云（多模态算法还需场景中存在深度图实体）、执行推理、查看类别着色与缺陷脉冲高亮、统计缺陷数量，并把高价值样本回流保存为主动学习数据。</p>
+<h2 id="s1"><span class="num">1</span>进入页签与准备输入</h2>
+<ol class="steps"><li>在「文件」页签导入待检测点云（示例 <code>samples/plane_defect.xyz</code>，2000 点）。</li><li>点击 Ribbon「缺陷检测」页签（数字键 <code>4</code>）；平台自动切换到<strong>单视口</strong>，适合聚焦结果高亮。</li><li>在「算法选择」选择算法，默认 <code>defect.pointnet2-seg</code>（PointNet++ 6 类语义分割）。点击「算法说明」可查看描述。</li><li>在数据树选中待检测点云；右侧参数表单显示该算法的参数（例如类别数固定 6、单块点数 250000）。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/10_defect_ready.png" target="_blank"><img src="../../assets/screenshots/10_defect_ready.png" alt="缺陷检测页签就绪：算法 PointNet++、ONNX Runtime 后端、单视口与右侧参数表单" loading="lazy"></a></div><figcaption><b>图 1</b>　缺陷检测页签就绪：算法 PointNet++、ONNX Runtime 后端、单视口与右侧参数表单（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s2"><span class="num">2</span>算法、参数与回退</h2>
+<table><thead><tr><th>算法</th><th>参数（默认 / 范围）</th><th>行为与回退</th></tr></thead><tbody><tr><td>点云语义分割（PointNet++）</td><td>类别数 num_classes=6（2–6）；单块点数 250000（32768–1000000）</td><td>6 类逐点分割（OK / 凹坑 / 划痕 / 气泡 / 异物 / 边缘缺损）；模型不可用回退法向异常基线与日志明示</td></tr><tr><td>PointTransformer V3 分割</td><td>曲率阈值 threshold=0.02；chunk_points=250000</td><td>无权重，回退法向异常基线</td></tr><tr><td>3D 无监督异常检测</td><td>异常比例 contamination=0.02（0.0001–0.5）；绝对阈值 threshold=0.0（0=按比例）；chunk_points</td><td>无权重，回退局部平面残差 + 分位数阈值（2 类：OK / 异常）</td></tr><tr><td>法向量异常检测</td><td>异常分阈值 threshold=0.02（0.0001–1.0）；chunk_points=250000</td><td>经典基线，局部曲率 / 法向异常分阈值</td></tr><tr><td>3D 实例分割</td><td>聚类半径 radius=0（0=自动估计，mm）；最小簇点数 min_points=5；chunk_points</td><td>前景提取 + 半径邻域连通分量，输出实例编号与实例数</td></tr><tr><td>多模态缺陷检测</td><td>threshold=0.02；chunk_points=250000</td><td>融合点云曲率 + 深度图梯度；场景中有深度图实体时自动传入，否则回退曲率基线</td></tr><tr><td>文本提示分割</td><td>文本提示 prompt="凹坑"（如 凹坑 / 划痕 / 气泡 / 异物 / 边缘缺损）；threshold=0.02；chunk_points</td><td>关键词 → 目标类别 + 曲率阈值；<strong>提示不能为空</strong>（空提示返回参数错误）</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>执行推理与查看结果</h2>
+<ol class="steps"><li>点击「缺陷推理」（<code>exec.defect</code>）。运行中可点「中止」或按 <code>Esc</code> 取消。</li><li>执行完成后，结果实体加入数据树「结果」分组并显示在单视口中；平台自动把结果切换为<strong>类别着色</strong>（定性 8 色）并开启<strong>缺陷点脉冲高亮</strong>（800ms 周期）。</li><li>右侧指标面板显示结论与指标明细（recall_c1、false_positive_c1、auc、elapsed_ms；实例分割另显示 instances）。若没有 GT 标签，会标注「无 GT，仅自评估」。</li><li>Console 中若出现「已回退」日志，说明该深度学习算法因模型或后端不可用落到了确定性经典基线，结果仍可用但不应作为模型精度结论。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/11_defect_result.png" target="_blank"><img src="../../assets/screenshots/11_defect_result.png" alt="PointNet++ 推理完成：结果实体入树并在单视口按类别着色显示，右侧为结论与指标区" loading="lazy"></a></div><figcaption><b>图 2</b>　PointNet++ 推理完成：结果实体入树并在单视口按类别着色显示，右侧为结论与指标区（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s4"><span class="num">4</span>高亮、类别图例、计数与回流</h2>
+<table><thead><tr><th>功能</th><th>入口</th><th>操作与结果</th></tr></thead><tbody><tr><td>缺陷高亮开关</td><td>缺陷页签 → 「缺陷高亮」主按钮（<code>defect.highlight</code>）</td><td>在带 labels 的视口对象上开启 / 关闭脉冲高亮（同时确保 Classify + Qualitative8 着色）</td></tr><tr><td>类别列表</td><td>缺陷页签 → 「类别列表」（<code>defect.classes</code>）</td><td>弹出图例对话框，列出 0=OK、1=凹坑、2=划痕、3=气泡、4=异物、5=边缘缺损 及对应颜色（读取 <code>models/defect.classes.json</code>）</td></tr><tr><td>缺陷计数</td><td>先在数据树选中带标签的检测结果 → 「缺陷计数」（<code>defect.count</code>）</td><td>状态栏显示「缺陷点 X / 总点数 Y（各类计数）」；未选中带标签结果时提示先选中结果</td></tr><tr><td>回流训练样本</td><td>选中点云实体 → 「回流训练样本」（<code>defect.reflow</code>）</td><td>写出 <code>out/active_learning/&lt;uuid&gt;.ply</code> 与同名 <code>.json</code>（含来源、算法、点数、指标与标签直方图）</td></tr></tbody></table>
+<div class="callout"><div class="title">小提示：缺陷计数前先选中结果实体</div><p>选中输入点云时点击「缺陷计数」，状态栏会提示「请先选中带点标签的缺陷检测结果」。请在数据树「结果」分组中点击刚生成的缺陷结果实体，再点击「缺陷计数」。</p></div>
+<h2 id="s5"><span class="num">5</span>结果解读与指标</h2>
+<table><thead><tr><th>指标 / 现象</th><th>含义</th><th>如何判断</th></tr></thead><tbody><tr><td>recall_c1 / false_positive_c1</td><td>主缺陷类（类别 1，通常为凹坑）召回率 / 误检率</td><td>有真值时看：召回越高越好、误检越低越好</td></tr><tr><td>auc</td><td>逐点异常分数 ROC AUC</td><td>越高越好，反映分数排序能力</td></tr><tr><td>instances</td><td>实例连通簇数量</td><td>仅实例分割输出，结合视口检查簇是否合并或过分裂</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>越低越好</td></tr><tr><td>视口红色脉冲点</td><td>被判定为缺陷的点</td><td>脉冲高亮仅覆盖非 OK 标签点；颜色对应类别表</td></tr></tbody></table>
+<div class="callout warn"><div class="title">常见问题与注意事项</div><ul><li><strong>多模态算法结果像是只用了点云？</strong> 确认场景中存在深度图实体（先在文件页签导入 <code>depth_sample.png</code>）；控制器取首个深度图作为输入，没有深度图时会回退曲率基线并在日志说明。</li><li><strong>文本提示分割报参数错误？</strong> <code>prompt</code> 为空字符串会返回 INVALID_ARG；在参数表单填写如「凹坑」「划痕」等关键词。</li><li><strong>结果全是 OK 或全是缺陷？</strong> 阈值与数据尺度不匹配时会这样；可切换经典基线（法向异常、局部平面残差）对比，或调整 threshold / contamination 后重跑。</li><li><strong>缺陷计数提示先选中结果？</strong> 在数据树「结果」分组选中检测结果后再点「缺陷计数」。</li><li><strong>回流样本保存在哪里？</strong> 工作目录下的 <code>out/active_learning/</code>，每个样本一个 PLY + 一个 JSON（字段 <code>id, created_at, source_entity, algo_id, points, ply, metrics, labels_histogram</code>）。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

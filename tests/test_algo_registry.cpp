@@ -1,11 +1,11 @@
 /**
- * test_algo_registry.cpp — ABI 握手 + 6 algo_id 统一导出（Spec §5.3 / AC-03）。
+ * test_algo_registry.cpp — ABI 握手 + 全算法 id 统一导出（Spec §5.3 / AC-03）。
  *
- * 动态加载 out/bin 下三个真实 DLL（与 ProviderRegistry 同路径），逐一验证：
- *   - abi_version == 1、provider_id 正确、list_algorithms 含且仅含各自 2 个 id
+ * 动态加载 out/bin 下四个真实 DLL（与 ProviderRegistry 同路径），逐一验证：
+ *   - abi_version == 1、provider_id 正确、list_algorithms 含各自声明的全部 id
  *   - param_schema 对合法 id 非空、未知 id 返回 ""
  *   - 错误 abi_version 的 execute 返回 INVALID_ARG 且不崩溃（AC-03）
- * 三 DLL 合计恰好 6 个 algo_id。
+ * 四 DLL 合计 17 个 algo_id（denoise 5 + register 3 + defect 7 + measure 2）。
  */
 
 #include <gtest/gtest.h>
@@ -30,15 +30,23 @@ using SelftestFn = PcdvStatus (*)(const char*, char*, size_t);
 struct Provider {
     const char* dll;
     const char* expectedId;
-    const char* idA;
-    const char* idB;
+    std::vector<const char*> ids;
 };
 
-const Provider kProviders[] = {
-    {"pcdv_denoise.dll",  "pcdv.denoise",  "denoise.dmrdenoise",  "denoise.sor"},
-    {"pcdv_register.dll", "pcdv.register", "register.geotrans-icp", "register.icp"},
-    {"pcdv_defect.dll",   "pcdv.defect",   "defect.pointnet2-seg", "defect.normal-anomaly"},
-};
+const std::vector<Provider>& providers() {
+    static const std::vector<Provider> kProviders = {
+        {"pcdv_denoise.dll", "pcdv.denoise",
+         {"denoise.dmrdenoise", "denoise.score-denoise", "denoise.upsample", "denoise.sor",
+          "denoise.ror"}},
+        {"pcdv_register.dll", "pcdv.register",
+         {"register.geotrans-icp", "register.icp", "register.quality-eval"}},
+        {"pcdv_defect.dll", "pcdv.defect",
+         {"defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
+          "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg"}},
+        {"pcdv_measure.dll", "pcdv.measure", {"measure.primitive-seg", "measure.dimensions"}},
+    };
+    return kProviders;
+}
 
 std::filesystem::path exeDir() {
     char buf[MAX_PATH]{};
@@ -52,16 +60,16 @@ bool contains(const std::string& hay, const std::string& needle) {
 
 }  // namespace
 
-TEST(AlgoRegistry, AllThreeDllsHandshakeAndListSixAlgos) {
+TEST(AlgoRegistry, AllFourDllsHandshakeAndListAllAlgos) {
     std::vector<std::string> allIds;
     const auto dir = exeDir();
     int loaded = 0;
 
-    for (const auto& p : kProviders) {
+    for (const auto& p : providers()) {
         const auto path = dir / p.dll;
         HMODULE h = ::LoadLibraryA(path.string().c_str());
         ASSERT_NE(h, nullptr) << "无法加载 DLL: " << path.string()
-                              << "（需先构建 pcdv_denoise/pcdv_register/pcdv_defect）";
+                              << "（需先构建 pcdv_denoise/pcdv_register/pcdv_defect/pcdv_measure）";
 
         auto abi = reinterpret_cast<AbiFn>(::GetProcAddress(h, "pcdv_algo_abi_version"));
         auto id = reinterpret_cast<IdFn>(::GetProcAddress(h, "pcdv_provider_id"));
@@ -80,22 +88,22 @@ TEST(AlgoRegistry, AllThreeDllsHandshakeAndListSixAlgos) {
         EXPECT_EQ(abi(), PCDV_ALGO_ABI_VERSION) << p.dll;
         EXPECT_STREQ(id(), p.expectedId) << p.dll;
 
-        // list_algorithms 含且仅含该 DLL 的 2 个 id
+        // list_algorithms 含该 DLL 声明的全部 id
         const std::string json = list();
-        EXPECT_TRUE(contains(json, p.idA)) << p.dll << " 缺 " << p.idA;
-        EXPECT_TRUE(contains(json, p.idB)) << p.dll << " 缺 " << p.idB;
-        allIds.push_back(p.idA);
-        allIds.push_back(p.idB);
+        for (const char* algoId : p.ids) {
+            EXPECT_TRUE(contains(json, algoId)) << p.dll << " 缺 " << algoId;
+            allIds.emplace_back(algoId);
+            EXPECT_GT(std::string(schema(algoId)).size(), 0u) << algoId << " 参数 schema 为空";
+        }
 
-        // 参数 schema：合法 id 非空，未知 id 返回 ""
-        EXPECT_GT(std::string(schema(p.idA)).size(), 0u) << p.idA << " 参数 schema 为空";
+        // 未知 id 返回 ""
         EXPECT_STREQ(schema("nonexistent.algo"), "") << p.dll;
 
         // ABI 失配 execute → INVALID_ARG 不崩溃（AC-03）
         PcdvAlgoRequest req{};
         PcdvAlgoOutput out{};
         req.abi_version = PCDV_ALGO_ABI_VERSION + 1;  // 故意错误
-        req.algorithm_id = p.idA;
+        req.algorithm_id = p.ids.front();
         req.params_json = "{}";
         float xyz[3] = {0, 0, 0};
         req.input.xyz = xyz;
@@ -107,10 +115,10 @@ TEST(AlgoRegistry, AllThreeDllsHandshakeAndListSixAlgos) {
         ++loaded;
     }
 
-    EXPECT_EQ(loaded, 3);
-    EXPECT_EQ(allIds.size(), 6u);  // 6 个 algo_id 统一导出
+    EXPECT_EQ(loaded, 4);
+    EXPECT_EQ(allIds.size(), 17u);  // 17 个 algo_id 统一导出
 
-    // 6 个 id 全局唯一
+    // 全部 id 全局唯一
     for (size_t i = 0; i < allIds.size(); ++i)
         for (size_t j = i + 1; j < allIds.size(); ++j)
             EXPECT_NE(allIds[i], allIds[j]) << "重复 algo_id: " << allIds[i];
@@ -125,7 +133,7 @@ TEST(AlgoRegistry, SelftestScansModelsInsideEachDll) {
     const auto dir = exeDir();
     const std::string modelDir = (dir / ".." / "models").string();
 
-    for (const auto& p : kProviders) {
+    for (const auto& p : providers()) {
         HMODULE h = ::LoadLibraryA((dir / p.dll).string().c_str());
         ASSERT_NE(h, nullptr) << p.dll;
         auto selftest = reinterpret_cast<SelftestFn>(::GetProcAddress(h, "pcdv_provider_selftest"));

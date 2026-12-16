@@ -44,7 +44,7 @@ list(APPEND CMAKE_MODULE_PATH "${PCDV_ROOT}/cmake")
 option(PCDV_WITH_CUDA        "启用 CUDA LOD 建树加速目标（无 CUDA 自动跳过）" ON)
 option(PCDV_BUILD_TESTS      "构建 gtest 测试套件" ON)
 option(PCDV_BUILD_APP        "构建主程序 pcdv_app（需要 Qt 6.5.3 开发库）" ON)
-option(PCDV_BUILD_ALGO_DLLS  "构建三个算法 DLL（推理后端缺失时以桩后端降级构建）" ON)
+option(PCDV_BUILD_ALGO_DLLS  "构建算法 DLL（去噪/配准/缺陷/测量；推理后端缺失时以桩后端降级构建）" ON)
 # 训练管道属 PRD P1，MVP 默认不构建；目录缺失时由下方 EXISTS 守卫跳过。
 option(PCDV_BUILD_TRAINING   "Build training pipeline (P1)" OFF)
 
@@ -178,6 +178,7 @@ if(PCDV_BUILD_ALGO_DLLS)
     add_subdirectory(algorithms/pcdv_denoise)
     add_subdirectory(algorithms/pcdv_register)
     add_subdirectory(algorithms/pcdv_defect)
+    add_subdirectory(algorithms/pcdv_measure)
 endif()
 if(PCDV_HAVE_QT AND PCDV_BUILD_APP)
     add_subdirectory(app)         # 主程序
@@ -198,11 +199,12 @@ if(PCDV_BUILD_ALGO_DLLS)
                 $<TARGET_FILE:pcdv_denoise>
                 $<TARGET_FILE:pcdv_register>
                 $<TARGET_FILE:pcdv_defect>
+                $<TARGET_FILE:pcdv_measure>
                 "${PCDV_OUTPUT_DIR}/bin/plugins/"
         # 模型仓库整目录同步（manifest + 轻量 onnx，约 1.6MB，copy_directory 足够便宜）
         COMMAND ${CMAKE_COMMAND} -E copy_directory
                 "${PCDV_MODEL_DIR}" "${PCDV_OUTPUT_DIR}/models"
-        DEPENDS pcdv_denoise pcdv_register pcdv_defect
+        DEPENDS pcdv_denoise pcdv_register pcdv_defect pcdv_measure
         COMMENT "铺运行期布局：out/bin/plugins + out/models")
 endif()
 

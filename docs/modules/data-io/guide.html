@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据管理与文件导入导出 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="active" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>数据管理与文件导入导出</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>数据管理与文件导入导出 · 使用与交互指南</h1>
+      <p class="lede">如何使用文件页签导入点云与深度图、查看数据树与属性面板、切换深度图伪彩 / 灰度并导出结果，含真实界面截图。</p>
+      <div class="tags"><span class="tag">导入点云</span><span class="tag">导入深度图</span><span class="tag">伪彩显示</span><span class="tag">数据树</span><span class="tag">导出</span></div>
+    </header>
+    <p>本指南基于真实主窗口截图，说明如何导入点云与深度图、在数据树与属性面板中查看场景对象、切换深度图显示模式以及导出结果。所有界面截图由 <code>pcdv.exe --docshots</code> 驱动真实主窗口采集，分辨率 2400px 宽，可点击放大查看。</p>
+<h2 id="s1"><span class="num">1</span>前置条件与入口</h2>
+<ul><li>启动 <code>out/bin/pcdv.exe</code>（需将 Qt 6.5.3 的 <code>bin</code> 加入 PATH；OpenCV 为深度图可选依赖）。</li><li>仓库 <code>samples/</code> 自带 4 份点云与 1 份带标定的 16bit 深度图：<code>plane_defect.xyz</code>、<code>cube_rgb.asc</code>、<code>sphere_noisy.txt</code>、<code>gear_profile.xyz</code>、<code>depth_sample.png</code>（同名 <code>depth_sample.json</code> 提供 <code>scale=0.05, offset=10.0</code>）。</li><li>程序启动后默认停在「文件」页签；数字键 <code>1</code> 可随时切回。</li></ul>
+<h2 id="s2"><span class="num">2</span>界面总览</h2>
+<figure><div class="shot"><a href="../../assets/screenshots/01_main_empty.png" target="_blank"><img src="../../assets/screenshots/01_main_empty.png" alt="空场景主界面：Ribbon 文件页签、左侧数据树、中间视口与悬浮控件、右侧属性/算法参数面板、底部 Console 与状态栏" loading="lazy"></a></div><figcaption><b>图 1</b>　空场景主界面：Ribbon 文件页签、左侧数据树、中间视口与悬浮控件、右侧属性/算法参数面板、底部 Console 与状态栏（点击图片查看原始分辨率）</figcaption></figure>
+<p>空场景下的界面分为五块：顶部 Ribbon（五个页签：文件 / 点云去噪 / 点云配准 / 缺陷检测 / 点云测量），左侧数据树，中间 OpenGL 视口（左上悬浮「视图」面板、右上「单 / 双 / 四」布局切换），右侧属性 / 算法参数面板，底部可折叠 Console（<code>Ctrl+`</code>）与状态栏（坐标、点数 / 面数、推理后端与设备、FPS）。</p>
+<h2 id="s3"><span class="num">3</span>导入点云</h2>
+<ol class="steps"><li>在「文件」页签点击<strong>导入点云</strong>（文件夹图标），或直接把文件拖到主窗口，或点击「最近文件」选择历史记录。</li><li>在文件对话框中选择 <code>samples/cube_rgb.asc</code> 并确认。解析在后台线程执行，完成后状态栏显示「已加载 cube_rgb.asc」。</li><li>数据树「场景」组出现 <code>cube_rgb.asc</code>，点数列显示 3000；该实体自动成为选中项。</li><li>属性面板显示实体属性：名称、来源路径、类型（点云）、点数 3000。</li><li>视口自动创建渲染对象并按包围盒贴合相机（F 键可再次贴合），按文件自带 RGB 以「顶点 RGB」方式着色。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/02_file_imported.png" target="_blank"><img src="../../assets/screenshots/02_file_imported.png" alt="导入 samples/cube_rgb.asc 后的界面：数据树出现实体、属性面板显示点数与来源、视口显示 RGB 着色点云" loading="lazy"></a></div><figcaption><b>图 2</b>　导入 samples/cube_rgb.asc 后的界面：数据树出现实体、属性面板显示点数与来源、视口显示 RGB 着色点云（点击图片查看原始分辨率）</figcaption></figure>
+<h3>数据树与属性面板</h3>
+<ul><li><strong>选中</strong>：单击树中实体，该实体进入选中态，属性面板与当前算法页签的输入实体同步更新。</li><li><strong>显示 / 隐藏</strong>：右键实体 → 隐藏 / 显示，只影响视口渲染，不删除数据。</li><li><strong>移除</strong>：右键实体 → 从场景移除，同步从数据树与视口删除。</li><li><strong>结果实体</strong>：算法执行成功后出现在「结果」分组，名称形如 <code>cube_rgb.asc · denoise.dmrdenoise</code>，可单独选中、着色、导出。</li><li><strong>属性面板</strong>：点云显示点数 / 尺寸 / 来源 / 标量场统计；深度图显示尺寸、位深、原始值域与标定后的物理深度范围。</li></ul>
+<h2 id="s4"><span class="num">4</span>导入深度图与切换显示</h2>
+<ol class="steps"><li>在「文件」页签点击<strong>深度图</strong>（文件图标），选择 <code>samples/depth_sample.png</code>。若同名 <code>.json</code> 存在，自动读取 <code>scale / offset</code> 并标记为已标定。</li><li>深度图以二维叠加层显示在视口中央：顶部信息条显示「文件名 | 尺寸 | 位深 | 原始值范围 | 标定范围」，右侧为原始值色标（Viridis 伪彩）。</li><li>取消勾选 / 再次勾选 Ribbon 的<strong>伪彩显示</strong>，可在 Viridis 伪彩与灰度模式间切换。</li><li>在数据树中点击点云实体，深度图叠加层自动撤除并恢复三维场景显示。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/04_depth_pseudo.png" target="_blank"><img src="../../assets/screenshots/04_depth_pseudo.png" alt="深度图伪彩显示：视口顶部信息条、右侧原始值色标、属性面板显示 160×120 / 16bit / 数值范围 1000–5000 / 物理深度 60.00–260.00 mm" loading="lazy"></a></div><figcaption><b>图 3</b>　深度图伪彩显示：视口顶部信息条、右侧原始值色标、属性面板显示 160×120 / 16bit / 数值范围 1000–5000 / 物理深度 60.00–260.00 mm（点击图片查看原始分辨率）</figcaption></figure>
+<figure><div class="shot"><a href="../../assets/screenshots/05_depth_grayscale.png" target="_blank"><img src="../../assets/screenshots/05_depth_grayscale.png" alt="深度图切换为灰度显示（同一份数据与标定信息，仅色彩映射变化）" loading="lazy"></a></div><figcaption><b>图 4</b>　深度图切换为灰度显示（同一份数据与标定信息，仅色彩映射变化）（点击图片查看原始分辨率）</figcaption></figure>
+<div class="callout"><div class="title">深度图标定公式</div><p>物理深度（mm）= 原始像素值 × <code>scale</code> + <code>offset</code>。示例 <code>depth_sample.png</code> 原始值 1000–5000，<code>scale=0.05, offset=10</code>，对应物理深度 60.00–260.00 mm。缺失 sidecar 时按未标定显示，色标仍使用原始值。</p></div>
+<h2 id="s5"><span class="num">5</span>导出数据</h2>
+<table><thead><tr><th>动作</th><th>操作位置</th><th>说明</th></tr></thead><tbody><tr><td>导出点云</td><td>当前页签 Ribbon / 文件 → 导出点云</td><td>选中含点云的实体后触发，保存为 PLY 或 PCD（按对话框所选后缀）</td></tr><tr><td>导出指标</td><td>选中「结果」分组中的结果实体 → 文件 → 导出指标</td><td>把指标追加写入 CSV（每行一次实验，便于汇总对比）</td></tr><tr><td>导出变换 / 测量报告</td><td>配准页签 → 导出变换；测量页签 → 导出报告</td><td>分别输出 4×4 行主序矩阵 JSON 与 <code>out/reports/measure_*.json</code></td></tr></tbody></table>
+<h2 id="s6"><span class="num">6</span>格式支持与注意事项</h2>
+<table><thead><tr><th>类别</th><th>格式</th><th>依赖 / 说明</th></tr></thead><tbody><tr><td>点云（读）</td><td>PLY、PCD</td><td>自研读写器</td></tr><tr><td>点云（读）</td><td>TXT / ASC / XYZ</td><td>ASCII，支持 <code>#</code> 注释、表头、空格 / TAB / 逗号分隔</td></tr><tr><td>点云（读）</td><td>OBJ</td><td>顶点 + 可选顶点色；STL：二进制 / ASCII，三角顶点去重</td></tr><tr><td>点云（读）</td><td>LAS / LAZ / E57</td><td>需可选 Open3D；未安装时导入会明确报错</td></tr><tr><td>点云（写）</td><td>PLY、PCD</td><td>导出对话框选择后缀</td></tr><tr><td>深度图（读）</td><td>8/16bit 单通道 PNG / TIFF</td><td>需可选 OpenCV；缺失时明确提示</td></tr><tr><td>深度图标定</td><td>同名 <code>.json</code> sidecar</td><td><code>{"scale":0.05,"offset":10.0}</code></td></tr></tbody></table>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>导入后视口空白？</strong> 确认已选中点云实体并且实体未被隐藏；按 <code>F</code> 贴合包围盒。</li><li><strong>深度图导入提示不可用？</strong> 当前环境缺少 OpenCV 运行库，将 OpenCV 的 <code>bin</code> 加入 PATH 后重试。</li><li><strong>LAS / E57 导入报错？</strong> 需安装 Open3D（源码编译 PyTorch ops 版本），见 README「环境要求」。</li><li><strong>导出指标是灰色或无反应？</strong> 导出指标只接受「结果」分组中的实体的选中状态，先在数据树选中一个结果实体。</li><li><strong>Console 看不到日志？</strong> 按 <code>Ctrl+`</code> 展开 Console 查看导入、推理与回退日志。</li></ul></div>
+<p>相关文档：<a href='../viewport-render/guide.html'>三维视口与渲染引擎 · 使用指南</a>（着色、布局、点大小、快捷键）；<a href='../app-shell/guide.html'>主界面工作台 · 使用指南</a>（Ribbon、Console、智能助手）。</p>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

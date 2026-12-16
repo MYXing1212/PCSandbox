@@ -1,5 +1,6 @@
 #include "ViewportLayoutWidget.h"
 
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -54,6 +55,11 @@ ViewportLayoutWidget::ViewportLayoutWidget(QWidget* parent) : QWidget(parent) {
     }
     updateLayoutSwitchStyle();
 
+    // 深度图二维叠加层：覆盖整个布局区，选择深度图实体时显示、选回点云时隐藏。
+    m_depthView = new DepthImageView(this);
+    m_depthView->setVisible(false);
+    m_root->installEventFilter(this);
+
     for (GlViewportWidget* v : m_views) {
         connect(v, &GlViewportWidget::cameraChanged, this,
                 &ViewportLayoutWidget::onCameraChanged);
@@ -92,8 +98,44 @@ void ViewportLayoutWidget::updateLayoutSwitchStyle() {
                                     .arg(accent, accentHover));
 }
 
+bool ViewportLayoutWidget::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_root && (event->type() == QEvent::Resize || event->type() == QEvent::Move)) {
+        syncDepthOverlay();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void ViewportLayoutWidget::syncDepthOverlay() {
+    if (!m_depthView) return;
+    if (m_depthView->isVisible()) {
+        m_depthView->setGeometry(rect());
+        m_depthView->raise();
+        if (m_layoutSwitch) m_layoutSwitch->raise();
+    }
+}
+
+void ViewportLayoutWidget::setDepthImage(std::shared_ptr<pcdv::DepthImage> image,
+                                         const QString& title) {
+    if (!m_depthView) return;
+    if (!image) {
+        m_depthView->setVisible(false);
+        m_depthView->clearImage();
+        return;
+    }
+    m_depthView->setImage(std::move(image), title);
+    m_depthView->setGeometry(rect());
+    m_depthView->setVisible(true);
+    m_depthView->raise();
+    if (m_layoutSwitch) m_layoutSwitch->raise();
+}
+
+void ViewportLayoutWidget::setDepthPseudoColor(bool on) {
+    if (m_depthView) m_depthView->setPseudoColor(on);
+}
+
 void ViewportLayoutWidget::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
+    syncDepthOverlay();
     if (!m_layoutSwitch) return;
     const int sw = m_layoutSwitch->sizeHint().width();
     // 88px 为 ColorRulerWidget::sizeHint().width()，额外留 8px 间距。

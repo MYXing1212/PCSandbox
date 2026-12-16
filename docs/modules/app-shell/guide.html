@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主界面工作台与智能交互 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="active" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>主界面工作台与智能交互</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>主界面工作台与智能交互 · 使用与交互指南</h1>
+      <p class="lede">主界面各区域、五个 Ribbon 页签、自然语言短指令与快捷键、Console/状态栏的日常使用指南，含真实界面截图。</p>
+      <div class="tags"><span class="tag">主界面</span><span class="tag">Ribbon</span><span class="tag">智能助手</span><span class="tag">快捷键</span><span class="tag">Console</span><span class="tag">状态栏</span></div>
+    </header>
+    <p>本指南面向日常使用 <code>pcdv.exe</code> 的工程师：主界面由哪几块组成、五个 Ribbon 页签如何切换、如何用自然语言短指令或快捷键操作、Console 与状态栏怎么看，以及常见界面问题的处理。</p>
+<h2 id="s1"><span class="num">1</span>主界面组成</h2>
+<figure><div class="shot"><a href="../../assets/screenshots/01_main_empty.png" target="_blank"><img src="../../assets/screenshots/01_main_empty.png" alt="启动后的主界面：Ribbon 五页签、左侧结构树、中央视口、右侧属性面板与底部状态栏（Console 默认收起）" loading="lazy"></a></div><figcaption><b>图 1</b>　启动后的主界面：Ribbon 五页签、左侧结构树、中央视口、右侧属性面板与底部状态栏（Console 默认收起）（点击图片查看原始分辨率）</figcaption></figure>
+<table><thead><tr><th>区域</th><th>位置</th><th>作用</th></tr></thead><tbody><tr><td>Ribbon 功能区</td><td>顶部</td><td>五个页签：文件、点云去噪、点云配准、缺陷检测、尺寸测量；每页含算法选择、参数、推理后端、执行/中止与页签专有动作</td></tr><tr><td>结构树</td><td>左侧停靠</td><td>按「原始点云 / 深度图 / 结果实体」分组显示场景实体；眼睛图标控制显隐，右键可删除/重命名，选中实体联动右侧面板与 Ribbon 输入</td></tr><tr><td>三维视口</td><td>中央</td><td>OpenGL 4.3 点云渲染；右上角悬浮控件提供 单/双/四视口、相机预设、深度伪彩等快捷按钮</td></tr><tr><td>右侧面板</td><td>右侧</td><td>文件页签显示「属性面板」；算法页签显示「指标面板」（结论 / 指标 / 证据摘要）</td></tr><tr><td>Console</td><td>底部（默认收起）</td><td>启动扫描、模型、执行状态码、回退提示等日志；<code>Ctrl+`</code> 展开/收起</td></tr><tr><td>状态栏</td><td>最底部</td><td>就绪灯、模式提示、进度条、光标世界坐标、场景统计、当前推理后端·设备、显存、FPS</td></tr></tbody></table>
+<h2 id="s2"><span class="num">2</span>五个 Ribbon 页签</h2>
+<ul><li><strong>文件（快捷键 1）</strong>：导入点云 / 导入深度图 / 导出点云 / 导出指标 CSV / 最近文件，以及「智能助手」自然语言输入框。导入后右侧切回属性面板。</li><li><strong>点云去噪（2）</strong>：算法下拉（DMR、Score、上采样、SOR、ROR）、schema 参数、推理后端、开始执行 / 中止。</li><li><strong>点云配准（3）</strong>：算法下拉（GeoTransformer-ICP、ICP、质量评估）、参数、「指定目标 / 指定源」、执行、导出变换 JSON、叠加显示。</li><li><strong>缺陷检测（4）</strong>：算法下拉（7 种）、参数、执行、缺陷高亮、类别列表、缺陷计数、回流训练样本。</li><li><strong>尺寸测量（5）</strong>：算法下拉（尺寸测量 / 基元分割）、参数、执行、测量报告导出。</li></ul>
+<figure><div class="shot"><a href="../../assets/screenshots/02_file_imported.png" target="_blank"><img src="../../assets/screenshots/02_file_imported.png" alt="导入点云后的主界面：结构树出现实体、视口渲染点云、右侧属性面板显示选中实体属性" loading="lazy"></a></div><figcaption><b>图 2</b>　导入点云后的主界面：结构树出现实体、视口渲染点云、右侧属性面板显示选中实体属性（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s3"><span class="num">3</span>自然语言短指令</h2>
+<p>在「文件」页签的智能助手输入框输入短句后回车。指令离线本地识别，不联网、不调用大模型；可识别时等价于点击对应 Ribbon 动作或切换页签，无法识别时只在状态栏显示示例提示。</p>
+<figure><div class="shot"><a href="../../assets/screenshots/15_nl_assistant.png" target="_blank"><img src="../../assets/screenshots/15_nl_assistant.png" alt="文件页签「智能助手」输入框；输入「双视口」「俯视」「缺陷计数」「导出指标」等短句后回车即可触发对应动作" loading="lazy"></a></div><figcaption><b>图 3</b>　文件页签「智能助手」输入框；输入「双视口」「俯视」「缺陷计数」「导出指标」等短句后回车即可触发对应动作（点击图片查看原始分辨率）</figcaption></figure>
+<table><thead><tr><th>意图</th><th>示例短句（任选其一）</th><th>等价动作</th></tr></thead><tbody><tr><td>切换到视口 / 视角</td><td>俯视、仰视、前视、后视、左视、右视、等轴测</td><td><code>view.top / bottom / front / back / left / right / iso</code></td></tr><tr><td>布局与相机</td><td>单视口、双视口 / 分屏、四视口、相机链接 / 链接相机、贴合 / 适应</td><td><code>layout.single / split / quad / link</code>、<code>view.fit</code></td></tr><tr><td>显示开关</td><td>网格、坐标轴、表面着色相关动作键</td><td><code>view.grid</code>、<code>view.axes</code> 等</td></tr><tr><td>文件</td><td>导入点云、导入深度 / 深度图、导出点云、导出指标 / 导出CSV、最近文件</td><td><code>file.importCloud / importDepth / exportCloud / exportResult / recent</code></td></tr><tr><td>深度与渲染</td><td>伪彩</td><td><code>depth.pseudoColor</code></td></tr><tr><td>配准</td><td>导出变换 / 变换矩阵、叠加</td><td><code>transform.export</code>、<code>overlay.register</code></td></tr><tr><td>缺陷</td><td>缺陷高亮 / 高亮、缺陷类别 / 图例、缺陷计数、回流 / 主动学习</td><td><code>defect.highlight / classes / count / reflow</code></td></tr><tr><td>测量</td><td>测量报告</td><td><code>measure.report</code></td></tr><tr><td>合成数据</td><td>合成噪声 / 加噪</td><td><code>data.noise.denoise</code></td></tr><tr><td>页签切换</td><td>文件 / 去噪 / 配准 / 缺陷 / 测量</td><td><code>tab.file|denoise|register|defect|measure</code></td></tr><tr><td>中止</td><td>中止、停止、取消</td><td><code>abort.active</code>（中止当前算法页任务）</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>快捷键</h2>
+<table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>1</code> / <code>2</code> / <code>3</code> / <code>4</code> / <code>5</code></td><td>切换到 文件 / 点云去噪 / 点云配准 / 缺陷检测 / 尺寸测量 页签</td></tr><tr><td><code>F</code></td><td>所有视口适应全部（fitAll）</td></tr><tr><td><code>G</code></td><td>切换网格显示</td></tr><tr><td><code>Esc</code></td><td>中止当前算法页正在执行的任务</td></tr><tr><td><code>Ctrl+`</code></td><td>展开 / 收起底部 Console</td></tr></tbody></table>
+<h2 id="s5"><span class="num">5</span>Console 与状态栏</h2>
+<figure><div class="shot"><a href="../../assets/screenshots/16_console.png" target="_blank"><img src="../../assets/screenshots/16_console.png" alt="展开 Console：查看插件扫描、模型扫描条数、执行状态码与回退日志" loading="lazy"></a></div><figcaption><b>图 4</b>　展开 Console：查看插件扫描、模型扫描条数、执行状态码与回退日志（点击图片查看原始分辨率）</figcaption></figure>
+<ul><li><strong>Console</strong>：每条日志带级别与来源标签；WARN / ERROR 会点亮状态栏日志点，即使 Console 收起也能察觉。</li><li><strong>状态栏</strong>：左侧就绪灯与任务进度；中间显示模式提示（例如自然语言无法识别时的示例提示）；右侧依次为光标世界坐标、场景统计（顶点 / 三角面 / 实体数）、当前推理后端与设备、显存占用、FPS。</li><li><strong>状态栏停靠顺序</strong>：部分字段在窗口较窄时会自动隐藏，拉宽窗口或最大化即可全部显示。</li></ul>
+<h2 id="s6"><span class="num">6</span>常见问题</h2>
+<div class="callout warn"><div class="title">界面问题排查</div><ul><li><strong>拖入文件或「--open=」没反应？</strong> 检查文件格式是否受支持（PCD / PLY / XYZ / CSV 点云；PNG / TIFF / RAW 深度图），Console 会给出解析失败原因。</li><li><strong>点了执行但按钮/指标没变化？</strong> 先确认左侧已选中输入实体，且未处于执行中（同一时间只允许一个任务，运行中再点会被拒绝并提示）。</li><li><strong>自然语言没反应？</strong> 看状态栏是否出现「示例：…」提示——这表示未匹配到任何意图键；换用上表示例短句，或直接点击 Ribbon 按钮。</li><li><strong>Esc 没中止？</strong> Esc 只作用于当前算法页签的执行中任务；若当前在文件页签不会触发中止。</li><li><strong>界面部分文字发虚或配色不符预期？</strong> 主题由 <code>app/design_tokens.json</code> 生成，确认 <code>out/bin</code> 旁资源与构建一致；重新执行完整构建（<code>scripts/build.sh --clean</code>）可排除资源版本不一致。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

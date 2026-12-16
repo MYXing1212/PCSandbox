@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "../algo_sdk/ProviderRegistry.h"
+#include "../common/CommandIntent.h"
 #include "../common/Log.h"
 #include "ConsoleWidget.h"
 #include "DBTreeWidget.h"
@@ -23,6 +24,7 @@
 #include <QDropEvent>
 #include <QFileInfo>
 #include <QKeySequence>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QShortcut>
 #include <QSlider>
@@ -39,7 +41,8 @@ QStringList supportedDropPaths(const QMimeData* mime) {
     static const QStringList kSupported{
         QStringLiteral("ply"), QStringLiteral("pcd"), QStringLiteral("las"),
         QStringLiteral("laz"), QStringLiteral("obj"), QStringLiteral("stl"),
-        QStringLiteral("txt"), QStringLiteral("asc"), QStringLiteral("xyz")};
+        QStringLiteral("txt"), QStringLiteral("asc"), QStringLiteral("xyz"),
+        QStringLiteral("png"), QStringLiteral("tif"), QStringLiteral("tiff")};
     QStringList paths;
     if (!mime || !mime->hasUrls()) return paths;
     for (const QUrl& url : mime->urls()) {
@@ -254,6 +257,8 @@ void MainWindow::setupControllers() {
                                                       metrics, form, m_status, &m_renderObjects, this);
     m_defectController = new DefectPageController(m_ribbon, m_document, m_views, runner,
                                                   metrics, form, m_status, &m_renderObjects, this);
+    m_measureController = new MeasurePageController(m_ribbon, m_document, m_views, runner,
+                                                    metrics, form, m_status, &m_renderObjects, this);
 
     // 导入完成后再灌一次渲染设置：新对象默认值可能与 Ribbon 当前选中项不一致
     // （着色模式/色带/点大小），不补这一步就会出现"界面说 RGB、画面按 LUT 近黑"。
@@ -279,8 +284,18 @@ void MainWindow::setupControllers() {
             [this](const QString&) { updateSceneStats(); });
     connect(m_document, &SceneDocument::entityRemoved, this,
             [this](const QString&) { updateSceneStats(); });
+    // 实体移除后同步释放其 RenderObject（它持有 PointCloud 引用，实体销毁后即成悬垂引用；
+    // 视口若还握着该对象会在下一次重绘时访问已释放内存）。注意要主动 take，不能 qDeleteAll。
+    connect(m_document, &SceneDocument::entityRemoved, this, [this](const QString& id) {
+        pcdv::render::RenderObject* obj = m_renderObjects.take(id);
+        if (!obj) return;
+        for (pcdv::render::GlViewportWidget* v : m_views->viewports()) {
+            if (v && v->object() == obj) v->setObject(nullptr);
+        }
+        delete obj;
+    });
     for (AlgorithmPageController* c : std::initializer_list<AlgorithmPageController*>{
-             m_denoiseController, m_registerController, m_defectController}) {
+             m_denoiseController, m_registerController, m_defectController, m_measureController}) {
         connect(c, &AlgorithmPageController::statusMessage,
                 m_status, &StatusBarWidget::setModeText);
     }
@@ -308,6 +323,44 @@ void MainWindow::setupControllers() {
     });
 
     m_ribbon->refreshAlgorithms();
+
+    // 自然语言/短指令交互（P2）：文件页签「智能助手」输入框 → 意图键 → 页签/动作/中止。
+    if (QLineEdit* edit = m_ribbon->commandEdit()) {
+        connect(edit, &QLineEdit::returnPressed, this, [this, edit]() {
+            const std::string key = pcdv::matchCommandIntent(edit->text().toStdString());
+            if (key.empty()) {
+                m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
+                return;
+            }
+            const QString qkey = QString::fromStdString(key);
+            if (qkey == QStringLiteral("abort.active")) {
+                if (AlgorithmPageController* c = activeController()) c->abort();
+                edit->clear();
+                return;
+            }
+            if (qkey.startsWith(QStringLiteral("tab."))) {
+                static const QStringList order{QStringLiteral("tab.file"),
+                                               QStringLiteral("tab.denoise"),
+                                               QStringLiteral("tab.register"),
+                                               QStringLiteral("tab.defect"),
+                                               QStringLiteral("tab.measure")};
+                const int idx = order.indexOf(qkey);
+                if (idx >= 0) {
+                    ribbonBar()->setCurrentIndex(idx);
+                    edit->clear();
+                } else {
+                    m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
+                }
+                return;
+            }
+            if (QAction* a = m_ribbon->action(qkey)) {
+                a->trigger();
+                edit->clear();
+            } else {
+                m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
+            }
+        });
+    }
 }
 
 void MainWindow::setupShortcuts() {
@@ -321,6 +374,7 @@ void MainWindow::setupShortcuts() {
     bind(QStringLiteral("2"), 1);
     bind(QStringLiteral("3"), 2);
     bind(QStringLiteral("4"), 3);
+    bind(QStringLiteral("5"), 4);
     auto* fit = new QShortcut(QKeySequence(QStringLiteral("F")), this);
     connect(fit, &QShortcut::activated, m_views, &pcdv::render::ViewportLayoutWidget::fitAll);
     auto* grid = new QShortcut(QKeySequence(QStringLiteral("G")), this);
@@ -345,6 +399,7 @@ void MainWindow::onTabChanged(int index) {
         case 1: m_denoiseController->activate(); break;
         case 2: m_registerController->activate(); break;
         case 3: m_defectController->activate(); break;
+        case 4: m_measureController->activate(); break;
         default: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
     }
 }
@@ -353,6 +408,8 @@ void MainWindow::onEntitySelected(const QString& id) {
     if (auto* properties = m_propertiesDock->findChild<PropertiesPanel*>()) {
         properties->showEntity(id);
     }
+    // 文件页控制器负责深度图二维叠加层显示/隐藏（选中深度图显示，选回点云撤掉）。
+    if (m_fileController) m_fileController->onEntitySelected(id);
     if (auto* controller = activeController()) controller->setInputEntity(id);
 }
 
@@ -404,6 +461,7 @@ AlgorithmPageController* MainWindow::activeController() const {
         case 1: return m_denoiseController;
         case 2: return m_registerController;
         case 3: return m_defectController;
+        case 4: return m_measureController;
         default: return nullptr;
     }
 }

@@ -9,6 +9,8 @@
 #include "SceneDocument.h"
 #include "StatusBarWidget.h"
 
+#include "../common/DepthImage.h"
+
 #include "../renderer/RenderObject.h"
 #include "../renderer/ViewportLayoutWidget.h"
 
@@ -33,6 +35,8 @@ public:
     /** 文件对话框与拖放共用的导入入口；批量导入按顺序逐个加载。 */
     void importPath(const QString& path);
     void importPaths(const QStringList& paths);
+    /** 深度图导入（png/tif/tiff，后台线程解码 + sidecar 标定）。 */
+    void importDepthPath(const QString& path);
 
 public slots:
     void importPointCloud();
@@ -61,6 +65,8 @@ private:
     StatusBarWidget* m_status = nullptr;
     QHash<QString, pcdv::render::RenderObject*>* m_renderObjects = nullptr;
     std::thread m_importThread;
+    std::thread m_depthThread;
+    QString m_depthEntityId;
     QStringList m_recentPaths;
 };
 

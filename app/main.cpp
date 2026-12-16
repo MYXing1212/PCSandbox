@@ -4,6 +4,7 @@
  */
 
 #include "MainWindow.h"
+#include "DocShots.h"
 #include "ThemeManager.h"
 #include "UiSelfCheck.h"
 
@@ -69,12 +70,22 @@ int main(int argc, char* argv[]) {
     const bool uiTest = args.contains(QStringLiteral("--uitest"));
     QString shotPath;
     QString openPath;
+    QString docShotsDir;
     for (const QString& a : args) {
         if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
+        else if (a.startsWith(QStringLiteral("--docshots="))) docShotsDir = a.mid(11);
     }
     if (!openPath.isEmpty()) {
         QTimer::singleShot(400, &window, [&window, &openPath]() { window.importPath(openPath); });
+    }
+    if (!docShotsDir.isEmpty() && !uiTest) {
+        int code = 0;
+        QTimer::singleShot(300, &window, [&window, &docShotsDir, &code]() {
+            code = pcdv::app::runDocShots(&window, docShotsDir);
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
     }
     if (uiTest || !shotPath.isEmpty()) {
         int code = 0;

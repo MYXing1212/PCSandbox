@@ -3,6 +3,12 @@ add_library(pcdv_defect SHARED
     DefectProvider.cpp
     AlgoNormalAnomaly.cpp
     AlgoPointNet2Seg.cpp
+    AlgoAnomaly3D.cpp
+    AlgoPtv3Seg.cpp
+    AlgoInstanceSeg.cpp
+    AlgoMultimodalSeg.cpp
+    AlgoTextPromptSeg.cpp
+    DefectAlgoCommon.cpp
     DefectMetrics.cpp
     pcdv_defect.def
 )

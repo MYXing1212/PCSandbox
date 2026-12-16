@@ -18,8 +18,11 @@ namespace {
 
 const std::set<std::string>& validAlgoIds() {
     static const std::set<std::string> ids = {
-        "denoise.dmrdenoise", "denoise.sor", "register.geotrans-icp",
-        "register.icp", "defect.pointnet2-seg", "defect.normal-anomaly"};
+        "denoise.dmrdenoise", "denoise.score-denoise", "denoise.upsample", "denoise.sor",
+        "denoise.ror", "register.geotrans-icp", "register.icp", "register.quality-eval",
+        "defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
+        "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg",
+        "measure.primitive-seg", "measure.dimensions"};
     return ids;
 }
 
@@ -75,7 +78,7 @@ size_t ModelRegistry::scan(const std::string& modelDir) {
 bool ModelRegistry::parseManifest(const std::string& dir, const std::string& algoId,
                                   const std::string& version, ModelSpec& out) const {
     if (validAlgoIds().count(algoId) == 0) {
-        Log::warn("ModelRegistry", algoId + " 非六 id之一（禁商用算法不得入库）");
+        Log::warn("ModelRegistry", algoId + " 不在已登记算法 id 列表（禁商用算法不得入库）");
         return false;
     }
     const fs::path manifest = fs::path(dir) / "model.json";

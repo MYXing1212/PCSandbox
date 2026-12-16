@@ -8,6 +8,7 @@
  */
 
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -22,6 +23,15 @@ public:
     float scale() const { return m_scale; }
     float offset() const { return m_offset; }
     void setCalibration(float s, float o) { m_scale = s; m_offset = o; }
+
+    /** sidecar .json 是否提供了非零标定（scale 与 offset 同时为 0 视为未标定）。 */
+    bool calibrated() const { return m_scale != 0.0f || m_offset != 0.0f; }
+
+    /** 源文件路径与原始位深（8/16，仅用于属性面板展示）。 */
+    const std::string& sourcePath() const { return m_sourcePath; }
+    void setSourcePath(std::string p) { m_sourcePath = std::move(p); }
+    int bitDepth() const { return m_bitDepth; }
+    void setBitDepth(int bits) { m_bitDepth = bits; }
 
     void allocate(uint32_t w, uint32_t h) {
         m_w = w;
@@ -47,6 +57,8 @@ private:
     uint32_t m_h = 0;
     float m_scale = 0.0f;
     float m_offset = 0.0f;
+    std::string m_sourcePath;
+    int m_bitDepth = 16;
 };
 
 }  // namespace pcdv

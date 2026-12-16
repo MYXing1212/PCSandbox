@@ -10,6 +10,7 @@
 #include "DefectPageController.h"
 #include "FilePageController.h"
 #include "GpuStatusMonitor.h"
+#include "MeasurePageController.h"
 #include "RegisterPageController.h"
 
 #include <QHash>
@@ -77,6 +78,7 @@ private:
     DenoisePageController* m_denoiseController = nullptr;
     RegisterPageController* m_registerController = nullptr;
     DefectPageController* m_defectController = nullptr;
+    MeasurePageController* m_measureController = nullptr;
     QHash<QString, pcdv::render::RenderObject*> m_renderObjects;
     QString m_backendId = QStringLiteral("ort");
 };

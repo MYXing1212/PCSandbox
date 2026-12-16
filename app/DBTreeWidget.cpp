@@ -50,7 +50,7 @@ void DBTreeWidget::configureHeader() {
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(0, QHeaderView::Stretch);
     header()->setSectionResizeMode(1, QHeaderView::Fixed);
-    header()->resizeSection(1, 64);
+    header()->resizeSection(1, 76);  // "160×120" 这类深度图尺寸需要比 3-4 位点数更宽
 }
 
 void DBTreeWidget::selectEntity(const QString& id) {

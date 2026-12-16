@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>整体软件架构设计 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="index.html" class="">文档中心</a><a href="architecture.html" class="active">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="modules/data-io/design.html">设计文档</a><a class="" href="modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="modules/viewport-render/design.html">设计文档</a><a class="" href="modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="modules/denoise/design.html">设计文档</a><a class="" href="modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="modules/register/design.html">设计文档</a><a class="" href="modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="modules/defect/design.html">设计文档</a><a class="" href="modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="modules/measure/design.html">设计文档</a><a class="" href="modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="modules/inference/design.html">设计文档</a><a class="" href="modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="modules/algo-sdk/design.html">设计文档</a><a class="" href="modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="modules/app-shell/design.html">设计文档</a><a class="" href="modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="index.html">文档中心</a><span class="sep">/</span><span>整体软件架构设计</span></nav>
+    <header class="page-head">
+      <span class="eyebrow arch">架构总览 · ARCHITECTURE</span>
+      <h1>整体软件架构设计</h1>
+      <p class="lede">分层组件、运行时交互、线程模型、DLL 契约、回退链与部署布局的总览。</p>
+      <div class="tags"><span class="tag">C++20</span><span class="tag">Qt 6.5.3</span><span class="tag">OpenGL 4.3</span><span class="tag">C ABI</span><span class="tag">ONNX Runtime</span><span class="tag">CMake + Ninja</span></div>
+    </header>
+    <p>CloudSentry（内部代号 PCDV）是面向工业 AOI 的点云深度学习算法验证平台：Windows 桌面端、C++20 / Qt 6 / OpenGL 4.3 自研渲染，四个算法方向分别编译为独立 C ABI DLL，共享同一套推理后端抽象、同一套指标口径与同一个可复现的实验会话。</p>
+<div class="kpi-row"><div class="kpi"><div class="v">4</div><div class="k">算法 DLL（去噪 / 配准 / 缺陷 / 测量）</div></div><div class="kpi"><div class="v">17</div><div class="k">已登记算法 id</div></div><div class="kpi"><div class="v">7</div><div class="k">C ABI 导出函数</div></div><div class="kpi"><div class="v">4+1</div><div class="k">推理后端 + 经典兜底</div></div><div class="kpi"><div class="v">8M</div><div class="k">渲染点预算上限（VBO+SSBO 分块）</div></div></div>
+<h2 id="s1"><span class="num">1</span>系统定位与架构原则</h2>
+<ul><li><strong>实验台而非编辑器</strong>：每个动作围绕「导入 → 推理 → 前后对比 → 误差着色 → 定量指标 → 导出」闭环，不做模型编辑。</li><li><strong>算法以 DLL 交付</strong>：四个方向独立编译、独立版本、热替换；DLL 内部不跨边界传 STL，只用 POD 与 C 字符串；验证通过即可嵌入 AOI 主软件。</li><li><strong>业务不感知后端</strong>：ONNX Runtime / LibTorch / TensorRT / Open3D-ML 统一到 <code>IInferenceBackend</code>，缺失时按 <code>ort → torch → trt → open3d</code> 固定顺序回退并写日志。</li><li><strong>可复现的同一口径</strong>：每个算法输出统一的 <code>metrics_json</code>（算法 id、参数、backend/device 快照、指标数组），深度学习算法与同方向经典基线在同一份数据上并排跑。</li><li><strong>降级不静默</strong>：缺权重 / 缺后端时回退经典基线，并在 <code>log_text</code> 与 Console 中明示「已回退」，指标里保留真实执行路径。</li><li><strong>可无头验收</strong>：<code>--selftest</code>（ABI 握手）、<code>--uitest</code>（进程内 UI 命中测试）、<code>--shot</code> / <code>--docshots</code>（Qt 自渲染截图）都不依赖窗口是否被遮挡。</li></ul>
+<h2 id="s2"><span class="num">2</span>总体分层架构</h2>
+<p>系统自上而下分为表现层、应用服务层、渲染层、算法插件层、SDK 与插件加载层、推理层、公共领域层与外部依赖八块。依赖方向严格向下：算法 DLL 不依赖 Qt/GUI，只依赖 <code>algo_sdk</code>、<code>algo_common</code>、<code>common</code>、<code>inference</code> 与系统运行库；渲染层只依赖 <code>common</code> 的 <code>PointCloud</code> 数据结构。</p>
+<figure><div class="diagram wide"><a href="assets/diagrams/arch-layers.svg" target="_blank"><img src="assets/diagrams/arch-layers.svg" alt="CloudSentry 分层组件架构（UML 组件图）"></a></div><figcaption><b>图 1</b>　CloudSentry 分层组件架构（UML 组件图）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s3"><span class="num">3</span>运行时组件交互</h2>
+<p>主窗口 <code>MainWindow</code> 负责装配而不是实现业务：它创建 <code>SceneDocument</code>、共享的 <code>AlgoJobRunner</code>、五个页面控制器（文件 + 四个算法方向）与四区 Dock，并把 Ribbon 动作、数据树选中、控制器信号、视口悬浮控件接线起来。控制器是每个页签的业务编排者：向场景文档取输入、向 <code>ProviderRegistry</code> 取算法元信息与参数 schema、通过 <code>AlgoJobRunner</code> 驱动后台线程、把结果写回 <code>SceneDocument</code> 并刷新指标与视口。</p>
+<table><thead><tr><th>层次</th><th>关键组件</th><th>职责</th><th>源码位置</th></tr></thead><tbody><tr><td>表现层</td><td>MainWindow / RibbonSetup / PageControllers / Docks / ViewportControlsWidget</td><td>窗口布局、动作定义、页签编排、面板刷新</td><td>app/</td></tr><tr><td>应用服务</td><td>SceneDocument / AlgoJobRunner / AlgorithmParamForm / BackendSelector / ThemeManager</td><td>场景实体状态、异步任务、schema 驱动表单、主题令牌</td><td>app/</td></tr><tr><td>渲染层</td><td>RenderEngine / RenderObject / OctreeLod / PointBufferPool / Camera / ViewportLayoutWidget / DepthImageView</td><td>OpenGL 绘制、LOD 选择、拾取、色标、布局</td><td>renderer/</td></tr><tr><td>算法插件层</td><td>pcdv_denoise / pcdv_register / pcdv_defect / pcdv_measure + algo_common</td><td>17 个算法的校验、推理 / 基线、指标与日志</td><td>algorithms/</td></tr><tr><td>SDK 与加载</td><td>PcdvAlgoApi.h / AlgoProvider.h / ProviderRegistry</td><td>C ABI 契约、DLL 扫描、函数表、参数 schema、selftest</td><td>algo_sdk/</td></tr><tr><td>推理层</td><td>IInferenceBackend / InferenceManager / ModelRegistry / 四后端实现</td><td>模型清单、后端就绪判定、回退链、张量推理</td><td>inference/</td></tr><tr><td>公共领域</td><td>PointCloud / DepthImage / SE3 / KdTree / NormalEstimator / MetricsContainer / CommandIntent / Log</td><td>与 UI 无关的数据结构与算法基础设施</td><td>common/</td></tr><tr><td>IO</td><td>PointCloudIO / DepthImageIO / CsvExporter + formats/</td><td>PLY/PCD/ASCII/OBJ/STL、16/8bit 深度图、CSV 追加</td><td>io/</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>端到端数据流</h2>
+<p>一次典型实验的数据流如下：导入文件后，解析产物被封装成 <code>SceneDocument</code> 中的 <code>SceneEntity</code>；创建 <code>RenderObject</code> 后由八叉树 LOD 与缓冲区池上传到 GPU；用户选中实体触发 <code>onEntitySelected</code>，把实体 id 交给当前页签控制器的 <code>setInputEntity</code>；执行后返回的 <code>AlgorithmResult</code> 以「结果实体」形式入库（携带 <code>parentId</code> 与 <code>algoId</code>），可在数据树中单独显隐、导出或作为下一次算法输入。</p>
+<figure><div class="diagram"><a href="assets/diagrams/arch-dataflow.svg" target="_blank"><img src="assets/diagrams/arch-dataflow.svg" alt="从导入到导出的端到端活动流程"></a></div><figcaption><b>图 2</b>　从导入到导出的端到端活动流程（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s5"><span class="num">5</span>线程与并发模型</h2>
+<table><thead><tr><th>线程</th><th>承载内容</th><th>规则</th></tr></thead><tbody><tr><td>GUI 主线程</td><td>Qt 事件循环、所有 QWidget、OpenGL 上下文、SceneDocument、控制器槽函数、渲染绘制</td><td>不做长耗时 IO 与推理；仅在结果到达后做 O(N) 的对象包装（八叉树构建按需懒执行）</td></tr><tr><td>IO 后台线程（文件导入）</td><td>PointCloudIO / DepthImageIO 解析文件，进度回调回主线程</td><td>成功后通过信号回主线程加入场景文档</td></tr><tr><td>推理 Worker 线程（AlgoJobRunner）</td><td><code>pcdv_algo_execute</code>、<code>pcdv_algo_free_output</code>；请求持有输入点云的深拷贝快照</td><td>同一时刻只允许一个任务；取消通过 <code>PcdvJobContext</code> 原子标志位协作式中止；输出在 worker 线程释放，仅结果值对象跨线程回传</td></tr><tr><td>CUDA / 推理运行时线程</td><td>ORT CUDA EP、LibTorch、TensorRT 内部线程池</td><td>由各运行时管理；分块推理控制单次显存占用</td></tr></tbody></table>
+<div class="callout"><div class="title">线程安全约定</div><ul><li><code>PcdvJobContext</code> 内的取消标志为原子变量，DLL 在分块循环、算法迭代中轮询 <code>pcdv_job_cancelled</code>。</li><li>DLL 侧 <code>ModelRegistry</code> 与 app 侧是不同静态库单例，插件内通过 <code>ensureModelsScanned(req)</code> 按 <code>ctx.model_dir</code> 幂等扫描。</li><li>所有 <code>PcdvAlgoOutput</code> 内指针由 DLL 分配，必须调用 <code>pcdv_algo_free_output</code> 归还，禁止跨 CRT 释放。</li></ul></div>
+<h2 id="s6"><span class="num">6</span>算法 DLL 契约与插件加载</h2>
+<pre><code>// algo_sdk/PcdvAlgoApi.h —— 7 个 C ABI 导出（ABI 版本 1）
+uint32_t    pcdv_algo_abi_version(void);
+const char* pcdv_provider_id(void);
+const char* pcdv_list_algorithms(void);                 // JSON 数组
+const char* pcdv_param_schema(const char* algo_id);     // JSON schema
+PcdvStatus  pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out);
+void        pcdv_algo_free_output(PcdvAlgoOutput* out);
+PcdvStatus  pcdv_provider_selftest(const char* model_dir, char* report, size_t cap);</code></pre>
+<table><thead><tr><th>POD 结构</th><th>sizeof</th><th>关键字段</th><th>说明</th></tr></thead><tbody><tr><td><code>PcdvAlgoRequest</code></td><td>184 B</td><td>algorithm_id, params_json, input, secondary, depth, ctx</td><td>输入主点云、次级点云（配准目标 / GT）、可选深度图与任务上下文（model_dir / cancel flag / progress）</td></tr><tr><td><code>PcdvPointBuffer</code></td><td>40 B</td><td>xyz, rgb, normals, labels, scalar, scalar_dim, count</td><td>SoA 缓冲视图，由调用方持有；不跨 DLL 传 STL</td></tr><tr><td><code>PcdvImageBuffer</code></td><td>24 B</td><td>depth, w, h, scale, offset</td><td>深度图；标定公式 depth_mm = raw × scale + offset</td></tr><tr><td><code>PcdvJobContext</code></td><td>48 B</td><td>model_dir, cancel flag, progress callback</td><td>取消 / 进度 / 模型目录</td></tr><tr><td><code>PcdvAlgoOutput</code></td><td>112 B</td><td>out_xyz, out_count, out_labels, out_scalar, transform[16], metrics_json, log_text</td><td>输出点云、逐点标签与标量、SE(3) 行主序矩阵、指标 JSON、日志文本</td></tr></tbody></table>
+<p>布局由 <code>algo_sdk/PcdvAlgoTypes.h</code> 的 <code>#pragma pack(push, 8)</code> 与 <code>static_assert(sizeof/offsetof)</code> 在编译期锁定；<code>ProviderRegistry::scanPlugins</code> 按 <code>plugins/*.dll</code> 扫描，校验 ABI 版本与 <code>pcdv_provider_id</code> 后缓存函数表，<code>--selftest</code> 逐个 DLL 握手并清点模型。</p>
+<p>状态码：<code>PCDV_OK=0</code> / <code>PCDV_ERR_INVALID_ARG=1</code> / <code>PCDV_ERR_NO_MODEL=2</code> / <code>PCDV_ERR_BACKEND_UNAVAILABLE=3</code> / <code>PCDV_ERR_EXEC_FAILED=4</code> / <code>PCDV_ERR_ABORTED=5</code>。</p>
+<h2 id="s7"><span class="num">7</span>推理后端与回退链</h2>
+<p><code>InferenceManager</code> 维护四个后端的实现与就绪状态，按用户选择或默认偏好执行；后端不可用（未编译、缺 DLL、缺 engine、无 CUDA 设备）时按固定顺序 <code>ort → torch → trt → open3d</code> 回退，全部不可用或算法未随附权重时，由算法 Provider 回退到确定性经典基线，并在 <code>log_text</code> 写明回退原因。</p>
+<figure><div class="diagram"><a href="assets/diagrams/arch-fallback.svg" target="_blank"><img src="assets/diagrams/arch-fallback.svg" alt="后端选择与算法回退链（UML 活动图）"></a></div><figcaption><b>图 3</b>　后端选择与算法回退链（UML 活动图）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<table><thead><tr><th>后端</th><th>状态</th><th>适用场景</th><th>回退行为</th></tr></thead><tbody><tr><td>ONNX Runtime 1.20</td><td>完整实现（默认）</td><td>多数 DL 算法，CUDA EP + CPU EP</td><td>无 GPU 自动落 CPU EP</td></tr><tr><td>LibTorch 2.6</td><td>完整实现</td><td>TorchScript 兜底、难导出 ONNX 的算子</td><td>不可用时下一个候选</td></tr><tr><td>TensorRT 10.4</td><td>需 engine</td><td>低延迟产线路径，首次推理构建 engine 并缓存</td><td>缺 engine / 运行库时跳过</td></tr><tr><td>Open3D-ML 0.20</td><td>需源码编译 PyTorch ops</td><td>第四后端 + LAS/LAZ/E57 读入</td><td>不可用则回退经典基线</td></tr></tbody></table>
+<h2 id="s8"><span class="num">8</span>一次推理任务的完整时序</h2>
+<figure><div class="diagram wide"><a href="assets/diagrams/arch-infer-seq.svg" target="_blank"><img src="assets/diagrams/arch-infer-seq.svg" alt="一次算法推理任务完整时序（UML 顺序图）"></a></div><figcaption><b>图 4</b>　一次算法推理任务完整时序（UML 顺序图）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s9"><span class="num">9</span>构建、部署与验证</h2>
+<figure><div class="diagram wide"><a href="assets/diagrams/arch-deploy.svg" target="_blank"><img src="assets/diagrams/arch-deploy.svg" alt="构建产物与运行时部署布局（UML 部署/组件图）"></a></div><figcaption><b>图 5</b>　构建产物与运行时部署布局（UML 部署/组件图）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<table><thead><tr><th>入口</th><th>命令</th><th>通过标准</th></tr></thead><tbody><tr><td>ABI 握手</td><td><code>out/bin/pcdv.exe --selftest</code></td><td>四个 DLL <code>status=0</code>，算法清点 5 / 3 / 7 / 2</td></tr><tr><td>UI 自检</td><td><code>out/bin/pcdv.exe --uitest</code>（可加 <code>--open=samples\cube_rgb.asc</code>）</td><td><code>RESULT 19 PASS 0 FAIL</code> / 带数据 <code>20 PASS</code></td></tr><tr><td>单元 / 冒烟</td><td><code>out/bin/pcdv_tests.exe</code></td><td>43 项 gtest 全部通过（ABI 布局、算法注册表、指标、模型扫描、法线、网格、深度图、指令映射、四 DLL 真实执行）</td></tr><tr><td>截图 / 配图</td><td><code>out/bin/pcdv.exe --docshots=docs/assets/screenshots</code></td><td><code>DOCSHOTS DONE 16/16</code>，驱动真实主窗口采集本文档所用截图</td></tr></tbody></table>
+<p>构建为 CMake + Ninja + MSVC v143（C++20），产物统一落 <code>out/</code>：<code>out/bin/pcdv.exe</code>、<code>out/bin/plugins/*.dll</code>、<code>out/lib</code>。Qt 6.5.3 与 SARibbon 为 GUI 必需；OpenCV、ONNX Runtime、LibTorch、TensorRT、Open3D、CUDA 均为可选依赖，缺失时分别关闭对应能力或编译为桩，不会导致构建失败。</p>
+<h2 id="s10"><span class="num">10</span>关键架构决策</h2>
+<table><thead><tr><th>决策</th><th>取舍与理由</th></tr></thead><tbody><tr><td>算法用独立 DLL + 纯 C ABI 而非静态库或进程内插件</td><td>四个方向独立版本与交付边界；ABI 版本号 + 编译期布局断言避免二进制漂移；STL 不跨边界，跨 CRT 释放风险由 free_output 收敛</td></tr><tr><td>DLL 与 app 各自维护 ModelRegistry 单例并由插件自行幂等扫描</td><td>静态库单例在不同模块各有一份；显式 ensureModelsScanned 消除「app 认为有模型、DLL 认为没有」的分裂</td></tr><tr><td>推理后端抽象 + 固定回退顺序</td><td>离线验证环境缺少 GPU / TensorRT 是常态；固定顺序保证结果可预测，回退原因可在 Console 追溯</td></tr><tr><td>无权重 DL 算法回退到经典基线并写 log_text</td><td>保证 17 个算法 id 在任意机器上都能跑通闭环；明确标注「已回退」，避免把兜底结果误当模型精度</td></tr><tr><td>自研 OpenGL 渲染 + 八叉树 LOD + 固定 8M 容量缓冲池</td><td>保证百万级点云交互帧率，避免引入重型渲染框架；预算上限夹紧到 8M，超限丢弃最远 LOD 节点</td></tr><tr><td>结果实体统一入 SceneDocument 并可再作为输入</td><td>前后对比、结果导出、主动学习回流、连续配准都复用同一条实体链路，无需额外旁路数据结构</td></tr><tr><td>无头验收入口内置在 pcdv.exe</td><td>宿主 IDE 常驻置顶导致系统级截屏/合成点击不可靠；进程内命中测试与 QWidget::grab 截图可重复、可自动化</td></tr></tbody></table>
+<h2 id="s11"><span class="num">11</span>目录结构与文档维护约定</h2>
+<pre><code>app/          主程序：Ribbon 页签、四区布局、数据树、属性/参数面板、Console、状态栏、UI 自检、文档截图采集
+renderer/     OpenGL 渲染引擎：八叉树 LOD、相机、着色、色标条、网格轴、HUD、视口布局、深度图叠加
+algorithms/   四个算法 DLL（pcdv_denoise / pcdv_register / pcdv_defect / pcdv_measure）+ algo_common
+inference/    推理后端抽象（ORT / LibTorch / TensorRT / Open3D-ML）+ 模型注册表 + CUDA 上下文
+algo_sdk/     DLL 契约（C ABI 头文件）+ Provider 加载与注册
+common/       点云、标量场、SE(3)、KD 树、法线估计（含加权 PCA）、指标容器、自然语言指令映射、日志
+io/           点云读写（PLY/PCD/ASCII/OBJ/STL）、深度图读写、CSV 指标导出
+models/       模型仓库（manifest + 轻量 ONNX + 类别表 + 配准体素配置）
+samples/      示例点云与深度图
+tests/        gtest 套件
+docs/         Markdown 原始文档 + 本套 HTML 文档（index.html / architecture.html / modules/*/design.html|guide.html）
+tools/        依赖拉取脚本 + 文档生成器 docgen/</code></pre>
+<div class="callout ok"><div class="title">文档维护约定</div><p>本套 HTML 文档与源码同步维护：新增功能模块、调整接口契约或界面交互时，同步更新对应 <code>design.html</code> 与 <code>guide.html</code> 以及本架构页；文档只描述当前实现，不保留历史修改记录。配图由 <code>pcdv.exe --docshots</code> 重新采集真实界面截图，图由 <code>python tools/docgen/build_docs.py</code> 重新生成。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

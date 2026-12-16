@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云配准 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="active" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云配准</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>点云配准 · 设计文档</h1>
+      <p class="lede">pcdv_register.dll 的 3 个配准算法、源 / 目标数据契约、回退链、变换导出与配准页签控制器的设计。</p>
+      <div class="tags"><span class="tag">pcdv_register</span><span class="tag">GeoTransformer+ICP</span><span class="tag">ICP</span><span class="tag">质量评估</span><span class="tag">RegisterPageController</span><span class="tag">transform.export</span></div>
+    </header>
+    <p>点云配准模块由 <code>pcdv_register.dll</code>（3 个算法：深度配准网络 + ICP 精配、ICP 基线、质量评估）与 <code>RegisterPageController</code> 组成。页签采用双视口：主输入为待变换的<strong>源点云</strong>，次级输入为<strong>目标点云</strong>；执行结果既包含对齐后的点云与 4×4 变换矩阵，也包含重叠率、RMSE、旋转 / 平移误差与综合质量分。</p>
+<h2 id="s1"><span class="num">1</span>设计目标与算法清单</h2>
+<table><thead><tr><th>算法 id</th><th>名称</th><th>类型</th><th>参数（默认 / 范围）</th><th>说明 / 回退</th></tr></thead><tbody><tr><td><code>register.geotrans-icp</code></td><td>深度配准网络 + ICP 精配</td><td>DL</td><td>max_iter=30（1–200）；tolerance=1e-4（1e-8–1.0）；voxel_cm=2.5（0.1–50）</td><td>PointNet 回归 6DoF 初值，再用 ICP 精配；模型或后端不可用回退 <strong>register.icp</strong> 并在 log_text 明示</td></tr><tr><td><code>register.icp</code></td><td>ICP 精配（point-to-point）</td><td>经典</td><td>max_iter=50（1–500）；tolerance=1e-4（1e-8–1.0）</td><td>纯 CPU 确定性刚体配准基线</td></tr><tr><td><code>register.quality-eval</code></td><td>配准质量评估</td><td>经典</td><td>max_iter=50；tolerance=1e-4；inlier_dist=5.0 mm（0.01–1000）</td><td>ICP 对齐后按重叠率与内点 RMSE 计算综合质量分 <code>overlap·exp(-rmse/thr)</code></td></tr></tbody></table>
+<h2 id="s2"><span class="num">2</span>职责与源码地图</h2>
+<table><thead><tr><th>文件</th><th>职责</th></tr></thead><tbody><tr><td><code>algorithms/pcdv_register/RegisterProvider.cpp</code></td><td>7 个 C 导出；3 个算法元信息与参数 schema；<code>pcdv_algo_execute</code> 分派（Geo → 回退 ICP；ICP；QualityEval）；指标与 log_text 汇总</td></tr><tr><td><code>algorithms/pcdv_register/AlgoGeoTransformer.*</code></td><td>体素降采样、网络 6DoF 回归初值、ICP 精配迭代；返回实际 backend / device</td></tr><tr><td><code>algorithms/pcdv_register/AlgoIcp.*</code></td><td>point-to-point ICP：最近邻对应、SVD 求刚体变换、收敛判据（max_iter / tolerance）</td></tr><tr><td><code>algorithms/pcdv_register/AlgoQualityEval.*</code></td><td>内点判定、重叠率、内点 RMSE、综合质量分</td></tr><tr><td><code>algorithms/pcdv_register/RegisterPreprocess.*</code></td><td>体素降采样与尺度归一到训练口径（读取 <code>models/register/voxel.json</code>）</td></tr><tr><td><code>algorithms/pcdv_register/RegistrationMetrics.*</code></td><td>rmse、rre（旋转相对误差）、rte（平移相对误差）、overlap</td></tr><tr><td><code>app/RegisterPageController.*</code></td><td><code>register.target / register.source</code> 指定目标 / 源；<code>compare.register</code> 切 Split；<code>overlay.register</code> 切换结果叠加；<code>transform.export</code> 导出变换 JSON；<code>checkScaleConsistency</code> 尺度一致性扩展点</td></tr><tr><td><code>app/AlgorithmPageController.*</code></td><td>执行校验 <code>needsSecondary</code>；<code>AlgoJobRunner::start</code> 携带 secondaryId；结果入场景与指标展示</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>数据契约：源、目标与变换</h2>
+<table><thead><tr><th>项目</th><th>约定</th></tr></thead><tbody><tr><td>主输入 <code>input</code></td><td>源点云（待变换到目标坐标系）；由数据树选中实体后经 <code>setInputEntity</code> 指定</td></tr><tr><td>次级输入 <code>secondary</code></td><td>目标点云；由选中实体后点击「指定目标」<code>setSecondaryEntity</code> 指定；配准算法 <code>needs_secondary = true</code> 时缺失会被校验拒绝</td></tr><tr><td>真值变换（可选）</td><td><code>secondary.scalar</code> 前 16 个浮点按行主序携带 GT 4×4 矩阵，用于计算 rre / rte</td></tr><tr><td>输出变换</td><td><code>PcdvAlgoOutput.transform[16]</code> 行主序 4×4 刚体变换；源点云经该变换对齐到目标坐标系</td></tr><tr><td>变换导出 JSON</td><td><code>{ "algorithm_id": "register.*", "transform_row_major": [16 个浮点数] }</code>，仅当最近结果为 <code>register.*</code> 时允许导出</td></tr><tr><td>前端显示顺序</td><td>主视口（左）显示源点云或其结果；结果对象在 Split 布局下放入 <code>viewports[1]</code>（右）</td></tr></tbody></table>
+<div class="callout warn"><div class="title">为什么必须「先指定目标、后指定源」</div><p>在数据树中选中任意实体都会触发 <code>MainWindow::onEntitySelected</code>，它调用当前页签控制器的 <code>setInputEntity(id)</code>——也就是说「选中」会更新源输入。因此推荐顺序是：<strong>①选中目标点云 → 点击「指定目标」；②选中源点云 → 点击「指定源」</strong>。如果最后才指定目标，必须在指定目标后重新选中源点云。截图采集脚本也遵守这一顺序。</p></div>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/register-class.svg" target="_blank"><img src="../../assets/diagrams/register-class.svg" alt="配准模块类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　配准模块类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：指定输入与执行时序</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/register-seq.svg" target="_blank"><img src="../../assets/diagrams/register-seq.svg" alt="指定源 / 目标并执行 GeoTransformer+ICP 时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　指定源 / 目标并执行 GeoTransformer+ICP 时序（UML Sequence Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：执行、回退与质量评估</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/register-activity.svg" target="_blank"><img src="../../assets/diagrams/register-activity.svg" alt="配准执行与质量评估活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　配准执行与质量评估活动流程（UML Activity Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：配准页签工作流</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/register-state.svg" target="_blank"><img src="../../assets/diagrams/register-state.svg" alt="配准页签工作流状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　配准页签工作流状态图（UML State Machine Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>指标口径</h2>
+<table><thead><tr><th>指标</th><th>定义</th><th>方向</th><th>说明</th></tr></thead><tbody><tr><td><code>rmse</code></td><td>配准后源点云到目标点云的最近邻均方根距离（mm）</td><td>越低越好</td><td>对应内点 / 全体点，取决于算法实现</td></tr><tr><td><code>rre</code></td><td>旋转相对误差（度）</td><td>越低越好</td><td>需要 GT 变换；无 GT 时不可计算或记为 0，界面标注仅自评估</td></tr><tr><td><code>rte</code></td><td>平移相对误差（mm）</td><td>越低越好</td><td>需要 GT 变换</td></tr><tr><td><code>overlap</code></td><td>重叠率：配准后源点在目标邻域内的比例</td><td>越高越好</td><td>阈值默认 5 mm，可由算法参数影响</td></tr><tr><td><code>quality_score</code></td><td><code>overlap · exp(-rmse / thr)</code></td><td>越高越好</td><td>仅 <code>register.quality-eval</code> 输出，综合重叠率与残差</td></tr><tr><td><code>inlier_rmse</code></td><td>内点 RMSE（内点距离阈值 inlier_dist 内）</td><td>越低越好</td><td>仅质量评估输出</td></tr><tr><td><code>elapsed_ms</code></td><td>执行耗时</td><td>越低越好</td><td>所有算法输出</td></tr></tbody></table>
+<h2 id="s9"><span class="num">9</span>尺度一致性与扩展点</h2>
+<ul><li><code>models/register/voxel.json</code> 提供 GeoTransformer 训练体素尺度 <code>voxel_size_cm = 2.5</code>（3DMatch 数据集）；<code>RegisterPreprocess</code> 在推理侧按同一文件归一并提示用户，不静默出错。</li><li><code>RegisterPageController::checkScaleConsistency</code> 为尺度一致性扩展点：后续可在执行前比较当前点云包围盒尺度与训练体素尺度并给出警告。</li><li>新增配准算法时：在 <code>pcdv_register.dll</code> 增加 <code>Algo*</code> 类、在 <code>kAlgorithmsJson</code> 与 <code>pcdv_param_schema</code> 注册、在 <code>pcdv_algo_execute</code> 分派，并同步更新 <code>ModelRegistry::validAlgoIds()</code>；控制器无需改动。</li></ul>
+<div class="callout"><div class="title">回退语义</div><p><code>register.icp</code> 是显式经典基线，用户主动选择它<strong>不算降级</strong>；只有 <code>register.geotrans-icp</code> 在模型 / 后端不可用时落入 ICP 才标记为回退并把说明写入 <code>log_text</code>、在指标中记录 <code>backend = classic</code>。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

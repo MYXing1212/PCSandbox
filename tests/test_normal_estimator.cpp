@@ -113,3 +113,42 @@ TEST(NormalEstimator, 点数不足时返回空) {
     cloud.resize(2);
     EXPECT_TRUE(pcdv::estimateNormals(cloud).empty());
 }
+
+TEST(NormalEstimator, 加权法向平面应垂直于平面) {
+    const pcdv::PointCloud cloud = makePlane(40);  // 1600 点，逐点加权 PCA 路径
+    const std::vector<float> n = pcdv::estimateNormalsWeighted(cloud, 16);
+    ASSERT_EQ(n.size(), cloud.count() * 3u);
+
+    int valid = 0;
+    double minAbsZ = 1.0;
+    for (uint64_t i = 0; i < cloud.count(); ++i) {
+        const float x = n[3 * i], y = n[3 * i + 1], z = n[3 * i + 2];
+        const float len = std::sqrt(x * x + y * y + z * z);
+        if (len < 0.5f) continue;
+        ++valid;
+        minAbsZ = std::min(minAbsZ, static_cast<double>(std::fabs(z)));
+        EXPECT_LT(std::fabs(len - 1.0f), 1e-3f) << "法线必须是单位向量";
+    }
+    EXPECT_EQ(valid, static_cast<int>(cloud.count()));
+    EXPECT_GT(minAbsZ, 0.99) << "平面法线必须与 Z 轴平行";
+}
+
+TEST(NormalEstimator, 加权法向立方体应朝外) {
+    const pcdv::PointCloud cloud = makeCube(30);
+    const std::vector<float> n = pcdv::estimateNormalsWeighted(cloud, 16);
+    ASSERT_EQ(n.size(), cloud.count() * 3u);
+
+    int valid = 0;
+    int outward = 0;
+    for (uint64_t i = 0; i < cloud.count(); ++i) {
+        const float* p = &cloud.xyz()[3 * i];
+        const float* v = &n[3 * i];
+        const float len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (len < 0.5f) continue;
+        ++valid;
+        const float dot = p[0] * v[0] + p[1] * v[1] + p[2] * v[2];
+        if (dot > 0.0f) ++outward;
+    }
+    EXPECT_EQ(valid, static_cast<int>(cloud.count()));
+    EXPECT_GT(outward, static_cast<int>(valid * 9 / 10)) << "法线应统一朝外";
+}

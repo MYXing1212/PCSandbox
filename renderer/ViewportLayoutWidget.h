@@ -5,6 +5,7 @@
  * 四个 QOpenGLWidget 常驻，顶层窗口内自动共享 GL 上下文与 VBO 资源。
  */
 
+#include "DepthImageView.h"
 #include "GlViewportWidget.h"
 
 #include <QColor>
@@ -40,6 +41,11 @@ public:
     /** 转发给所有视口：io/app 层处理中反馈入口。 */
     void setBusy(bool busy);
 
+    /** 深度图二维叠加显示（P0-F-04）；传 nullptr 隐藏叠加层。 */
+    void setDepthImage(std::shared_ptr<pcdv::DepthImage> image, const QString& title = QString());
+    void setDepthPseudoColor(bool on);
+    bool hasDepthImage() const { return m_depthView && m_depthView->hasImage(); }
+
 signals:
     void fpsChanged(double fps);
     void pointPicked(quint64 index, const QVector3D& world);
@@ -48,18 +54,21 @@ signals:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
     void onCameraChanged();
 
 private:
     void updateLayoutSwitchStyle();
+    void syncDepthOverlay();
 
     QList<GlViewportWidget*> m_views;
     QSplitter* m_root = nullptr;
     QSplitter* m_left = nullptr;
     QSplitter* m_right = nullptr;
     QWidget* m_layoutSwitch = nullptr;
+    DepthImageView* m_depthView = nullptr;
     ViewportLayout m_mode = ViewportLayout::Single;
     bool m_syncing = false;
     QColor m_accent{120, 180, 210};

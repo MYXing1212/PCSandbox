@@ -38,6 +38,20 @@ QString SceneDocument::addResult(const QString& parentId, const QString& algoId,
     return m_entities.last().id;
 }
 
+QString SceneDocument::addDepthImage(const QString& name,
+                                     std::shared_ptr<pcdv::DepthImage> depth,
+                                     const QString& group) {
+    SceneEntity e;
+    e.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    e.name = name;
+    e.kind = EntityKind::DepthImage;
+    e.group = group;
+    e.depth = std::move(depth);
+    m_entities.push_back(std::move(e));
+    emit entityAdded(m_entities.last().id);
+    return m_entities.last().id;
+}
+
 void SceneDocument::remove(const QString& id) {
     for (int i = 0; i < m_entities.size(); ++i) {
         if (m_entities[i].id == id) {

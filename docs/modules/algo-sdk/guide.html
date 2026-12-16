@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算法 SDK 与插件体系 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="active" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>算法 SDK 与插件体系</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>算法 SDK 与插件体系 · 使用与交互指南</h1>
+      <p class="lede">如何用界面与 --selftest 确认四个算法 DLL 的健康状态、执行回归验证，以及新增算法时如何同步维护文档。</p>
+      <div class="tags"><span class="tag">--selftest</span><span class="tag">Console</span><span class="tag">插件</span><span class="tag">新增算法</span><span class="tag">回归验证</span></div>
+    </header>
+    <p>算法 SDK 面向两类读者：使用 <code>pcdv.exe</code> 的验证人员（如何用 <code>--selftest</code> 与 Console 确认四个 DLL 已正确加载）和扩展算法的开发者（如何新增算法并同步维护文档）。界面中没有单独的「SDK 页面」——SDK 的可见表现是 Ribbon 里的算法下拉、参数表单、Console 日志与状态栏反馈。</p>
+<h2 id="s1"><span class="num">1</span>在界面上观察 SDK 工作</h2>
+<figure><div class="shot"><a href="../../assets/screenshots/06_denoise_ready.png" target="_blank"><img src="../../assets/screenshots/06_denoise_ready.png" alt="Ribbon 算法下拉与参数表单均由 ProviderRegistry 的 AlgoMeta 与 param_schema 驱动（图为去噪页签）" loading="lazy"></a></div><figcaption><b>图 1</b>　Ribbon 算法下拉与参数表单均由 ProviderRegistry 的 AlgoMeta 与 param_schema 驱动（图为去噪页签）（点击图片查看原始分辨率）</figcaption></figure>
+<ul><li><strong>算法下拉</strong>：点开任一算法页签的算法选择框，列表条目来自各 DLL 的 <code>pcdv_list_algorithms</code>。</li><li><strong>参数表单</strong>：切换算法时，参数控件按该算法 <code>pcdv_param_schema</code> 动态重建，含默认值、范围与说明。</li><li><strong>Console</strong>：按 <code>Ctrl+`</code> 展开。启动时可见插件扫描与「模型注册表扫描：N 条」；执行时可见实际算法 id、状态码、回退提示。</li><li><strong>状态栏</strong>：显示当前推理后端与设备、最近一次执行结果摘要。</li></ul>
+<figure><div class="shot"><a href="../../assets/screenshots/16_console.png" target="_blank"><img src="../../assets/screenshots/16_console.png" alt="Console 中查看插件加载、模型扫描与执行日志" loading="lazy"></a></div><figcaption><b>图 2</b>　Console 中查看插件加载、模型扫描与执行日志（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s2"><span class="num">2</span>命令行自检：确认四个 DLL 健康</h2>
+<pre><code>&gt; out\bin\pcdv.exe --selftest
+[pcdv_denoise] status=0
+...（denoise 各算法最小执行摘要）...
+[pcdv_register] status=0
+...
+[pcdv_defect] status=0
+...
+[pcdv_measure] status=0
+...</code></pre>
+<ul><li>程序先扫描 <code>out/bin/plugins/</code> 下所有 <code>pcdv_*.dll</code> 并校验 ABI，再扫描 <code>models/</code>，最后逐个调用 <code>pcdv_provider_selftest</code>。</li><li>每个 DLL 输出形如 <code>[provider_id] status=N</code> 的段落；<code>status=0</code> 表示该插件自检通过。若报告包含 <code>FAIL</code> 或任一 <code>status != 0</code>，进程返回非零退出码。</li><li>自检不打开窗口，可在 CI / 无桌面会话执行；它同时验证了 DLL 加载、模型可见性与各算法最小执行路径。</li></ul>
+<h2 id="s3"><span class="num">3</span>回归验证命令</h2>
+<pre><code># 1) 配置并构建（产物与缓存均在 E 盘 out/ 下）
+cmake -S . -B out\release-build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+-DCMAKE_PREFIX_PATH="D:/Qt/6.5.3/msvc2019_64"
+cmake --build out\release-build
+
+# 2) 单元测试（43 项）
+out\bin\pcdv_tests.exe
+
+# 3) 四 DLL 自检（status=0）
+out\bin\pcdv.exe --selftest
+
+# 4) 无头 UI 验收（19/20 项通过基线）
+out\bin\pcdv.exe --uitest
+
+# 5) 重新采集 UI 截图（供本套文档使用）
+out\bin\pcdv.exe --docshots=docs\assets\screenshots
+
+# 6) 重新生成全部 HTML 文档
+python tools\docgen\build_docs.py</code></pre>
+<h2 id="s4"><span class="num">4</span>如何新增一个算法（并维护文档）</h2>
+<ol class="steps"><li>在 <code>algorithms/pcdv_&lt;kind&gt;/</code> 下实现算法类，补齐参数 schema、指标构建与回退策略。</li><li>把新算法加入该 DLL 的 <code>list_algorithms</code> 与 <code>execute</code> 分派；学习型算法通过 <code>loadSotaBackend</code> 接入推理层并准备 <code>models/&lt;algo_id&gt;/&lt;version&gt;/model.json</code>。</li><li>重新构建后运行 <code>pcdv.exe --selftest</code> 与 <code>pcdv_tests.exe</code>，确认新算法出现在输出与界面算法下拉中。</li><li>更新对应 <code>tools/docgen/content_&lt;模块&gt;.py</code> 中的类图、时序图、参数表与指南文字，执行 <code>python tools\docgen\build_docs.py</code> 重新生成 <code>docs/</code> 下的 HTML；如新增了算法页签或全局能力，同时更新 <code>docs/architecture.html</code> 与首页模块总览。</li></ol>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>Console 提示某插件加载失败？</strong> 检查该 DLL 是否在 <code>out/bin/plugins/</code>、是否与主程序同为 x64 Release、ABI 版本是否为 1；失败插件会被跳过，其余插件继续可用。</li><li><strong>界面算法列表少了某个算法？</strong> 以 <code>--selftest</code> 输出为准：若插件段落缺失，说明 DLL 未扫描到或 ABI 校验未通过。</li><li><strong>参数改了但界面没变？</strong> 参数表单来自 <code>pcdv_param_schema</code>，需确认修改的是当前算法 id 的 schema，并重新构建 DLL。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

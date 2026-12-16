@@ -14,6 +14,7 @@ add_library(pcdv_common STATIC
     Log.cpp
     KdTree.cpp
     NormalEstimator.cpp
+    CommandIntent.cpp
 )
 
 target_include_directories(pcdv_common PUBLIC

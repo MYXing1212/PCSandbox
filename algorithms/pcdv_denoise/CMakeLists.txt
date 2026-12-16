@@ -3,6 +3,8 @@ add_library(pcdv_denoise SHARED
     DenoiseProvider.cpp
     AlgoSor.cpp
     AlgoDmr.cpp
+    AlgoScoreDenoise.cpp
+    AlgoUpsample.cpp
     DenoiseMetrics.cpp
     pcdv_denoise.def
 )

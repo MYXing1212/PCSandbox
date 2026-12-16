@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据管理与文件导入导出 · 设计文档 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="active" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>数据管理与文件导入导出</span><span class="sep">/</span><span>设计文档</span></nav>
+    <header class="page-head">
+      <span class="eyebrow design">设计文档 · DESIGN</span>
+      <h1>数据管理与文件导入导出 · 设计文档</h1>
+      <p class="lede">数据导入、解析、场景实体管理、数据树 / 属性联动与导出的设计方案，含类图、顺序图、活动图与状态图。</p>
+      <div class="tags"><span class="tag">FilePageController</span><span class="tag">SceneDocument</span><span class="tag">DBTreeWidget</span><span class="tag">PropertiesPanel</span><span class="tag">PointCloudIO</span><span class="tag">DepthImageIO</span><span class="tag">CsvExporter</span></div>
+    </header>
+    <p>数据管理模块负责把外部文件变成平台内可用的场景实体，并把场景状态同步到数据树、属性面板与图层面板；同时提供导出能力，使一次验证实验的输入与结果可以离开平台进入报告或下一步实验。</p>
+<h2 id="s1"><span class="num">1</span>设计目标与范围</h2>
+<ul><li><strong>格式覆盖</strong>：点云支持 PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 <code>#</code> 注释、表头、空格 / TAB / 逗号分隔）、OBJ（顶点 + 可选顶点色）、STL（二进制 / ASCII，三角顶点去重）；LAS / LAZ / E57 通过可选 Open3D 读入。</li><li>支持 8/16bit 单通道 PNG / TIFF 深度图（OpenCV 可选依赖），同名 <code>.json</code> sidecar 提供 <code>scale / offset</code> 标定；缺失 OpenCV 时给出明确提示而不是静默失败。</li><li>导出点云 PLY / PCD、指标 CSV（追加行，便于多次实验汇总），导出目标实体类型受限（CSV 只接受 Result 实体）。</li><li>导入解析放在后台线程并带进度回调，失败时保留当前场景；最近文件最多保留 8 条。</li><li>场景实体模型统一承载点云、深度图与算法结果三类实体，支持显隐、选择、移除与按来源 / 结果分组。</li></ul>
+<h2 id="s2"><span class="num">2</span>职责与源码地图</h2>
+<table><thead><tr><th>文件</th><th>职责</th><th>关键点</th></tr></thead><tbody><tr><td><code>app/FilePageController.*</code></td><td>文件页签动作编排：导入点云 / 深度图、最近文件、导出、深度图伪彩开关、渲染设置同步</td><td>唯一直接调用 <code>io</code> 与 <code>SceneDocument</code> 的控制器</td></tr><tr><td><code>app/SceneDocument.*</code></td><td>场景实体仓库与选中 / 显隐状态；发出 <code>entityAdded / entityRemoved / visibilityChanged / selectionChanged</code></td><td>结果实体由 <code>addResult</code> 创建，name 形如 <code>父实体 · algoId</code>，group=<code>result</code></td></tr><tr><td><code>app/DBTreeModel.* / DBTreeWidget.*</code></td><td>按「场景 / 结果」分组展示实体，随文档信号刷新；右键显隐 / 移除；支持拖放导入</td><td>树选择变化发出 <code>entitySelected(id)</code>；文档选中变化反向定位树行</td></tr><tr><td><code>app/PropertiesPanel.*</code></td><td>只读属性页：点数 / 尺寸 / 来源、标量场统计、深度图尺寸 / 位深 / 值域 / 标定</td><td>与算法参数页共用右侧 QStackedWidget</td></tr><tr><td><code>io/PointCloudIO.*</code> + <code>io/formats/</code></td><td>格式识别与读写分派：PlyReader / PcdReader / AsciiReader / MeshReader，PlyWriter / PcdWriter</td><td><code>detectFormat</code> 统一后缀判定</td></tr><tr><td><code>io/DepthImageIO.*</code></td><td>深度图读入与 sidecar 标定；OpenCV 缺失时 <code>depthImageSupported()</code> 为 false</td><td>深度图实体在属性面板显示物理深度范围</td></tr><tr><td><code>io/CsvExporter.*</code></td><td>把一次实验的实体信息、指标、backend 快照追加为 CSV 行</td><td>使用 <code>MetricsContainer::fromMetricsJson</code> 解析指标</td></tr><tr><td><code>common/PointCloud.* / DepthImage.* / AlgorithmResult.*</code></td><td>领域数据结构；<code>PointCloud::toPcdvPointBuffer</code> 打通 UI 与 DLL 边界</td><td>SoA 存储，标量场 activeScalarIdx 指向当前着色标量</td></tr></tbody></table>
+<h2 id="s3"><span class="num">3</span>核心数据结构与契约</h2>
+<table><thead><tr><th>结构 / 字段</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>SceneEntity::kind</code></td><td><code>PointCloud | DepthImage | Result</code></td><td>决定属性面板展示内容与可作为哪些算法的输入</td></tr><tr><td><code>SceneEntity::parentId</code></td><td>QString</td><td>结果实体指向输入实体；<code>register.*</code> 的次级输入实体由控制器单独跟踪</td></tr><tr><td><code>SceneEntity::group</code></td><td>QString</td><td>「场景」或「result」，数据树按此分组</td></tr><tr><td><code>SceneEntity::metricsJson</code></td><td>QString</td><td>算法输出的统一指标 JSON（算法 id、参数、backend/device、指标数组、data 快照）</td></tr><tr><td><code>DepthImage::scale / offset</code></td><td>double</td><td>物理深度公式 <code>depth_mm = raw × scale + offset</code>；<code>calibrated</code> 标记是否加载了 sidecar</td></tr><tr><td><code>DepthImage::rawRange / bitDepth</code></td><td>pair / int</td><td>原始值域与位深，用于伪彩色标与属性面板</td></tr><tr><td><code>SceneDocument::idsByGroup(group)</code></td><td>QVector<QString></td><td>供导出与批量操作按分组过滤</td></tr></tbody></table>
+<h2 id="s4"><span class="num">4</span>静态结构：类图</h2>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/data-io-class.svg" target="_blank"><img src="../../assets/diagrams/data-io-class.svg" alt="数据管理模块类图（UML Class Diagram）"></a></div><figcaption><b>图 1</b>　数据管理模块类图（UML Class Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption><div class="legend"><span>关联</span><span class="gen">泛化 / 实现（空心三角）</span><span class="comp">组合（实心菱形）/ 聚合（空心菱形）</span><span class="dep">依赖（虚线箭头）</span></div></figure>
+<h2 id="s5"><span class="num">5</span>动态行为：导入时序</h2>
+<p>点云导入是「控制器 → IO 线程 → 场景文档 → 多面板联动」的典型链路：解析在后台线程完成，主线程只做实体入库、选中与界面刷新；新实体成为选中实体后，属性面板通过 <code>onEntitySelected</code> 刷新，视口由 <code>RenderObject</code> 承载并按包围盒贴合相机。</p>
+<figure><div class="diagram wide"><a href="../../assets/diagrams/data-io-seq.svg" target="_blank"><img src="../../assets/diagrams/data-io-seq.svg" alt="导入点云并刷新界面的时序（UML Sequence Diagram）"></a></div><figcaption><b>图 2</b>　导入点云并刷新界面的时序（UML Sequence Diagram）（图较宽，可横向滚动查看，点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s6"><span class="num">6</span>处理流程：文件导入分发</h2>
+<p>导入入口统一收敛到 <code>FilePageController::importPath</code>：后缀识别出点云、深度图或未知类型后分别进入解析路径；任何一种解析失败都会在状态栏或对话框给出原因并保持场景不变。</p>
+<figure><div class="diagram"><a href="../../assets/diagrams/data-io-activity.svg" target="_blank"><img src="../../assets/diagrams/data-io-activity.svg" alt="文件导入分发活动流程（UML Activity Diagram）"></a></div><figcaption><b>图 3</b>　文件导入分发活动流程（UML Activity Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s7"><span class="num">7</span>交互与状态：场景实体生命周期</h2>
+<p>实体以可见状态入库，可被选中、隐藏、重新显示或移除；隐藏只影响视口渲染与叠加层，不删除数据；移除会从数据树与视口中同时清除并同步 <code>SceneDocument</code>。</p>
+<figure><div class="diagram"><a href="../../assets/diagrams/data-io-state.svg" target="_blank"><img src="../../assets/diagrams/data-io-state.svg" alt="场景实体生命周期状态图（UML State Machine Diagram）"></a></div><figcaption><b>图 4</b>　场景实体生命周期状态图（UML State Machine Diagram）（点击图片在新标签页查看原始尺寸）</figcaption></figure>
+<h2 id="s8"><span class="num">8</span>导出契约</h2>
+<table><thead><tr><th>导出动作</th><th>入口</th><th>目标实体</th><th>产物</th></tr></thead><tbody><tr><td>导出点云</td><td>Ribbon 文件 → 导出点云</td><td>任意含点云的实体（导入点云或结果实体）</td><td>PLY / PCD，后缀由对话框选择决定</td></tr><tr><td>导出指标</td><td>Ribbon 文件 → 导出指标</td><td>仅 Result 实体</td><td>追加 CSV 行，含算法 id、指标与 backend 快照</td></tr><tr><td>变换矩阵</td><td>配准页签 → 导出变换</td><td>最近一次 <code>register.*</code> 结果</td><td><code>transform_row_major</code> 16 个浮点值 + algorithm_id（详见配准模块）</td></tr><tr><td>测量报告</td><td>测量页签 → 导出报告</td><td>最近一次 <code>measure.*</code> 结果</td><td><code>out/reports/measure_*.json</code>（详见测量模块）</td></tr><tr><td>深度图查看</td><td>文件 → 伪彩显示（默认勾选）</td><td>当前选中深度图实体</td><td>视口二维叠加层 + 色标；切回点云实体时自动撤除</td></tr></tbody></table>
+<h2 id="s9"><span class="num">9</span>异常、边界与设计权衡</h2>
+<table><thead><tr><th>场景 / 决策</th><th>处理方式</th><th>理由</th></tr></thead><tbody><tr><td>解析大文件阻塞界面</td><td>IO 放到后台线程，进度回调更新状态</td><td>百万点 PLY 解析可达数秒，必须保持 UI 可响应</td></tr><tr><td>OpenCV / Open3D 未安装</td><td>能力可用性由 <code>depthImageSupported()</code> / <code>e57Supported()</code> 暴露，导入时明确提示</td><td>可选依赖缺失不能导致构建或启动失败，也不能假装支持</td></tr><tr><td>点云与深度图并存</td><td>深度图以二维叠加层显示，选中深度图时不占用三维渲染对象；切回点云实体自动撤除叠加层</td><td>深度图是 2.5D 标量栅格，二维正交显示更便于核对数值与标定</td></tr><tr><td>同名 / 同源多次导入</td><td>每次导入生成唯一实体 id，名称沿用文件名，结果实体名称带父实体与算法 id</td><td>同一份数据多次实验互不覆盖，便于并排对比</td></tr><tr><td>属性面板只读 vs 算法参数可编辑</td><td>属性页只读，参数表单由算法 schema 驱动并放在同一面板栈的另一页</td><td>防止用户误改场景数据；参数随算法切换动态生成</td></tr><tr><td>导出 CSV 追加而非覆盖</td><td>每次导出追加一行并保留表头</td><td>多次实验汇总到同一 CSV 便于统计对比</td></tr></tbody></table>
+<div class="callout ok"><div class="title">扩展点</div><p>新增点云格式时，在 <code>io/formats/</code> 增加 Reader / Writer，接入 <code>PointCloudIO::detectFormat</code> 与 <code>readPointCloud / writePointCloud</code> 的分派即可；场景实体与控制器无需修改。新增实体类别需要在 <code>SceneDocument::EntityKind</code>、数据树分组、属性面板与导出校验四处同步。</p></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

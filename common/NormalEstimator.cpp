@@ -190,4 +190,71 @@ std::vector<float> estimateNormals(const PointCloud& cloud) {
     return n <= kPerPointLimit ? perPointNormals(cloud, n) : voxelNormals(cloud, n);
 }
 
+namespace {
+
+/** 距离加权 PCA：邻域点按 exp(-d^2/(2σ^2)) 加权，σ 取邻域平均距离。 */
+std::vector<float> perPointNormalsWeighted(const PointCloud& cloud, uint64_t n, int k) {
+    std::vector<Eigen::Vector3f> pts(static_cast<size_t>(n));
+    const std::vector<float>& xyz = cloud.xyz();
+    Aabb box;
+    for (uint64_t i = 0; i < n; ++i) {
+        pts[static_cast<size_t>(i)] = Eigen::Vector3f(xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]);
+        box.extend(pts[static_cast<size_t>(i)]);
+    }
+    const Eigen::Vector3f center = box.center();
+    KdTree tree;
+    tree.build(&pts);
+
+    std::vector<float> out(static_cast<size_t>(3 * n), 0.0f);
+    std::vector<int> idx;
+    std::vector<float> d2;
+    for (uint64_t i = 0; i < n; ++i) {
+        tree.knn(pts[static_cast<size_t>(i)], k, idx, d2);
+        if (idx.size() < 3) continue;
+        double sigma2 = 0.0;
+        for (float d : d2) sigma2 += d;
+        sigma2 /= static_cast<double>(idx.size());
+        if (!(sigma2 > 1e-12)) sigma2 = 1e-12;
+
+        Eigen::Vector3f mean = Eigen::Vector3f::Zero();
+        double wsum = 0.0;
+        for (size_t j = 0; j < idx.size(); ++j) {
+            const double w = std::exp(-0.5 * static_cast<double>(d2[j]) / sigma2);
+            mean += static_cast<float>(w) * pts[static_cast<size_t>(idx[j])];
+            wsum += w;
+        }
+        if (!(wsum > 1e-12)) continue;
+        mean /= static_cast<float>(wsum);
+
+        Eigen::Matrix3f cov = Eigen::Matrix3f::Zero();
+        for (size_t j = 0; j < idx.size(); ++j) {
+            const double w = std::exp(-0.5 * static_cast<double>(d2[j]) / sigma2);
+            const Eigen::Vector3f d = pts[static_cast<size_t>(idx[j])] - mean;
+            cov += static_cast<float>(w) * (d * d.transpose());
+        }
+        cov /= static_cast<float>(wsum);
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3f> solver(cov);
+        if (solver.info() != Eigen::Success) continue;
+        Eigen::Vector3f normal = solver.eigenvectors().col(0);
+        const float len = normal.norm();
+        if (!(len > 1e-6f)) continue;
+        normal /= len;
+        orientOutward(normal, pts[static_cast<size_t>(i)], center);
+        out[3 * i] = normal.x();
+        out[3 * i + 1] = normal.y();
+        out[3 * i + 2] = normal.z();
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<float> estimateNormalsWeighted(const PointCloud& cloud, int kNeighbors) {
+    const uint64_t n = cloud.count();
+    if (n < 3) return {};
+    if (n > kPerPointLimit) return voxelNormals(cloud, n);
+    const int k = std::min(std::max(kNeighbors, 6), 64);
+    return perPointNormalsWeighted(cloud, n, k);
+}
+
 }  // namespace pcdv

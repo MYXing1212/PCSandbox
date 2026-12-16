@@ -23,12 +23,14 @@ add_executable(pcdv_app WIN32
     RibbonSetup.cpp
     ViewportControlsWidget.cpp
     UiSelfCheck.cpp
+    DocShots.cpp
     FilePageController.cpp
     AlgoJobRunner.cpp
     AlgorithmPageController.cpp
     DenoisePageController.cpp
     RegisterPageController.cpp
     DefectPageController.cpp
+    MeasurePageController.cpp
     resources.qrc
 )
 

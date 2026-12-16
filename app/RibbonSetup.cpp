@@ -10,6 +10,7 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QSlider>
 #include <QSpinBox>
@@ -42,6 +43,7 @@ RibbonSetup::RibbonSetup(SARibbonBar* bar, QObject* parent)
     buildAlgorithmTab(QStringLiteral("denoise"));
     buildAlgorithmTab(QStringLiteral("register"));
     buildAlgorithmTab(QStringLiteral("defect"));
+    buildAlgorithmTab(QStringLiteral("measure"));
     // 视图/布局/主题 action 不再平铺在 Ribbon，注册后由视口悬浮层与快捷键触发。
     registerViewportActions();
     connect(bar, &SARibbonBar::currentRibbonTabChanged, this, &RibbonSetup::tabChanged);
@@ -128,6 +130,23 @@ void RibbonSetup::buildFileTab() {
     exportPanel->addLargeAction(addAction(QStringLiteral("file.exportResult"),
         QStringLiteral("导出指标"), QStringLiteral("file-text"), big));
     // 已移除 P1「导出报告」占位按钮：MVP 不放点不动的死控件。
+
+    // 深度图显示（P0-F-04）：选中深度图实体时覆盖主视口，伪彩/灰度可切换。
+    auto* depthPanel = file->addPanel(QStringLiteral("深度图显示"));
+    QAction* pseudoAct = addAction(QStringLiteral("depth.pseudoColor"),
+        QStringLiteral("伪彩显示"), QStringLiteral("contrast"), big,
+        QStringLiteral("在 Viridis 伪彩与灰度之间切换深度图显示方式"), true);
+    pseudoAct->setChecked(true);
+    depthPanel->addLargeAction(pseudoAct);
+
+    // 自然语言指令：输入一句话映射到动作键（P2 智能交互，离线规则解析见 common/CommandIntent）。
+    auto* assistantPanel = file->addPanel(QStringLiteral("智能助手"));
+    m_commandEdit = new QLineEdit;
+    m_commandEdit->setObjectName(QStringLiteral("nlCommandEdit"));
+    m_commandEdit->setMinimumWidth(Icons::size(QStringLiteral("icon-ribbon-lg")) * 9);
+    m_commandEdit->setPlaceholderText(QStringLiteral("输入指令，如：俯视 / 去噪推理 / 测量推理 / 缺陷高亮 / 导出指标"));
+    m_commandEdit->setToolTip(QStringLiteral("自然语言/短指令交互：回车执行，如 俯视、等轴测、单视口、回流训练样本、中止"));
+    assistantPanel->addWidget(m_commandEdit, SARibbonPanelItem::Large);
 }
 
 /** 视图/布局/主题 action 集中注册，供视口悬浮层、快捷键、FilePageController 触发。 */
@@ -248,7 +267,8 @@ void RibbonSetup::createRenderControls(QWidget* panel) {
 void RibbonSetup::buildAlgorithmTab(const QString& kind) {
     const QString title = kind == QStringLiteral("denoise") ? QStringLiteral("点云去噪")
                           : kind == QStringLiteral("register") ? QStringLiteral("点云配准")
-                                                               : QStringLiteral("缺陷检测");
+                          : kind == QStringLiteral("defect")   ? QStringLiteral("缺陷检测")
+                                                               : QStringLiteral("点云测量");
     SARibbonCategory* category = addCategory(title);
     const int big = Icons::size(QStringLiteral("icon-ribbon-lg"));
     const int btn = Icons::size(QStringLiteral("icon-button"));
@@ -273,7 +293,7 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
             QStringLiteral("指定源"), QStringLiteral("import"), btn));
         slotPanel->addMediumAction(addAction(QStringLiteral("register.target"),
             QStringLiteral("指定目标"), QStringLiteral("crosshair"), btn));
-    } else {
+    } else if (kind == QStringLiteral("defect")) {
         auto* highlight = category->addPanel(QStringLiteral("缺陷高亮"));
         highlight->addMediumAction(addAction(QStringLiteral("defect.highlight"),
             QStringLiteral("缺陷高亮显示"), QStringLiteral("scan-search"), btn,
@@ -282,6 +302,14 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
             QStringLiteral("类别列表"), QStringLiteral("tags"), btn));
         highlight->addMediumAction(addAction(QStringLiteral("defect.count"),
             QStringLiteral("缺陷计数"), QStringLiteral("hash"), btn));
+        highlight->addMediumAction(addAction(QStringLiteral("defect.reflow"),
+            QStringLiteral("回流训练样本"), QStringLiteral("layers-3"), btn,
+            QStringLiteral("将选中结果存入 out/active_learning 作为主动学习训练样本")));
+    } else if (kind == QStringLiteral("measure")) {
+        auto* outPanel = category->addPanel(QStringLiteral("测量输出"));
+        outPanel->addMediumAction(addAction(QStringLiteral("measure.report"),
+            QStringLiteral("导出测量报告"), QStringLiteral("upload"), btn,
+            QStringLiteral("将最近一次测量结果与指标导出为 JSON 报告")));
     }
 
     auto* params = category->addPanel(QStringLiteral("参数配置"));
@@ -298,7 +326,8 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
     const QString execKey = QStringLiteral("exec.") + kind;
     const QString execText = kind == QStringLiteral("denoise") ? QStringLiteral("去噪推理")
                              : kind == QStringLiteral("register") ? QStringLiteral("配准推理")
-                                                                  : QStringLiteral("缺陷推理");
+                             : kind == QStringLiteral("defect")   ? QStringLiteral("缺陷推理")
+                                                                  : QStringLiteral("测量推理");
     exec->addLargeAction(addAction(execKey, execText, QStringLiteral("play"), big,
                                    QString(), false, true, true));
     // 已移除 P1「训练此算法」占位按钮：MVP 不放点不动的死控件。

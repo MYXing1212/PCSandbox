@@ -31,10 +31,12 @@ void fillPatch(const float* src, uint64_t n, uint64_t begin, float* buf) {
 
 }  // namespace
 
-PcdvStatus runPointNet2Seg(const PcdvAlgoRequest* req, PcdvAlgoOutput& out) {
+PcdvStatus runPointNet2Seg(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
+                           std::string* usedBackend, std::string* usedDevice) {
     std::string err;
     bool noModel = false;
-    IInferenceBackend* be = loadSotaBackend(req, "defect.pointnet2-seg", err, noModel);
+    IInferenceBackend* be = loadSotaBackend(req, "defect.pointnet2-seg", err, noModel,
+                                            usedBackend, usedDevice);
     if (!be) return noModel ? PCDV_ERR_NO_MODEL : PCDV_ERR_BACKEND_UNAVAILABLE;
 
     const uint64_t n = req->input.count;

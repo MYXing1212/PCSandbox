@@ -8,9 +8,13 @@
 
 #include "../../algo_sdk/PcdvAlgoApi.h"
 
+#include <string>
+
 namespace pcdv::algo {
 
-/** DMR 推理；失败状态码由 Provider 走兜底链。 */
-PcdvStatus runDmr(const PcdvAlgoRequest* req, PcdvAlgoOutput& out);
+/** DMR 推理；失败状态码由 Provider 走兜底链。
+ *  usedBackend/usedDevice（可选）回显实际推理后端与设备，写入 metrics_json 留痕。 */
+PcdvStatus runDmr(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
+                  std::string* usedBackend = nullptr, std::string* usedDevice = nullptr);
 
 }  // namespace pcdv::algo

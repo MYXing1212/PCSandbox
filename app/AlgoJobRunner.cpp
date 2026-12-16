@@ -18,23 +18,34 @@ AlgoJobRunner::~AlgoJobRunner() {
     if (m_worker.joinable()) m_worker.join();
 }
 
-void AlgoJobRunner::start(const QString& algoId, const QString& inputId,
+bool AlgoJobRunner::start(const QString& algoId, const QString& inputId,
                           const QString& secondaryId, const QJsonObject& params,
-                          const QString& backend) {
-    if (m_running.load(std::memory_order_acquire)) return;
+                          const QString& backend, const QString& depthId) {
+    if (m_running.load(std::memory_order_acquire)) return false;
+    // 上一任务的 GUI 侧收尾 lambda 尚未执行时 m_worker 仍可能是 joinable；
+    // 对 joinable 的 std::thread 赋值会 std::terminate，这里先回收（线程此时已结束）。
+    if (m_worker.joinable()) m_worker.join();
     const SceneEntity* input = m_document->find(inputId);
     const SceneEntity* secondary = m_document->find(secondaryId);
     if (!input || !input->cloud) {
-        emit finished(false, QStringLiteral("请先选择输入点云"));
-        return;
+        // 排队投递：避免在 start() 返回前同步触发 finished，导致调用方状态错位。
+        QMetaObject::invokeMethod(this, [this]() {
+            emit finished(false, QStringLiteral("请先选择输入点云"));
+        }, Qt::QueuedConnection);
+        return false;
     }
     m_token.reset();
     m_running.store(true, std::memory_order_release);
+    const SceneEntity* depthEntity = depthId.isEmpty() ? nullptr : m_document->find(depthId);
     auto in = input->cloud;
     auto sec = secondary ? secondary->cloud : nullptr;
-    m_worker = std::thread([this, algoId, in, sec, params, backend]() {
-        runJob(algoId, in, sec, params, backend);
+    // 深度图实体（多模态输入）：保持 shared_ptr 生命周期覆盖整个工作线程。
+    std::shared_ptr<pcdv::DepthImage> dep =
+        (depthEntity && depthEntity->depth) ? depthEntity->depth : nullptr;
+    m_worker = std::thread([this, algoId, in, sec, dep, params, backend]() {
+        runJob(algoId, in, sec, dep, params, backend);
     });
+    return true;
 }
 
 void AlgoJobRunner::cancel() {
@@ -54,6 +65,7 @@ void AlgoJobRunner::progressThunk(void* user, double ratio, const char* stage) {
 
 void AlgoJobRunner::runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> input,
                            std::shared_ptr<pcdv::PointCloud> secondary,
+                           std::shared_ptr<pcdv::DepthImage> depth,
                            QJsonObject params, QString backend) {
     const auto provider = pcdv::ProviderRegistry::instance().providerFor(algoId);
     if (!provider || !provider->isLoaded()) {
@@ -77,6 +89,13 @@ void AlgoJobRunner::runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> inp
     req.device = PCDV_DEVICE_AUTO;
     req.input = input->toPcdvPointBuffer();
     if (secondary) req.secondary = secondary->toPcdvPointBuffer();
+    if (depth && depth->width() > 0 && depth->height() > 0) {
+        req.depth.depth = depth->pixels().data();
+        req.depth.w = depth->width();
+        req.depth.h = depth->height();
+        req.depth.scale = depth->scale();
+        req.depth.offset = depth->offset();
+    }
     req.ctx.progress_user = this;
     req.ctx.progress = &AlgoJobRunner::progressThunk;
     req.ctx.cancel_flag = m_token.flagPtr();

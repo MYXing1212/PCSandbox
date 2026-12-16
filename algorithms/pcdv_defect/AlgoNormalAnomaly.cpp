@@ -24,7 +24,9 @@ PcdvStatus runNormalAnomaly(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
     KdTree tree;
     tree.build(&pts);
 
-    if (!allocLabels(out, n) || !allocScalar(out, n)) return PCDV_ERR_EXEC_FAILED;
+    if (!allocLabels(out, n) || !allocScalar(out, n) || !allocXyz(out, n))
+        return PCDV_ERR_EXEC_FAILED;
+    for (uint64_t i = 0; i < 3 * n; ++i) out.out_xyz[i] = req->input.xyz[i];
     std::vector<int> idx;
     const int k = 16;
 

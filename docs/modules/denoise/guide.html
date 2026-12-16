@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云去噪 · 使用与交互指南 · 鉴云 CloudSentry</title>
+<link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span>鉴云 CloudSentry</div>
+      <small>PCDV 点云算法验证平台 · 开发文档</small>
+    </div>
+    <div class="nav-group">总览</div><a href="../../index.html" class="">文档中心</a><a href="../../architecture.html" class="">整体软件架构设计</a><div class="nav-group">功能模块（设计 / 使用）</div><div class="mod-title"><span class="idx">01</span>　数据管理 / IO</div><div class="mod-links"><a class="" href="../../modules/data-io/design.html">设计文档</a><a class="" href="../../modules/data-io/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">02</span>　视口与渲染</div><div class="mod-links"><a class="" href="../../modules/viewport-render/design.html">设计文档</a><a class="" href="../../modules/viewport-render/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">03</span>　点云去噪</div><div class="mod-links"><a class="" href="../../modules/denoise/design.html">设计文档</a><a class="active" href="../../modules/denoise/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">04</span>　点云配准</div><div class="mod-links"><a class="" href="../../modules/register/design.html">设计文档</a><a class="" href="../../modules/register/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">05</span>　缺陷检测</div><div class="mod-links"><a class="" href="../../modules/defect/design.html">设计文档</a><a class="" href="../../modules/defect/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">06</span>　点云测量</div><div class="mod-links"><a class="" href="../../modules/measure/design.html">设计文档</a><a class="" href="../../modules/measure/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">07</span>　推理后端</div><div class="mod-links"><a class="" href="../../modules/inference/design.html">设计文档</a><a class="" href="../../modules/inference/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">08</span>　算法 SDK</div><div class="mod-links"><a class="" href="../../modules/algo-sdk/design.html">设计文档</a><a class="" href="../../modules/algo-sdk/guide.html">使用文档</a></div><div class="mod-title"><span class="idx">09</span>　主界面工作台</div><div class="mod-links"><a class="" href="../../modules/app-shell/design.html">设计文档</a><a class="" href="../../modules/app-shell/guide.html">使用文档</a></div>
+  </aside>
+  <main class="main">
+    <nav class="crumbs"><a href="../../index.html">文档中心</a><span class="sep">/</span><span>点云去噪</span><span class="sep">/</span><span>使用与交互指南</span></nav>
+    <header class="page-head">
+      <span class="eyebrow guide">使用与交互 · GUIDE</span>
+      <h1>点云去噪 · 使用与交互指南</h1>
+      <p class="lede">如何使用点云去噪页签：选择算法与输入、调整参数、执行推理、在双视口对比结果并解读指标，含真实截图。</p>
+      <div class="tags"><span class="tag">DMR-Denoise</span><span class="tag">SOR</span><span class="tag">ROR</span><span class="tag">上采样</span><span class="tag">双视口对比</span></div>
+    </header>
+    <p>点云去噪页签用于验证 3 个学习型去噪算法与 2 个经典基线：选算法、选输入点云、调参数、执行推理，然后在双视口中对比原图与结果，并从右侧指标面板读出结论。</p>
+<h2 id="s1"><span class="num">1</span>进入页签与准备输入</h2>
+<ol class="steps"><li>先在「文件」页签导入一份点云（例如 <code>samples/cube_rgb.asc</code> 或 <code>samples/sphere_noisy.txt</code>）。</li><li>点击 Ribbon「点云去噪」页签或按数字键 <code>2</code> 进入。平台自动切换到左右双视口：左视口显示原始输入，右视口预留给去噪结果。</li><li>在「算法选择」下拉框选择算法（默认 DMR-Denoise）。点「算法说明」可查看算法描述与配置提示。</li><li>在左侧数据树选中要处理的点云实体；选中后它成为当前输入，左视口显示该点云。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/06_denoise_ready.png" target="_blank"><img src="../../assets/screenshots/06_denoise_ready.png" alt="去噪页签就绪状态：算法选择 DMR-Denoise、ONNX Runtime 后端、Split 双视口（左原图）、右侧参数表单（单块点数 250000 / 设备 auto）与待执行结论区" loading="lazy"></a></div><figcaption><b>图 1</b>　去噪页签就绪状态：算法选择 DMR-Denoise、ONNX Runtime 后端、Split 双视口（左原图）、右侧参数表单（单块点数 250000 / 设备 auto）与待执行结论区（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s2"><span class="num">2</span>算法与参数</h2>
+<table><thead><tr><th>算法</th><th>参数</th><th>默认 / 范围</th><th>说明</th></tr></thead><tbody><tr><td>DMR-Denoise</td><td>单块点数 chunk_points</td><td>250000（32768–1000000）</td><td>大点云分块大小，影响显存峰值与吞吐</td></tr><tr><td>DMR-Denoise</td><td>设备 device_mode</td><td>auto（auto / gpu / cpu）</td><td>auto 优先 GPU，无 GPU 自动落 CPU</td></tr><tr><td>ScoreDenoise</td><td>ROR 邻域点数 knn / 半径倍数 radius_mul</td><td>8（3–64） / 1.5（0.1–5）</td><td>回退 ROR 基线时使用；chunk_points 同上</td></tr><tr><td>PU-Net 上采样</td><td>上采样倍数 factor / 邻域点数 knn / 切向平滑系数 smoothing</td><td>2（2–8） / 6（3–16） / 0.3（0.0–1.0）</td><td>factor 决定输出点数倍增；无权重时走几何细分</td></tr><tr><td>SOR</td><td>邻域点数 knn / 标准差倍数 std_mul</td><td>20（4–200） / 1.0（0.1–5）</td><td>kNN 平均距离超过 μ+std_mul·σ 的点判为离群</td></tr><tr><td>ROR</td><td>邻域点数 knn / 半径倍数 radius_mul</td><td>8（3–64） / 1.5（0.1–5）</td><td>k 近邻距离超过 μ+radius_mul·σ 的点判为离群</td></tr></tbody></table>
+<p>参数表单由算法 DLL 的 <code>pcdv_param_schema</code> 动态生成，切换算法时字段与范围即时刷新；右侧同时选择推理后端（默认 ONNX Runtime，可切换 LibTorch / TensorRT / Open3D-ML，后端不可用时状态灯灰显）。</p>
+<h2 id="s3"><span class="num">3</span>执行推理与查看结果</h2>
+<ol class="steps"><li>点击 Ribbon「去噪推理」主按钮（或使用智能助手输入「去噪推理」）。按钮变为运行态，「中止」按钮可用，状态栏显示「推理中」。</li><li>推理在后台线程执行，UI 保持可交互；需要停止时按 <code>Esc</code> 或点「中止」。</li><li>完成后在左侧数据树「结果」分组出现新实体（名称形如 <code>cube_rgb.asc · denoise.dmrdenoise</code>）；该结果同时显示在右视口，左视口保留原图。</li><li>右侧「指标」区显示结论（绿色「已出结果」或红色超标项）、backend / device 快照、以及指标明细（<code>point_ratio</code>、<code>chamfer</code>、<code>p2p_mse</code>、<code>elapsed_ms</code>）。</li><li>点击「生成对比视图」（compare.denoise）可再次对齐双视口对比；点击「评估指标」（eval.denoise）查看阈值提示。</li></ol>
+<figure><div class="shot"><a href="../../assets/screenshots/07_denoise_result.png" target="_blank"><img src="../../assets/screenshots/07_denoise_result.png" alt="DMR-Denoise 执行完成：结果实体出现在数据树「结果」分组并显示在右视口，右侧显示结论与指标明细" loading="lazy"></a></div><figcaption><b>图 2</b>　DMR-Denoise 执行完成：结果实体出现在数据树「结果」分组并显示在右视口，右侧显示结论与指标明细（点击图片查看原始分辨率）</figcaption></figure>
+<h2 id="s4"><span class="num">4</span>指标解读</h2>
+<table><thead><tr><th>指标</th><th>含义</th><th>如何判断</th></tr></thead><tbody><tr><td>point_ratio</td><td>输出点数 / 输入点数</td><td>去噪会剔除离群点，比值略小于 1；上采样应约等于 factor</td></tr><tr><td>chamfer</td><td>输出与参考点云的双向最近邻平均距离（mm）</td><td>越低越接近参考；无 GT 时为自评估参考值</td></tr><tr><td>p2p_mse</td><td>点对点均方误差</td><td>越低越好，用于同数据不同算法横向比较</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>越低越好；用于比较不同后端 / 设备</td></tr></tbody></table>
+<div class="callout warn"><div class="title">无 GT 时的指标</div><p>如果当前场景没有提供参考点云 / 真值，指标面板会标注「无 GT，仅自评估」。此时 chamfer / p2p_mse 只反映与自身输入的关系，适合比较同一输入上不同算法的相对变化，不能当作精度结论。</p></div>
+<h2 id="s5"><span class="num">5</span>辅助功能与回退提示</h2>
+<ul><li><strong>合成噪声</strong>：在数据准备面板点击「合成噪声」，对选中点云叠加固定种子高斯噪声生成新实体（名称带「· 合成噪声」），便于在干净样例上验证去噪效果。</li><li><strong>训练集</strong>：点击「训练集」选择目录，用于在实验记录中标明训练数据来源（本版本不执行训练）。</li><li><strong>回退提示</strong>：DMR-Denoise 在模型或后端不可用时回退 SOR 基线；ScoreDenoise 回退 ROR；PU-Net 回退几何细分。回退信息会出现在 Console 日志（<code>Ctrl+`</code> 展开）中，并以「已回退」明示；指标快照记录实际的 <code>backend / device</code>。</li><li><strong>取消任务</strong>：运行中可按 <code>Esc</code> 或点击「中止」，DLL 在分块边界轮询取消标记并返回 <code>PCDV_ERR_ABORTED</code>。</li></ul>
+<div class="callout warn"><div class="title">常见问题</div><ul><li><strong>提示「请先选择输入点云」？</strong> 在左侧数据树选中一个点云实体（深度图与结果实体也可作为输入，但必须是点云类型）。</li><li><strong>结果没出现在右视口？</strong> 确认当前处于双视口布局（可点击悬浮层「布局 → 双」或再次点「生成对比视图」）。</li><li><strong>指标显示超标（红色）？</strong> 指标阈值来自对应 <code>models/<algo>/<ver>/model.json</code>；检查数据是否与阈值标定匹配。</li><li><strong>推理很慢？</strong> 降低「单块点数」、确认后端选择的是 CPU / GPU 与预期一致；大点云可先降低 LOD 点预算只影响显示不影响计算。</li></ul></div>
+    <footer class="docfoot">
+      <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
+      <span>生成自仓库源码与真实运行截图</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>
