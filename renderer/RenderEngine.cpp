@@ -36,6 +36,10 @@ bool RenderEngine::initialize() {
 void RenderEngine::shutdown() {
     if (gl && m_bgVao) gl->glDeleteVertexArrays(1, &m_bgVao);
     m_bgVao = 0;
+    if (gl && m_lutTex) gl->glDeleteTextures(1, &m_lutTex);
+    m_lutTex = 0;
+    m_lutMap = ColorMap::Viridis;
+    m_lut = ColorMapLut(ColorMap::Viridis);
     m_grid.release();
     m_selection.release();
     m_pool.release();
@@ -71,16 +75,18 @@ void RenderEngine::refreshAttributes() {
 }
 
 void RenderEngine::updateLut(ColorMap map) {
-    if (map == m_lutMap) return;
+    // m_lutTex==0 表示纹理还没真正创建（首帧 / 上下文重建后）：即使 map 恰好等于
+    // 初始值 Viridis 也必须上传，否则 u_lut 采样的是未绑定纹理，所有标量点渲染成全黑。
+    if (m_lutTex != 0 && map == m_lutMap) return;
     m_lutMap = map;
     m_lut = ColorMapLut(map);
     if (!m_ready) return;
     auto* p = m_shaders.points();
     if (!p || !p->bind()) return;
     gl->glActiveTexture(GL_TEXTURE0);
-    GLuint tex = 0;
-    gl->glGenTextures(1, &tex);
-    gl->glBindTexture(GL_TEXTURE_2D, tex);
+    if (m_lutTex) gl->glDeleteTextures(1, &m_lutTex);  // 换色带时释放旧纹理，避免泄漏
+    gl->glGenTextures(1, &m_lutTex);
+    gl->glBindTexture(GL_TEXTURE_2D, m_lutTex);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -146,6 +152,12 @@ void RenderEngine::render(const Camera& camera, float aspect, ViewportBackground
     p->setUniformValue("u_defectHighlight", m_object->defectHighlight);
     p->setUniformValue("u_nanColor", m_palette.nanPoint[0], m_palette.nanPoint[1], m_palette.nanPoint[2]);
     p->setUniformValue("u_defectNg", m_palette.defectNg[0], m_palette.defectNg[1], m_palette.defectNg[2]);
+    // 每帧显式绑定 LUT 纹理与采样器：paintGL 返回后 Qt 的 QOpenGLWidget 合成会用自己的
+    // 纹理占住 0 号纹理单元，若只在 make/换色带时绑定一次，第二帧起 u_lut 采样到的是
+    // 别的纹理 → 标量场点云整片变黑（左视口黑、新开右视口亮就是这原因）。
+    gl->glActiveTexture(GL_TEXTURE0);
+    if (m_lutTex) gl->glBindTexture(GL_TEXTURE_2D, m_lutTex);
+    p->setUniformValue("u_lut", 0);
     m_pool.draw(ranges);
     p->release();
 

@@ -23,6 +23,24 @@ Eigen::Matrix4f toMat(const float* m) {
 
 }  // namespace
 
+bool isRigidTransform4x4(const float* m) {
+    if (!m) return false;
+    for (int i = 0; i < 16; ++i)
+        if (!std::isfinite(m[i])) return false;
+    // 末行必须是 [0,0,0,1]：强度/标量数值几乎不可能碰巧满足，是最强的排除条件。
+    if (std::fabs(m[12]) > 1e-3f || std::fabs(m[13]) > 1e-3f || std::fabs(m[14]) > 1e-3f ||
+        std::fabs(m[15] - 1.0f) > 1e-3f)
+        return false;
+    const Eigen::Matrix3f R = toMat(m).block<3, 3>(0, 0);
+    const Eigen::Matrix3f RtR = R.transpose() * R;
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c)
+            if (std::fabs(RtR(r, c) - (r == c ? 1.0f : 0.0f)) > 1e-2f) return false;
+    if (!(std::fabs(R.determinant() - 1.0f) < 1e-2f)) return false;
+    // 平移量不做数值上限假设（大坐标工件合法），只要求有限（上面已查）。
+    return true;
+}
+
 RegisterMetricSet computeRegisterMetrics(const float* srcXyz, uint64_t srcN,
                                          const float* tgtXyz, uint64_t tgtN,
                                          const float* T, const float* Tgt,

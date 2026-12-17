@@ -430,7 +430,7 @@ tools/        依赖拉取脚本 + 文档生成器 docgen/"""))
         ("10_defect_ready.png", "缺陷页签：PointNet++ 模型就绪", "defect"),
         ("11_defect_result.png", "缺陷检测结果（类别着色与高亮）", "defect"),
         ("12_measure_ready.png", "测量页签：尺寸测量就绪", "measure"),
-        ("13_measure_result.png", "尺寸测量结果指标", "measure"),
+        ("13_measure_result.png", "尺寸测量结果指标（含 AABB/OBB 口径说明）", "measure"),
         ("14_measure_primitive.png", "基元分割结果", "measure"),
         ("15_nl_assistant.png", "智能助手输入「俯视」指令", "app-shell"),
         ("16_console.png", "Console 展开", "app-shell / algo-sdk"),

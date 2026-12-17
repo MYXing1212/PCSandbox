@@ -33,6 +33,8 @@ AlgorithmPageController::AlgorithmPageController(
         connect(params, &QAction::triggered, this, &AlgorithmPageController::showParamsHint);
     if (QAction* eval = m_ribbon->action(QStringLiteral("eval.") + kindKey()))
         connect(eval, &QAction::triggered, this, &AlgorithmPageController::showMetricsHint);
+    if (QAction* gt = m_ribbon->action(QStringLiteral("gt.") + kindKey()))
+        connect(gt, &QAction::triggered, this, &AlgorithmPageController::bindGt);
     connect(m_runner, &AlgoJobRunner::progress, this, &AlgorithmPageController::onProgress);
     connect(m_runner, &AlgoJobRunner::finished, this, &AlgorithmPageController::onFinished);
 }
@@ -81,16 +83,20 @@ void AlgorithmPageController::onAlgoChanged() {
 }
 
 void AlgorithmPageController::setInputEntity(const QString& id) {
-    const SceneEntity* e = m_document->find(id);
+    // 取副本：调用方可能以 m_lastInputId 作为实参（bindGt 回滚），直接写 m_lastInputId
+    // 会让 const 引用 id 跟着变成新值，导致回滚失效。
+    const QString newId = id;
+    const SceneEntity* e = m_document->find(newId);
     // 深度图等非点云实体不能作为算法输入：忽略选择而不是把 m_inputId 置成无效 id。
     if (!e || !e->cloud) return;
-    m_inputId = id;
-    if (!m_renderObjects->contains(id)) {
+    if (!m_inputId.isEmpty() && m_inputId != newId) m_lastInputId = m_inputId;
+    m_inputId = newId;
+    if (!m_renderObjects->contains(newId)) {
         auto* obj = new pcdv::render::RenderObject(*e->cloud);
         obj->buildLod([](double) {});
-        m_renderObjects->insert(id, obj);
+        m_renderObjects->insert(newId, obj);
     }
-    m_views->setObject(m_renderObjects->value(id));
+    m_views->setObject(m_renderObjects->value(newId));
     m_views->fitAll();
 }
 
@@ -215,10 +221,20 @@ void AlgorithmPageController::onFinished(bool ok, const QString& message) {
             resultObj->colorMap = pcdv::ColorMap::Qualitative8;
             resultObj->defectHighlight = true;
         } else {
-            resultObj->shading = (shading == pcdv::ShadingMode::Rgb && !cloud->hasRgb() &&
-                                  !cloud->fields().empty())
-                                     ? pcdv::ShadingMode::ScalarLut
-                                     : shading;
+            const bool hasScalar = !cloud->fields().empty();
+            pcdv::ShadingMode s = shading;
+            if (s == pcdv::ShadingMode::Rgb && !cloud->hasRgb() && hasScalar) {
+                s = pcdv::ShadingMode::ScalarLut;
+            }
+            // 去噪/配准等结果云只有坐标（没有标量场/法线/RGB），若 Ribbon 当前是
+            // 标量场 LUT，会按 u_vmin..u_vmax=0..1 取 LUT 的 0 端 → 整片暗紫，
+            // 像"结果没出来"。没有标量场时退回无属性中性色（Rgb + nanColor）。
+            if ((s == pcdv::ShadingMode::ScalarLut || s == pcdv::ShadingMode::Intensity) &&
+                !hasScalar) {
+                s = cloud->hasRgb() ? pcdv::ShadingMode::Rgb
+                    : (cloud->hasLabels() ? pcdv::ShadingMode::Classify : pcdv::ShadingMode::Rgb);
+            }
+            resultObj->shading = s;
             resultObj->colorMap = map;
         }
         resultObj->pointSize = static_cast<float>(m_ribbon->pointSizeSlider()->value());
@@ -253,6 +269,25 @@ void AlgorithmPageController::showAlgorithmInfo() {
     QString text = QStringLiteral("<b>%1</b><br/><br/>%2<br/><br/><span style='color:#9A9A9A;'>ID: %3</span>")
                        .arg(meta->name, meta->description, id);
     QMessageBox::information(nullptr, QStringLiteral("算法说明"), text);
+}
+
+void AlgorithmPageController::bindGt() {
+    const QString sel = m_document->selectedId();
+    const SceneEntity* e = m_document->find(sel);
+    if (!e || !e->cloud || !e->cloud->hasLabels()) {
+        emit statusMessage(QStringLiteral("绑定 GT 失败：请先在数据树选中带逐点标签（GT）的点云实体"));
+        return;
+    }
+    // 选中的 GT 可能恰好是页面当前的输入（例如带标签副本）：把输入回滚为上一个实体，
+    // 避免 secondary 与 input 指向同一份点云。
+    if (sel == m_inputId && !m_lastInputId.isEmpty() && m_lastInputId != sel &&
+        m_document->find(m_lastInputId)) {
+        setInputEntity(m_lastInputId);
+    }
+    setSecondaryEntity(sel);
+    emit statusMessage(QStringLiteral("已绑定 GT 标签实体：") + e->name);
+    pcdv::Log::info(QStringLiteral("UI").toStdString(),
+                    "已绑定 GT 实体 " + sel.toStdString() + " → " + kindKey().toStdString());
 }
 
 void AlgorithmPageController::showParamsHint() {

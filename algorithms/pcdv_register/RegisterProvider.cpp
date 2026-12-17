@@ -39,7 +39,7 @@ const char* kAlgorithmsJson = R"([
 ])";
 
 const char* kSchemaGeo = R"PCDV({"id":"register.geotrans-icp/v1","params":[
- {"key":"max_iter","type":"int","default":30,"min":1,"max":200,"label":"ICP迭代上限"},
+ {"key":"max_iter","type":"int","default":100,"min":1,"max":500,"label":"ICP迭代上限"},
  {"key":"tolerance","type":"double","default":0.0001,"min":1e-8,"max":1.0,"label":"收敛容差"},
  {"key":"voxel_cm","type":"double","default":2.5,"min":0.1,"max":50.0,"label":"体素尺度(cm)"}
 ]})PCDV";
@@ -92,7 +92,9 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     const bool isGeo = std::strcmp(req->algorithm_id, "register.geotrans-icp") == 0;
     const bool isIcp = std::strcmp(req->algorithm_id, "register.icp") == 0;
     const bool isQuality = std::strcmp(req->algorithm_id, "register.quality-eval") == 0;
-    const int maxIter = static_cast<int>(paramNum(req->params_json, "max_iter", isGeo ? 30 : 50));
+    // GeoTransformer 粗配准在平板件上可能残留 20mm 级切向平移，point-to-point ICP 沿平板
+    // 切向收敛慢（实测 30 轮剩 5mm、100 轮 <0.01mm），所以深度配准默认给 100 轮。
+    const int maxIter = static_cast<int>(paramNum(req->params_json, "max_iter", isGeo ? 100 : 50));
     const double tol = paramNum(req->params_json, "tolerance", 0.0001);
     const double voxelCm = paramNum(req->params_json, "voxel_cm", 2.5);
     PcdvStatus st = PCDV_ERR_INVALID_ARG;
@@ -128,8 +130,13 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
 
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t0).count();
-    // GT 变换：secondary.scalar 在前 16 浮点携带（契约允许 secondary 为配准目标或 GT）
-    const float* gt = (req->secondary.scalar && req->secondary.count >= 16) ? req->secondary.scalar : nullptr;
+    // GT 变换：secondary.scalar 在前 16 浮点携带（契约允许 secondary 为配准目标或 GT）。
+    // 但目标点云自带 intensity 等标量场时，AlgoJobRunner 会把激活标量塞进 secondary.scalar，
+    // 前 16 个浮点是强度值而非矩阵。不校验就会把它当 GT，实测出现 rre=5497°、rte=533mm。
+    const float* gt = (req->secondary.scalar && req->secondary.count >= 16 &&
+                       pcdv::algo::isRigidTransform4x4(req->secondary.scalar))
+                          ? req->secondary.scalar
+                          : nullptr;
     auto metrics = pcdv::algo::computeRegisterMetrics(
         req->input.xyz, req->input.count, req->secondary.xyz, req->secondary.count,
         out->transform, gt, 5.0);

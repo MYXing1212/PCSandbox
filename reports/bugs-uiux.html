@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缺陷与改进记录 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a class="active" href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>缺陷修复与 UIUX 改进记录</h1>
+  <p>测试过程中发现的 bug 与体验问题即时记录、即时修复；已修复项给出前后对比与回归证据，未完成项列出影响、建议与证据，供后续迭代逐项关闭。</p>
+  <div class="chips"><span class="badge ok">累计已修复 24 项</span><span class="badge warn">待改进 2 项</span><span class="badge muted">待确认 0 项</span><span class="badge info">回归基线：56/56 用例 + 46/46 单测</span></div>
+  <div class="meta"><span>记录时间 <b>2026-12-17 14:56:26</b></span><span>探针结果 <b>2026-12-17T14:47:10</b></span></div>
+</div>
+
+<section class="section">
+  <h2>一、已修复缺陷（24 项）</h2>
+  <div class="toc" style="margin-bottom:14px"><a href="#BUG-01">BUG-01 ICP 迭代完全发散，配准结果不可用</a> <a href="#BUG-02">BUG-02 目标云 intensity 被误当作 4×4 GT 变换，产生 rre=5497° 伪指标</a> <a href="#BUG-03">BUG-03 旋转误差对非正交旋转输出超过 360°（5497°）</a> <a href="#BUG-04">BUG-04 GeoTransformer+ICP 默认迭代次数不足，切向残差停在 5 mm</a> <a href="#BUG-05">BUG-05 标量场着色视口空白（LUT 纹理从未上传且未绑定）</a> <a href="#BUG-06">BUG-06 无标量场的结果云按 ScalarLut 渲染成暗紫，结果不可读</a> <a href="#BUG-07">BUG-07 单/双/四视口布局按钮被禁用，点击无反应且探针误判通过</a> <a href="#BUG-08">BUG-08 右侧参数栏内容过多把窗口撑高到 1574/1619，截图尺寸不一致</a> <a href="#BUG-09">BUG-09 文件页签选中实体后视口无反应（不显示、不 fit）</a> <a href="#BUG-10">BUG-10 样本 XYZ 文件表头非注释行导致第三方解析失败</a> <a href="#BUG-11">BUG-11 上一轮遗留：法线线段、LOD 点预算两个控件未接线（死控件）</a> <a href="#BUG-12">BUG-12 新导入对象不应用 Ribbon 当前着色/色带/点大小</a> <a href="#BUG-13">BUG-13 SOR 默认 std_mul=1 偏激进，误删 1,132 个正常点（原 UX-07）</a> <a href="#BUG-14">BUG-14 探针未导出结果云剔除索引，无法做逐点 GT 评估（原 UX-05）</a> <a href="#BUG-15">BUG-15 算法输出标量场未设为激活标量，异常分/曲率/置信度在视口与导出中不可见</a> <a href="#BUG-16">BUG-16 模型/后端不可用时回退基线只在日志提示，结果面板无法区分模型输出与基线兜底（原 UX-03）</a> <a href="#BUG-17">BUG-17 未就绪推理后端在下拉框中无显著提示，用户不知道为何算法会回退（原 UX-04）</a> <a href="#BUG-18">BUG-18 测量报告只导出最后一次算法结果，未汇总尺寸与基元（原 UX-09）</a> <a href="#BUG-19">BUG-19 ROR 默认 radius_mul=1.5 精确率偏低，误删 137 个正常点（原 UX-13）</a> <a href="#BUG-20">BUG-20 指标 CSV 追加写无运行批次标识，多轮探针/会话结果无法区分（原 UX-10）</a> <a href="#BUG-21">BUG-21 尺寸测量缺少名义尺寸/公差判定与 AABB/OBB 口径说明（原 UX-08）</a> <a href="#BUG-22">BUG-22 算法运行期无 GT 通道，指标面板无法展示 P/R/F1 与实例级 IoU（原 UX-02）</a> <a href="#BUG-23">BUG-23 薄壁孔壁法向被板面点污染，圆柱阶段 0 检出（原 UX-11）</a> <a href="#BUG-24">BUG-24 设计 token 与图标规范缺自动校验，回归靠人工肉眼（原 UX-12）</a> </div>
+  <article class="fix" id="BUG-01">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-01</code><span class="pill">配准</span><h3>ICP 迭代完全发散，配准结果不可用</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>修复前探针实测 rmse=1580.66 mm、overlap=0、rre=4376.97°、rte=1707.45 mm；配准结果与目标完全不重合。</dd>
+    <dt>根因</dt><dd>三处叠加：① 最近点配对用原始源点 p 而非当前位姿 T·p，求解出的增量 dT 又被左乘到 T 上，导致 T←T²；② Kabsch 旋转取 R=U·Vᵀ（应为 V·Uᵀ，实为逆旋转）；③ 未对累计变换做正交化，误差逐轮放大。</dd>
+    <dt>修复</dt><dd>配对改用当前位姿 q=T·p，求解增量 dT 后 T←dT·T；R=V·Uᵀ；每轮 orthonormalize(T)。去掉尝试性的 3×中位数距离截断（实测会让平板件切向误差停在 5 mm），全部最近点参与求解。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_register/AlgoIcp.cpp</code> <code>common/Se3.h</code></dd>
+    <dt>验证证据</dt><dd>algo.icp：rmse=0.0516 mm、overlap=1.0；对 GT RRE=0.0375°、RTE=0.0004 mm。详见 <a href='register.html'>配准报告</a> 与 register_03_icp.png。</dd>
+  </dl>
+</article><article class="fix" id="BUG-02">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-02</code><span class="pill">配准</span><h3>目标云 intensity 被误当作 4×4 GT 变换，产生 rre=5497° 伪指标</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>配准指标面板出现 rre=5497°、rte=1707 mm 等物理上不可能的数值；同一结果在不同数据上数值跳变。</dd>
+    <dt>根因</dt><dd>RegisterProvider 直接把 secondary.scalar 前 16 个 float 当 GT；而 PointCloud::toPcdvPointBuffer 会把目标云的激活标量场（intensity）写入该缓冲，恰好 ≥16 个 float，于是强度值被当成 4×4 矩阵。</dd>
+    <dt>修复</dt><dd>新增 isRigidTransform4x4()（有限性、末行≈[0,0,0,1]、RᵀR≈I、det≈1），只有校验通过才作为 GT，否则按无 GT 处理（只报 rmse/overlap 等自指标）。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_register/RegistrationMetrics.h</code> <code>algorithms/pcdv_register/RegistrationMetrics.cpp</code> <code>algorithms/pcdv_register/RegisterProvider.cpp</code></dd>
+    <dt>验证证据</dt><dd>新增探针用例 register.gt_guard 断言 ICP 结果 metricsJson 不含 rre/rte 键，当前 PASS。</dd>
+  </dl>
+</article><article class="fix" id="BUG-03">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-03</code><span class="pill">配准</span><h3>旋转误差对非正交旋转输出超过 360°（5497°）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>rotationErrorDeg 在输入矩阵受数值误差/非正交时给出 5497°、4377° 等超出 [0°,180°] 的值。</dd>
+    <dt>根因</dt><dd>直接对 Rrel=R1·R2ᵀ 取 so3Log，未先投影回 SO(3)。</dd>
+    <dt>修复</dt><dd>先对 Rrel 做 SVD 并投影回 SO(3)（U·diag(1,1,det(UVᵀ))·Vᵀ），再取 so3Log，保证误差落在 [0°,180°]。</dd>
+    <dt>涉及文件</dt><dd><code>common/Se3.h</code></dd>
+    <dt>验证证据</dt><dd>修复后 register.gt_guard 与离线 GT 核验的 RRE 均为 0.03°–0.04° 量级，无异常大值。</dd>
+  </dl>
+</article><article class="fix" id="BUG-04">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-04</code><span class="pill">配准</span><h3>GeoTransformer+ICP 默认迭代次数不足，切向残差停在 5 mm</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>GeoTransformer 初值遗留切向平移时，默认 30 轮 ICP 后 rmse 停在约 5 mm，接近阈值边界。</dd>
+    <dt>根因</dt><dd>max_iter 默认值 30 对亚毫米精配不足。</dd>
+    <dt>修复</dt><dd>Schema 与 paramNum 的 max_iter 默认值改为 100（范围 1..500），AlgoGeoTransformer.cpp 兜底同步为 100。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_register/RegisterProvider.cpp</code> <code>algorithms/pcdv_register/AlgoGeoTransformer.cpp</code></dd>
+    <dt>验证证据</dt><dd>algo.geotrans_icp 当前 rmse=0.0516 mm、RRE=0.0331°、RTE=0.0004 mm；面板显示“合格 rmse 0.0516mm”（register_02_geotrans.png）。</dd>
+  </dl>
+</article><article class="fix" id="BUG-05">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-05</code><span class="pill">渲染</span><h3>标量场着色视口空白（LUT 纹理从未上传且未绑定）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>选择 ScalarLut + turbo 后视口空白/全黑（viewport_01 修复前），双视口左视口无颜色。</dd>
+    <dt>根因</dt><dd>m_lutMap 初值即 Viridis，updateLut(Viridis) 命中 `map == m_lutMap` 直接 return，纹理从未创建；且 QOpenGLWidget 合成会占用 0 号纹理单元，后续帧 LUT 绑定丢失。</dd>
+    <dt>修复</dt><dd>以 m_lutTex 是否存在作为上传判据并首帧强制上传；render() 每帧 glActiveTexture(GL_TEXTURE0)+glBindTexture 并设 u_lut=0；shutdown() 释放纹理并重置状态。</dd>
+    <dt>涉及文件</dt><dd><code>renderer/RenderEngine.h</code> <code>renderer/RenderEngine.cpp</code></dd>
+    <dt>验证证据</dt><dd>viewport_01_scalar_lut.png 显示 turbo 彩色法兰，viewport_04_quad.png 四个视口均有颜色。</dd>
+  </dl>
+</article><article class="fix" id="BUG-06">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-06</code><span class="pill">去噪/渲染</span><h3>无标量场的结果云按 ScalarLut 渲染成暗紫，结果不可读</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>DMR-Denoise 结果在右视口几乎全暗紫（denoise_02_dmr.png 修复前）。</dd>
+    <dt>根因</dt><dd>结果云无标量场却沿用 ScalarLut 着色，标量范围退化为 vmin=0/vmax=1，全部落在 LUT 低端暗紫。</dd>
+    <dt>修复</dt><dd>onFinished 中若结果无标量场，ScalarLut/Intensity 回退为 Rgb 或 Classify；无属性点使用中性灰 u_nanColor。</dd>
+    <dt>涉及文件</dt><dd><code>app/AlgorithmPageController.cpp</code></dd>
+    <dt>验证证据</dt><dd>denoise_02_dmr.png 右视口结果正常灰白；denoise_01_ready.png 双视口均正常。</dd>
+  </dl>
+</article><article class="fix" id="BUG-07">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-07</code><span class="pill">外壳/视口</span><h3>单/双/四视口布局按钮被禁用，点击无反应且探针误判通过</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>点击四视口按钮无变化，viewport_04_quad.png 修复前与单视口截图字节完全相同；探针却报 PASS。</dd>
+    <dt>根因</dt><dd>RibbonSetup 给布局动作传 enabled=(i==3)，前三个布局动作被禁用；探针旧断言只数 viewports().size()==4，不校验 layoutMode。</dd>
+    <dt>修复</dt><dd>布局动作 enabled 统一为 true；探针改为校验 m_views->layoutMode()==ViewportLayout::Quad，并新增 layout.single 回切断言。</dd>
+    <dt>涉及文件</dt><dd><code>app/RibbonSetup.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>layout.quad / layout.single 均 PASS；viewport_04_quad.png 四视口显示且与单视口截图 md5 不同。</dd>
+  </dl>
+</article><article class="fix" id="BUG-08">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-08</code><span class="pill">外壳</span><h3>右侧参数栏内容过多把窗口撑高到 1574/1619，截图尺寸不一致</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>不同页签截图高度在 1440/1574/1619 之间跳动；右侧参数面板最小高度超过窗口高度。</dd>
+    <dt>根因</dt><dd>右侧 QStackedWidget 直接作为停靠面板控件，页面最小高度把 1600×960 窗口（DPR 1.5）撑大；探针另用 console->setFixedHeight(230) 加剧布局变化。</dd>
+    <dt>修复</dt><dd>右侧栏套 QScrollArea（widgetResizable、无横滚），探针改用主窗口 toggleConsole(true) 展开 Console。</dd>
+    <dt>涉及文件</dt><dd><code>app/MainWindow.h</code> <code>app/MainWindow.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>全部 28 张截图尺寸统一为 2400×1440，报告生成器对每张 PNG 头尺寸做一致性校验。</dd>
+  </dl>
+</article><article class="fix" id="BUG-09">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-09</code><span class="pill">数据接入</span><h3>文件页签选中实体后视口无反应（不显示、不 fit）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>在文件树点击已导入点云/结果实体，视口不切换也不缩放到该对象。</dd>
+    <dt>根因</dt><dd>onEntitySelected 只更新树选中状态，未为实体懒创建 RenderObject，也未调用视口 setObject/fitAll。</dd>
+    <dt>修复</dt><dd>选中点云/结果实体时若 m_renderObjects 无对应项则建 RenderObject（buildLod），随后 setObject + fitAll。</dd>
+    <dt>涉及文件</dt><dd><code>app/FilePageController.cpp</code></dd>
+    <dt>验证证据</dt><dd>data_01_flange_loaded.png、data_02_bracket_loaded.png、data_03_depth_loaded.png 均正确切换并居中显示。</dd>
+  </dl>
+</article><article class="fix" id="BUG-10">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-10</code><span class="pill">测试数据</span><h3>样本 XYZ 文件表头非注释行导致第三方解析失败</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>flange_pipe.xyz 等首行是裸文本 `x y z intensity`，Python 解析脚本直接报错（仓库读取器会跳过，但通用工具不认）。</dd>
+    <dt>根因</dt><dd>生成器 write_xyz_intensity 直接写出表头未加注释符。</dd>
+    <dt>修复</dt><dd>表头写成 `# x y z intensity` 并重新生成全部工业样本。</dd>
+    <dt>涉及文件</dt><dd><code>tools/synth/make_industrial_samples.py</code></dd>
+    <dt>验证证据</dt><dd>samples/industrial/flange_pipe.xyz 首行为注释；所有 6 组导入点数与 GT 一致（见数据接入报告）。</dd>
+  </dl>
+</article><article class="fix" id="BUG-11">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-11</code><span class="pill">视口/渲染</span><h3>上一轮遗留：法线线段、LOD 点预算两个控件未接线（死控件）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>Ribbon 上勾选“法线线段”无反应；调整 LOD 点预算滑块不影响渲染引擎。</dd>
+    <dt>根因</dt><dd>RibbonSetup 的 normalsChanged / lodBudgetChanged 信号没有接收者。</dd>
+    <dt>修复</dt><dd>MainWindow 中连接两个信号：法线开关遍历视口 setShowNormals + 重绘；LOD 预算按 1..8M 转成点数调 setPointBudget + 重绘。</dd>
+    <dt>涉及文件</dt><dd><code>app/MainWindow.cpp</code> <code>renderer/RenderObject.cpp</code> <code>renderer/GlViewportWidget.h</code></dd>
+    <dt>验证证据</dt><dd>viewport 用例 normals.segments（生成 37,180 条法线线段）、lod.budget（引擎 pointBudget=2,000,000）均 PASS；见 viewport_03_normals.png。</dd>
+  </dl>
+</article><article class="fix" id="BUG-12">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-12</code><span class="pill">数据接入</span><h3>新导入对象不应用 Ribbon 当前着色/色带/点大小</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>先选好色带或点大小再导入新文件，新对象仍按默认设置渲染，与 Ribbon 显示不一致。</dd>
+    <dt>根因</dt><dd>导入线程创建 RenderObject 后未同步当前 Ribbon 的 shading / colorMap / pointSize。</dd>
+    <dt>修复</dt><dd>importWorker 中按新对象 id 取回 RenderObject，写入 shadingCombo / colorMapCombo / pointSizeSlider 当前值。</dd>
+    <dt>涉及文件</dt><dd><code>app/FilePageController.cpp</code></dd>
+    <dt>验证证据</dt><dd>viewport_01_scalar_lut.png（turbo）与 data_01_flange_loaded.png 的渲染设置与 Ribbon 当前值一致。</dd>
+  </dl>
+</article><article class="fix" id="BUG-13">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-13</code><span class="pill">去噪</span><h3>SOR 默认 std_mul=1 偏激进，误删 1,132 个正常点（原 UX-07）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>修复前探针实测 SOR 剔除 1,312 点（3.53%），逐点对照 GT 飞点掩码后确认：仅 180 个为注入飞点（召回 100%），1,132 个为正常点被误删（精确率 13.7%，误删率 3.06%）。</dd>
+    <dt>根因</dt><dd>Schema 与参数兜底的默认 std_mul=1.0 对法兰边缘、焊缝等曲率/密度变化区域过于激进；此前无逐点评估手段，只凭剔除量无法定位误删比例。</dd>
+    <dt>修复</dt><dd>Schema 默认值、paramNum 兜底与 DMR 回退 SOR 的 std_mul 统一调整为 2.0，并重跑探针回归。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code> <code>app/ReportProbe.cpp</code> <code>tools/reportgen/build_reports.py</code></dd>
+    <dt>验证证据</dt><dd>algo.sor：std_mul=2.0 剔除 187 点，180/180 飞点命中（召回 100%）、精确率 96.3%，仅误删 7 个正常点，缺陷点误删 0；见 denoise.html 逐点评估表与 removed_sor.csv。</dd>
+  </dl>
+</article><article class="fix" id="BUG-14">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-14</code><span class="pill">去噪/测试</span><h3>探针未导出结果云剔除索引，无法做逐点 GT 评估（原 UX-05）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>修复前去噪步骤只落盘点数与耗时，报告无法验证 SOR/ROR 剔除的是否为注入飞点，也只能用剔除量代理分析。</dd>
+    <dt>根因</dt><dd>ReportProbe 的 jobStep 仅支持写预测标签 CSV，没有把去噪结果云映射回输入索引并导出的能力。</dd>
+    <dt>修复</dt><dd>探针新增 writeRemovedIndices：按 float 位模式把结果云坐标反查回输入索引，输出 removed_sor.csv / removed_ror.csv 与 matched/removed 计数；生成器新增 compute_denoise_evals 对照飞点掩码与缺陷标签计算召回、精确率、误删与缺陷损失。</dd>
+    <dt>涉及文件</dt><dd><code>app/ReportProbe.cpp</code> <code>tools/reportgen/build_reports.py</code> <code>tools/synth/make_industrial_samples.py</code></dd>
+    <dt>验证证据</dt><dd>denoise.html 新增逐点 GT 评估表；样本生成器同步输出 gt/flange_pipe_outliers.txt（180 个 1）与 gt/sheet_bracket_outliers.txt（100 个 1），且原有 xyz/ply/pcd/labels 文件哈希不变。</dd>
+  </dl>
+</article><article class="fix" id="BUG-15">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-15</code><span class="pill">缺陷/算法运行器</span><h3>算法输出标量场未设为激活标量，异常分/曲率/置信度在视口与导出中不可见</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>法向异常、3D 异常、实例分割等带逐点分数（out_scalar）的结果云，activeScalarIdx 始终为 -1：视口 ScalarLut 无法按异常分着色（退化为无标量回退），探针导出的 pred_*.csv score 列全为 0，阈值敏感性分析与分数核验无法开展。</dd>
+    <dt>根因</dt><dd>AlgoJobRunner::onWorkerFinished 用 appendScalarField("result", ...) 追加了标量场，但未把新字段索引写入 cloud.activeScalarIdx；PointCloud::toPcdvPointBuffer 与视口只在 activeScalarIdx 有效时才暴露 scalar 字段。</dd>
+    <dt>修复</dt><dd>追加 result 标量场后立即设置 cloud.activeScalarIdx = idx；探针 JobOutcome 记录 active_scalar 并写入每步 JSON，便于报告断言。</dd>
+    <dt>涉及文件</dt><dd><code>app/AlgoJobRunner.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>探针 defect 各步 active_scalar=0，pred_*.csv score 列非零（37,180 个）；defect.html 新增阈值敏感性分析表。</dd>
+  </dl>
+</article><article class="fix" id="BUG-16">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-16</code><span class="pill">缺陷/指标面板</span><h3>模型/后端不可用时回退基线只在日志提示，结果面板无法区分模型输出与基线兜底（原 UX-03）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>3D 无监督异常与多模态缺陷检测在模型/后端不可用时自动回退确定性基线，日志打印“已回退…基线”，但结果 metricsJson 无任何标记、指标面板结论卡只显示“已出结果”，用户容易把基线输出当成模型推理结果。</dd>
+    <dt>根因</dt><dd>AlgoJobRunner 直接把算法返回的 metrics_json 透传，回退信息仅存在于 log_text；MetricsPanel 未解析回退状态，主题也缺少警示徽标样式。</dd>
+    <dt>修复</dt><dd>AlgoJobRunner 序列化 metrics 前检测 log_text 含“回退”时向 JSON 注入 fallback=true 与 fallback_reason 并重新 compact 输出（导出 JSON 同步可识别）；MetricsPanel 解析后追加 QLabel#metricBadgeWarn“基线回退”徽标（tooltip=原因）和 QLabel#metricWarnNote“模型/后端不可用，当前为确定性基线兜底：…”；ThemeManager 新增 warn 色徽标/说明样式；探针新增 defect.fallback_flag 断言 2/2 并新增 defect_05_fallback.png。</dd>
+    <dt>涉及文件</dt><dd><code>app/AlgoJobRunner.cpp</code> <code>app/MetricsPanel.cpp</code> <code>app/ThemeManager.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>defect.fallback_flag PASS：“2/2 个回退算法在 metricsJson 中带 fallback=true 与 fallback_reason”；algo.anomaly_3d / algo.multimodal_seg 探针数据 fallback=true；defect_05_fallback.png 结论卡可见“基线回退”徽标与原因说明。</dd>
+  </dl>
+</article><article class="fix" id="BUG-17">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-17</code><span class="pill">外壳/后端</span><h3>未就绪推理后端在下拉框中无显著提示，用户不知道为何算法会回退（原 UX-04）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>4 个推理后端仅 ONNX Runtime（CPU）就绪，但 Ribbon 后端下拉框中 LibTorch/TensorRT/Open3D-ML 与就绪项外观一致、无原因提示，只有切换后运行失败才知道不可用。</dd>
+    <dt>根因</dt><dd>BackendSelector::refresh() 只填充名称与 ready 数据，未设置前景色/斜体与 tooltip；下拉框当前项也无状态 tooltip。</dd>
+    <dt>修复</dt><dd>BackendSelector 新增 updateStatusTip()：combo tooltip 显示「当前后端：%1（就绪 · %2）」或「当前后端：%1（未就绪：%2）」；refresh() 对未就绪项设置 Disabled 文本色（灰化）、斜体与原因 tooltip，切换项时同步刷新 tooltip；探针新增 backend.selector_hint 断言。</dd>
+    <dt>涉及文件</dt><dd><code>app/BackendSelector.h</code> <code>app/BackendSelector.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>backend.selector_hint PASS：tooltip=「当前后端：ONNX Runtime（就绪 · CPU）」；未就绪 3 项，原因 3 项，灰化 3 项（shell.html 用例表）。</dd>
+  </dl>
+</article><article class="fix" id="BUG-18">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-18</code><span class="pill">测量/导出</span><h3>测量报告只导出最后一次算法结果，未汇总尺寸与基元（原 UX-09）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>measure.report 导出的 JSON 仅含当前/最后一次运行的 measure.primitive-seg 指标（planes/spheres/inlier_ratio），尺寸测量（extent/aabb/thickness/flatness）缺失，无法作为一份完整测量报告交付。</dd>
+    <dt>根因</dt><dd>MeasurePageController::exportReport 直接读取 m_runner->lastResult() 的 algorithmId 与 metricsJson 写单算法 JSON，未查询 SceneDocument 中的其他测量结果实体。</dd>
+    <dt>修复</dt><dd>exportReport 改为会话级汇总：以最近一次测量结果所属输入实体为范围，遍历 SceneDocument 收集全部 measure.* 结果并按算法保留最新一次（去重历史重跑），输出 schema=pcdv.measure.report/2，含 created_at、input{entity_id,name}、algorithms_count、algorithm_ids、results[{algorithm_id,entity_id,entity_name,metrics}]，并保留旧 algorithm_id/metrics 兼容字段；探针 report.export 改为解析报告并断言 results 同时含 dimensions 与 primitive-seg、输入文件名与时间戳非空。</dd>
+    <dt>涉及文件</dt><dd><code>app/MeasurePageController.h</code> <code>app/MeasurePageController.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>report.export PASS：生成 out/reports/measure_*.json，会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at；measure.html 列出 results 数组逐项指标。</dd>
+  </dl>
+</article><article class="fix" id="BUG-19">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-19</code><span class="pill">去噪/默认参数</span><h3>ROR 默认 radius_mul=1.5 精确率偏低，误删 137 个正常点（原 UX-13）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>逐点评估显示 ROR 默认参数剔除 317 点：180 个飞点全部命中（召回 100%），但 137 个正常点被误删（精确率 56.8%，正常点误删率 0.37%），明显弱于同轮调整后的 SOR（std_mul=2.0，精确率 96.3%）；同时 score-denoise 的 schema 默认 1.5 与回退 paramNum 兜底 2.0 不一致。</dd>
+    <dt>根因</dt><dd>kSchemaRor 与 paramNum 兜底的 radius_mul 默认值 1.5 偏小，半径邻域过窄，曲面稀疏区/法兰边缘的正常点邻居数不足被误判离群。</dd>
+    <dt>修复</dt><dd>kSchemaRor、kSchemaScore 与两处 paramNum 兜底的 radius_mul 统一调整为 2.0（保持 schema 与回退路径一致），重跑探针回归。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code></dd>
+    <dt>验证证据</dt><dd>algo.ror：radius_mul=2.0 剔除 185 点，180/180 飞点命中（召回 100%）、精确率 97.3%，仅误删 5 个正常点、缺陷点误删 0（调整前 317/137/56.8%）；见 denoise.html 逐点评估表与 removed_ror.csv。</dd>
+  </dl>
+</article><article class="fix" id="BUG-20">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-20</code><span class="pill">测量/导出</span><h3>指标 CSV 追加写无运行批次标识，多轮探针/会话结果无法区分（原 UX-10）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>reports/raw/measure_metrics.csv 为“一次实验一行”的追加日志，多轮探针后累积多条同源记录，且全部行只有 timestamp 列，无法区分同一次运行产生的行与历史重跑，也不便于按批次聚合。</dd>
+    <dt>根因</dt><dd>ExperimentRecord 没有批次/会话字段，appendCsvRow 固定写 8 列；旧文件没有 schema 升级路径。</dd>
+    <dt>修复</dt><dd>ExperimentRecord 新增 runId；appendCsvRow 追加 run_id 列（末尾），并对旧版无 run_id 表头原地升级（补列、历史行填空 run_id 保留数据）；FilePageController 为每次 UI 会话生成 ui-<UTC时间>-<uuid6> 标识，探针为每次运行生成 probe-<UTC时间> 并写入所有导出行；探针 export.metrics_csv 解析 CSV 断言表头含 run_id 且本批次行数≥1。</dd>
+    <dt>涉及文件</dt><dd><code>io/CsvExporter.h</code> <code>io/CsvExporter.cpp</code> <code>app/FilePageController.h</code> <code>app/FilePageController.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>export.metrics_csv PASS：reports/raw/measure_metrics.csv 表头含 run_id，本批次 probe-* run_id 共 1 行，历史空批次行保留；measure.html 展示本批次 run_id 与行数。</dd>
+  </dl>
+</article><article class="fix" id="BUG-21">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-21</code><span class="pill">测量/界面</span><h3>尺寸测量缺少名义尺寸/公差判定与 AABB/OBB 口径说明（原 UX-08）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>measure.dimensions 仅输出 extent/aabb/thickness/flatness 原始数值：没有名义尺寸与上下偏差输入，无法自动判“合格/不合格”，超差项也不能标红；面板同时列 OBB 与 AABB 两套数却无适用场景说明，薄板折弯件 OBB 被放大 0.7%–17.7% 易被误读。</dd>
+    <dt>根因</dt><dd>MeasureProvider 的 measure.dimensions schema 只有 chunk_points，没有 nominal_*/tol_* 参数与偏差指标；MetricEntry 虽支持 hasPass/pass 三态判定，但算法未写入偏差 pass；MetricsPanel 只按阈值染色，且 measure.dimensions 没有口径提示文案。</dd>
+    <dt>修复</dt><dd>measure.dimensions 新增参数 nominal_x/y/z（默认 0=不启用）与 tol_plus/tol_minus（默认 0.5 mm）；启用轴按 AABB 输出偏差指标 aabb_*_dev 并写入 pass=(−tol_minus ≤ dev ≤ +tol_plus)；MetricsPanel 对 measure.dimensions 固定展示 metricDimHint 口径说明（AABB 用于外廓判读 / OBB 仅作姿态参考），结论文案覆盖“存在指标超差或超出阈值”；AlgorithmParamForm 控件命名 param_<key> 供探针按参数键设置；探针新增 measure.tolerance_fail（nominal_x=150 超差→aabb_x_dev pass=false、结论“不合格”、metricFail 标红、截图 measure_03_tolerance.png）与 measure.tolerance_pass（恢复 160→三轴偏差合格、metricBadgePass、metricDimHint 可见）。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/pcdv_measure/MeasureProvider.cpp</code> <code>app/MetricsPanel.cpp</code> <code>app/AlgorithmParamForm.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>measure.tolerance_fail PASS：名义 X=150、aabb_x_dev=+10.143 mm → pass=false，结论徽标“不合格”，aabb_x_dev 标红（measure_03_tolerance.png）；measure.tolerance_pass PASS：名义 160×92×37 ±0.5 → aabb_x_dev=+0.143 / aabb_y_dev=+0.166 / aabb_z_dev=+0.191 mm 全部合格，metricDimHint 可见（measure_01_dimensions.png）；measure.html 展示公差判定表与两路径断言。</dd>
+  </dl>
+</article><article class="fix" id="BUG-22">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-22</code><span class="pill">缺陷/去噪/指标面板</span><h3>算法运行期无 GT 通道，指标面板无法展示 P/R/F1 与实例级 IoU（原 UX-02）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>所有缺陷算法 metrics.data.has_gt=false，AlgoJobRunner 只向配准传递 GT，未把 GT 标签交给缺陷/去噪算法；结果面板只有点数/耗时，无任何精度指标，评估只能靠报告生成器离线复算。</dd>
+    <dt>根因</dt><dd>缺少通用 GT 契约：算法请求结构只有输入点云与参数，没有 GT 标签通道；指标面板也没有 GT 指标区块。</dd>
+    <dt>修复</dt><dd>打通运行期 GT 通道：算法页支持绑定“GT 标签实体”作为 secondary.labels（带点数一致性校验），AlgoJobRunner 随作业下发；缺陷算法自报二值 P/R/F1、IoU、实例级 IoU/召回、每类 Recall 与 AUROC（computeDefectMetrics），去噪算法自报离群 P/R/F1 与干净点 Chamfer/P2P；MetricsPanel 新增 GT 指标展示区；探针新增 defect.gt_bind / defect.gt_metrics / denoise.gt_bind / denoise.gt_metrics 四步断言。</dd>
+    <dt>涉及文件</dt><dd><code>app/AlgoJobRunner.cpp</code> <code>app/AlgorithmPageController.cpp</code> <code>app/MetricsPanel.cpp</code> <code>algorithms/pcdv_defect/DefectProvider.cpp</code> <code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>defect.gt_metrics PASS：二值 P=0.483 R=0.744 F1=0.586 IoU=0.414；实例 IoU=0.521 实例召回=0.583（GT 实例 12）；凹坑 Recall=0.696 划痕 Recall=0.240；AUROC=0.783（defect_07_pointnet2_gt.png）；denoise.gt_metrics PASS（denoise.html GT 表）。</dd>
+  </dl>
+</article><article class="fix" id="BUG-23">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-23</code><span class="pill">测量/基元分割</span><h3>薄壁孔壁法向被板面点污染，圆柱阶段 0 检出（原 UX-11）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>measure.primitive-seg 仅输出平面与球面，钣金支架 12 个 φ4 圆孔全部漏检（圆柱 0 个），孔壁点被判为未归属点，内点率 64.3%；孔特征无法与孔位测量联动。</dd>
+    <dt>根因</dt><dd>圆柱假设检验使用全量点的 kNN=16 PCA 法向：2 mm 薄壁孔壁的邻域被两侧板面点污染，|n·径向| p10≈0.13、|n·z|≈0.58、|n0×n1| 中位数 0.081（< 0.21 阈值），轴线假设 100% 被拒；14 mm 厚法兰孔壁不受影响。</dd>
+    <dt>修复</dt><dd>PrimitiveFit 圆柱阶段法向改为仅在 remain（非平面点）集合内估计：平面阶段先移除板面点，再对剩余点重估 PCA 法向，孔壁邻域不再被板面点稀释（复用 estimatePcaNormals，无新增依赖）。</dd>
+    <dt>涉及文件</dt><dd><code>algorithms/algo_common/PrimitiveFit.cpp</code> <code>algorithms/pcdv_measure/MeasureProvider.cpp</code> <code>app/ReportProbe.cpp</code></dd>
+    <dt>验证证据</dt><dd>修复后实测 12 圆柱 / 10 孔特征（孔半径 3.993–4.004 mm，GT 4.0 mm），内点率 64.3%→71.6%；探针 measure.hole_features PASS（cylinders=12, holes=10, primitive_hint 可见，measure_02_primitive.png）。</dd>
+  </dl>
+</article><article class="fix" id="BUG-24">
+  <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-24</code><span class="pill">渲染/设计/报告</span><h3>设计 token 与图标规范缺自动校验，回归靠人工肉眼（原 UX-12）</h3></div>
+  <dl class="kv">
+    <dt>现象</dt><dd>design-tokens.json 的颜色/间距/圆角改动与 app/resources 图标改动没有程序化校验，QSS 生成、图表配色是否与 token 一致只能人工肉眼核对，历次回归均曾出现漂移。</dd>
+    <dt>根因</dt><dd>报告体系只覆盖功能与算法指标，没有设计规范守卫步骤。</dd>
+    <dt>修复</dt><dd>探针新增 design.tokens / design.icon_style 步骤：校验 app/resources/design-tokens.json 单一事实源（与 CSS 镜像 design-system/ 逐字节一致、运行时关键 Token 命中）与图标规范（SVG viewBox=24、官方 + 扩展图标不合规计数、Icons::get 轴视口图标可用）；报告生成器新增校验表格与失败计数。</dd>
+    <dt>涉及文件</dt><dd><code>app/ReportProbe.cpp</code> <code>app/ThemeManager.cpp</code> <code>tools/reportgen/build_reports.py</code></dd>
+    <dt>验证证据</dt><dd>design.tokens PASS：JSON 镜像一致=是（18746 字节）、CSS 镜像一致=是（8301 字节）、运行时关键 Token 命中 8/8；design.icon_style PASS：官方 42 个 + 扩展 4 个、不合规 0 个、Icons::get("axis-3d") 可用；shell.html 展示校验结果。</dd>
+  </dl>
+</article>
+</section>
+
+<section class="section">
+  <h2>二、UIUX 与算法质量待改进项（2 项）</h2>
+  <div class="toc" style="margin-bottom:14px"><a href="#UX-01">UX-01 现成深度学习分割模型与工业样件域/类别体系不匹配</a> <a href="#UX-06">UX-06 经典异常基线对浅表缺陷无区分力（分数分布与结构边缘重叠）</a> </div>
+  <article class="fix pending" id="UX-01">
+  <div class="fix-head"><span class="badge warn">待处理</span><code>UX-01</code><span class="pill">缺陷检测</span><h3>现成深度学习分割模型与工业样件域/类别体系不匹配</h3></div>
+  <dl class="kv">
+    <dt>问题 / 影响</dt><dd>PointNet++（合成数据训练的 6 类模型）在法兰管件上把 30,881 点（83.1%）判为类 4，117 个 GT 缺陷点全部落入类 4，对缺陷无区分力；输出类别号 0/3/4 与 GT 0/1/2 也无映射关系。</dd>
+    <dt>改进建议</dt><dd>用工业缺陷样本（凹坑/划痕/气孔/咬边）微调或重训；在算法参数面板标注训练域、类别映射与适用范围；评测口径统一到缺陷二值 + 实例级 IoU。</dd>
+    <dt>证据</dt><dd>defect.html 列联表与 <code>pred_pointnet2.csv</code></dd>
+  </dl>
+</article><article class="fix pending" id="UX-06">
+  <div class="fix-head"><span class="badge warn">待处理</span><code>UX-06</code><span class="pill">缺陷检测</span><h3>经典异常基线对浅表缺陷无区分力（分数分布与结构边缘重叠）</h3></div>
+  <dl class="kv">
+    <dt>问题 / 影响</dt><dd>BUG-15 修复后可逐点核验分数：法向量异常（PCA 曲率分）默认 threshold=0.02 标记 7,641 点（20.6%），GT 缺陷 Recall=0；缺陷点曲率中位 0.0034、最大 0.010，正常边缘 90 分位 0.065、99 分位 0.164，阈值降到 0.005 时 Recall 32.5% 但 FP=10,529（Precision 0.4%）。3D 异常回退（留一平面残差，contamination=0.02）标记 743 点、GT 重合 0，缺陷残差中位 0.093 低于正常曲面 90 分位 0.207。另试验局部二次曲面残差：6 mm 半径凹坑被二次曲面吸收（缺陷中位 0.037 vs 正常 0.032），未改善，已回退。</dd>
+    <dt>改进建议</dt><dd>单点曲率/平面残差阈值路线已按建议放弃，改为基元模型路线并落地为曲面残差基元基线（defect.surface-residual，F1 0.586，见 BUG-23/BUG-22）；经典异常基线保留但名称/描述已标注适用范围。后续可继续优化基元组合与连通簇参数提升划痕召回（当前 0.24），或训练工业缺陷模型（与 UX-01 合并）。</dd>
+    <dt>证据</dt><dd>defect.html 阈值敏感性分析表与 pred_normal_anomaly.csv / pred_anomaly3d.csv 分数分布；曲面残差基线见 defect.html 运行期 GT 通道表</dd>
+  </dl>
+</article>
+</section>
+
+<section class="section">
+  <h2>三、回归守卫与复测入口</h2>
+  <ul>
+    <li><b>功能探针：</b><code>./out/bin/pcdv.exe --probe=reports/raw --probe-data=samples/industrial</code> → 当前 56/56 PASS，28 张截图统一 2400×1440。</li>
+    <li><b>单元测试：</b><code>./out/bin/pcdv_tests.exe</code> → 46/46 PASS（含 Se3 旋转误差投影、<code>isRigidTransform4x4</code> 相关校验）。</li>
+    <li><b>针对性守卫：</b><code>register.gt_guard</code>（无真 GT 时不得出现 rre/rte）、<code>layout.quad</code> / <code>layout.single</code>（校验布局枚举而非视口数量）。</li>
+    <li><b>报告重建：</b>任何修复重新跑探针后执行 <code>python tools/reportgen/build_reports.py</code>，本页与各模块报告、<code>iterations.json</code> 一并更新。</li>
+  </ul>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
+  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

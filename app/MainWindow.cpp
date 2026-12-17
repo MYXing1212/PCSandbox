@@ -23,9 +23,11 @@
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QFileInfo>
+#include <QFrame>
 #include <QKeySequence>
 #include <QLineEdit>
 #include <QMimeData>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QSlider>
 #include <QStringList>
@@ -166,9 +168,19 @@ void MainWindow::setupDockLayout() {
     m_rightStack = new QStackedWidget(this);
     m_rightStack->addWidget(properties);
     m_rightStack->addWidget(algorithmStack);
+    // 右栏内容（属性表 / 参数表单 / 指标卡片）高度随选中实体与算法变化：
+    // 之前直接把 QStackedWidget 塞进 QDockWidget，参数一多（如基元分割 5 个参数）
+    // 面板最小高度就把 1440 的主窗口顶到 1574，窗口"自己长高"且视口被挤变形。
+    // 套一层无边框滚动区，内容超出时滚动而不是撑大窗口。
+    auto* rightScroll = new QScrollArea(this);
+    rightScroll->setObjectName(QStringLiteral("propertiesScroll"));
+    rightScroll->setWidgetResizable(true);
+    rightScroll->setFrameShape(QFrame::NoFrame);
+    rightScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    rightScroll->setWidget(m_rightStack);
     m_propertiesDock = new QDockWidget(QStringLiteral("属性 / 算法参数"), this);
     m_propertiesDock->setObjectName(QStringLiteral("propertiesDock"));
-    m_propertiesDock->setWidget(m_rightStack);
+    m_propertiesDock->setWidget(rightScroll);
     addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
     m_propertiesDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("property-panel-width"))));
 

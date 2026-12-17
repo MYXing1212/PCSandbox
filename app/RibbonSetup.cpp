@@ -173,9 +173,12 @@ void RibbonSetup::registerViewportActions() {
                                  QStringLiteral("layout.quad"), QStringLiteral("layout.link")};
     const QStringList layoutNames{QStringLiteral("单视口"), QStringLiteral("双视口"),
                                   QStringLiteral("四视口"), QStringLiteral("相机链接")};
+    // 四个布局动作都必须可用：之前最后一个参数误写成 i==3（真实的 enabled 参数），
+    // 单视口/双视口/四视口三个 QAction 被建成 disabled，视口悬浮层的"单/双/四"
+    // 按钮也跟着 setEnabled(false)，布局切换完全点不动。
     for (int i = 0; i < layoutKeys.size(); ++i)
         addAction(layoutKeys[i], layoutNames[i], QStringLiteral("square"), btn, QString(), true,
-                  i == 3);
+                  true);
     addAction(QStringLiteral("theme.default"), QStringLiteral("视口默认背景"),
               QStringLiteral("contrast"), btn, QString(), true);
     addAction(QStringLiteral("theme.neutral"), QStringLiteral("视口中性背景"),
@@ -340,6 +343,12 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
     if (kind == QStringLiteral("denoise") || kind == QStringLiteral("register")) {
         eval->addSmallAction(addAction(QStringLiteral("compare.") + kind,
             QStringLiteral("生成对比视图"), QStringLiteral("columns-2"), btn));
+    }
+    if (kind == QStringLiteral("denoise") || kind == QStringLiteral("defect")) {
+        // UX-02 通用 GT 通道：把数据树中选中的带标签点云绑定为 secondary GT 实体。
+        eval->addSmallAction(addAction(QStringLiteral("gt.") + kind,
+            QStringLiteral("绑定 GT 标签"), QStringLiteral("crosshair"), btn,
+            QStringLiteral("将数据树中选中的带标签点云绑定为 GT（去噪：离群/清洗标签；缺陷：逐点缺陷类别）")));
     }
     if (kind == QStringLiteral("register")) {
         eval->addSmallAction(addAction(QStringLiteral("overlay.register"),

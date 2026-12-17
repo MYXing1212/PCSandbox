@@ -8,6 +8,7 @@ add_library(pcdv_defect SHARED
     AlgoInstanceSeg.cpp
     AlgoMultimodalSeg.cpp
     AlgoTextPromptSeg.cpp
+    AlgoSurfaceResidual.cpp
     DefectAlgoCommon.cpp
     DefectMetrics.cpp
     pcdv_defect.def

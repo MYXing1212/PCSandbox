@@ -50,7 +50,8 @@ def build():
                 "字段全部来自 pcdv_param_schema（double / int / bool / enum / string）"],
                 methods=["+ rebuild(schemaJson) / clear()", "+ values() : QJsonObject"]),
             dict(name="MetricsPanel", stereotype="QWidget · 三层面板", attrs=[
-                "L1 结论 / L2 指标 / L3 证据摘要", "五态：Loading / Empty / Error / Populated / Edge（截断）"],
+                "L1 结论 / L2 指标 / L3 证据摘要", "五态：Loading / Empty / Error / Populated / Edge（截断）",
+                "基线回退徽标：metricBadgeWarn / metricWarnNote（fallback=true）"],
                 methods=["+ showLoading() / showEmpty() / showError(reason)", "+ showResult(metricsJson, algoId, backendText, hasGt)"]),
             dict(name="SceneDocument", stereotype="QObject", attrs=["m_entities / m_selectedId"],
                 methods=["+ addPointCloud / addDepthImage / addResult", "+ setSelected(id)", "s entityAdded / entityRemoved / selectionChanged"]),
@@ -225,7 +226,7 @@ def build():
     b.append(E.p("自然语言指令与 Ribbon 动作共用同一套键：<code>view.top / bottom / front / back / left / right / iso / fit / grid / axes</code>、<code>layout.single / split / quad / link</code>、<code>file.importCloud / importDepth / exportCloud / exportResult / recent</code>、<code>depth.pseudoColor</code>、<code>defect.highlight / classes / count / reflow</code>、<code>transform.export</code>、<code>overlay.register</code>、<code>measure.report</code>、<code>data.noise.denoise</code>、<code>exec.&lt;kind&gt;</code>、<code>tab.file|denoise|register|defect|measure</code>、<code>abort.active</code>。"))
     b.append(E.h2(8, "指标面板五态与结果呈现"))
     b.append(E.ul([
-        "<strong>Loading</strong>：任务开始即显示加载态与进度；<strong>Empty</strong>：未执行时的占位说明；<strong>Error</strong>：执行失败 / 校验失败原因；<strong>Populated</strong>：L1 结论（达标 / 越界着色只染数值）+ L2 指标列表（mono 字体）+ L3 证据摘要（实际 <code>algoId · backend · device</code> 与「无 GT，仅自评估」提示）；<strong>Edge</strong>：超长文本截断。",
+        "<strong>Loading</strong>：任务开始即显示加载态与进度；<strong>Empty</strong>：未执行时的占位说明；<strong>Error</strong>：执行失败 / 校验失败原因；<strong>Populated</strong>：L1 结论（达标 / 越界着色只染数值；若为模型/后端不可用的确定性基线兜底，追加「基线回退」警示徽标与原因说明 <code>metricBadgeWarn</code> / <code>metricWarnNote</code>）+ L2 指标列表（mono 字体）+ L3 证据摘要（实际 <code>algoId · backend · device</code> 与「无 GT，仅自评估」提示）；<strong>Edge</strong>：超长文本截断。",
         "<strong>结果入库</strong>：<code>AlgoJobRunner::onFinished</code> 把 <code>AlgorithmResult</code> 转为 <code>SceneDocument::addResult(parentId, algoId, cloud, metricsJson)</code>，结构树新增结果实体并自动选中，视口对结果应用渲染设置（如缺陷类别色、去噪结果对照）。",
         "<strong>UI 自检</strong>：<code>pcdv.exe --uitest</code> 在进程内对 Ribbon 动作、页签、导入与算法执行做命中验收，输出 <code>RESULT n PASS m FAIL</code>；<code>--docshots=目录</code> 驱动同一窗口采集本套文档的 16 张界面截图。",
     ]))

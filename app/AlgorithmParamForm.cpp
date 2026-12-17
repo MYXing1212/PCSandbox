@@ -58,6 +58,16 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
 
     clear();  // clear() 已清空所有行与字段，勿重复 takeAt（否则 nullptr 解引用）
 
+    // 算法适用域/训练域/口径提示（schema 顶层 notice，UX-01/UX-06）：跨两列展示在参数之上。
+    const QString notice = doc.object().value(QStringLiteral("notice")).toString();
+    if (!notice.isEmpty()) {
+        auto* noticeLabel = new QLabel(notice, this);
+        noticeLabel->setObjectName(QStringLiteral("formNotice"));
+        noticeLabel->setWordWrap(true);
+        noticeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        m_form->addRow(noticeLabel);
+    }
+
     for (const QJsonValue& v : params) {
         const QJsonObject spec = v.toObject();
         const QString key = spec.value(QStringLiteral("key")).toString();
@@ -100,6 +110,7 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
             widget = spin;
         }
         widget->setToolTip(spec.value(QStringLiteral("desc")).toString());
+        widget->setObjectName(QStringLiteral("param_") + key);  // 供自动化测试/探针按参数键定位控件
         const QString labelText = unit.isEmpty() ? label
                                                  : label + QStringLiteral(" (") + unit +
                                                        QStringLiteral(")");

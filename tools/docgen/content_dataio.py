@@ -169,7 +169,7 @@ def build():
     b.append(E.ul([
         "<strong>格式覆盖</strong>：点云支持 PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 <code>#</code> 注释、表头、空格 / TAB / 逗号分隔）、OBJ（顶点 + 可选顶点色）、STL（二进制 / ASCII，三角顶点去重）；LAS / LAZ / E57 通过可选 Open3D 读入。",
         "支持 8/16bit 单通道 PNG / TIFF 深度图（OpenCV 可选依赖），同名 <code>.json</code> sidecar 提供 <code>scale / offset</code> 标定；缺失 OpenCV 时给出明确提示而不是静默失败。",
-        "导出点云 PLY / PCD、指标 CSV（追加行，便于多次实验汇总），导出目标实体类型受限（CSV 只接受 Result 实体）。",
+        "导出点云 PLY / PCD、指标 CSV（追加行，便于多次实验汇总；行末 <code>run_id</code> 标识运行批次/会话，旧表头自动升级补列），导出目标实体类型受限（CSV 只接受 Result 实体）。",
         "导入解析放在后台线程并带进度回调，失败时保留当前场景；最近文件最多保留 8 条。",
         "场景实体模型统一承载点云、深度图与算法结果三类实体，支持显隐、选择、移除与按来源 / 结果分组。",
     ]))
@@ -183,7 +183,7 @@ def build():
             ["<code>app/PropertiesPanel.*</code>", "只读属性页：点数 / 尺寸 / 来源、标量场统计、深度图尺寸 / 位深 / 值域 / 标定", "与算法参数页共用右侧 QStackedWidget"],
             ["<code>io/PointCloudIO.*</code> + <code>io/formats/</code>", "格式识别与读写分派：PlyReader / PcdReader / AsciiReader / MeshReader，PlyWriter / PcdWriter", "<code>detectFormat</code> 统一后缀判定"],
             ["<code>io/DepthImageIO.*</code>", "深度图读入与 sidecar 标定；OpenCV 缺失时 <code>depthImageSupported()</code> 为 false", "深度图实体在属性面板显示物理深度范围"],
-            ["<code>io/CsvExporter.*</code>", "把一次实验的实体信息、指标、backend 快照追加为 CSV 行", "使用 <code>MetricsContainer::fromMetricsJson</code> 解析指标"],
+            ["<code>io/CsvExporter.*</code>", "把一次实验的实体信息、指标、backend 快照与 <code>run_id</code> 批次标识追加为 CSV 行；旧版无 <code>run_id</code> 表头原地升级（补列并保留历史行）", "使用 <code>MetricsContainer::fromMetricsJson</code> 解析指标"],
             ["<code>common/PointCloud.* / DepthImage.* / AlgorithmResult.*</code>", "领域数据结构；<code>PointCloud::toPcdvPointBuffer</code> 打通 UI 与 DLL 边界", "SoA 存储，标量场 activeScalarIdx 指向当前着色标量"],
         ],
     ))
@@ -216,9 +216,9 @@ def build():
         ["导出动作", "入口", "目标实体", "产物"],
         [
             ["导出点云", "Ribbon 文件 → 导出点云", "任意含点云的实体（导入点云或结果实体）", "PLY / PCD，后缀由对话框选择决定"],
-            ["导出指标", "Ribbon 文件 → 导出指标", "仅 Result 实体", "追加 CSV 行，含算法 id、指标与 backend 快照"],
+            ["导出指标", "Ribbon 文件 → 导出指标", "仅 Result 实体", "追加 CSV 行，含算法 id、指标、backend 快照与 <code>run_id</code> 批次标识"],
             ["变换矩阵", "配准页签 → 导出变换", "最近一次 <code>register.*</code> 结果", "<code>transform_row_major</code> 16 个浮点值 + algorithm_id（详见配准模块）"],
-            ["测量报告", "测量页签 → 导出报告", "最近一次 <code>measure.*</code> 结果", "<code>out/reports/measure_*.json</code>（详见测量模块）"],
+            ["测量报告", "测量页签 → 导出报告", "同一输入下各 <code>measure.*</code> 最新结果（会话级汇总）", "<code>out/reports/measure_*.json</code>（<code>schema=pcdv.measure.report/2</code>，详见测量模块）"],
             ["深度图查看", "文件 → 伪彩显示（默认勾选）", "当前选中深度图实体", "视口二维叠加层 + 色标；切回点云实体时自动撤除"],
         ],
     ))
@@ -231,7 +231,7 @@ def build():
             ["点云与深度图并存", "深度图以二维叠加层显示，选中深度图时不占用三维渲染对象；切回点云实体自动撤除叠加层", "深度图是 2.5D 标量栅格，二维正交显示更便于核对数值与标定"],
             ["同名 / 同源多次导入", "每次导入生成唯一实体 id，名称沿用文件名，结果实体名称带父实体与算法 id", "同一份数据多次实验互不覆盖，便于并排对比"],
             ["属性面板只读 vs 算法参数可编辑", "属性页只读，参数表单由算法 schema 驱动并放在同一面板栈的另一页", "防止用户误改场景数据；参数随算法切换动态生成"],
-            ["导出 CSV 追加而非覆盖", "每次导出追加一行并保留表头", "多次实验汇总到同一 CSV 便于统计对比"],
+            ["导出 CSV 追加而非覆盖", "每次导出追加一行并保留表头；行末 <code>run_id</code> 标识运行批次（UI 会话 <code>ui-*</code>、探针 <code>probe-*</code>），旧表头自动升级补列并保留历史行", "多次实验汇总到同一 CSV 便于统计对比，且能按批次区分同源记录"],
         ],
     ))
     b.append(E.callout("扩展点", E.p("新增点云格式时，在 <code>io/formats/</code> 增加 Reader / Writer，接入 <code>PointCloudIO::detectFormat</code> 与 <code>readPointCloud / writePointCloud</code> 的分派即可；场景实体与控制器无需修改。新增实体类别需要在 <code>SceneDocument::EntityKind</code>、数据树分组、属性面板与导出校验四处同步。"), "ok"))
@@ -287,8 +287,8 @@ def build():
         ["动作", "操作位置", "说明"],
         [
             ["导出点云", "当前页签 Ribbon / 文件 → 导出点云", "选中含点云的实体后触发，保存为 PLY 或 PCD（按对话框所选后缀）"],
-            ["导出指标", "选中「结果」分组中的结果实体 → 文件 → 导出指标", "把指标追加写入 CSV（每行一次实验，便于汇总对比）"],
-            ["导出变换 / 测量报告", "配准页签 → 导出变换；测量页签 → 导出报告", "分别输出 4×4 行主序矩阵 JSON 与 <code>out/reports/measure_*.json</code>"],
+            ["导出指标", "选中「结果」分组中的结果实体 → 文件 → 导出指标", "把指标追加写入 CSV（每行一次实验，列末 <code>run_id</code> 标识当前 UI 会话，便于按批次汇总对比）"],
+            ["导出变换 / 测量报告", "配准页签 → 导出变换；测量页签 → 导出报告", "分别输出 4×4 行主序矩阵 JSON 与 <code>out/reports/measure_*.json</code>（会话级汇总，含 input 与 results）"],
         ],
     ))
     g.append(E.h2(6, "格式支持与注意事项"))

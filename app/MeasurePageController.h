@@ -16,7 +16,8 @@ public:
                                    QObject* parent = nullptr);
 
 public slots:
-    /** 将最近一次测量任务的指标导出为 out/reports/measure_<时间戳>.json。 */
+    /** 会话级测量报告：汇总当前输入点云下各 measure.* 算法的最新结果（尺寸/基元等），
+     *  写入 out/reports/measure_<时间戳>.json（含输入文件名、时间戳与 results 数组）。 */
     void exportReport();
 };
 

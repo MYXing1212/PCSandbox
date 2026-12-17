@@ -51,6 +51,8 @@ public slots:
     void showAlgorithmInfo();
     void showParamsHint();
     void showMetricsHint();
+    /** 通用 GT 通道（UX-02）：把数据树当前选中、带逐点标签的点云绑定为 secondary GT 实体。 */
+    void bindGt();
 
 signals:
     void statusMessage(const QString& text);
@@ -69,6 +71,8 @@ protected:
     QHash<QString, pcdv::render::RenderObject*>* m_renderObjects = nullptr;
     QString m_inputId;
     QString m_secondaryId;
+    /** 最近一次非当前输入的输入实体：若 tree 选中 GT 时连带把输入换成了 GT，绑定后可回滚输入。 */
+    QString m_lastInputId;
     /** 三页签共享同一个 AlgoJobRunner，其 progress/finished 会广播给全部控制器。
      *  只有发起任务的控制器（owner）才允许消费进度与结果，避免一次推理三倍落库。 */
     bool m_jobActive = false;

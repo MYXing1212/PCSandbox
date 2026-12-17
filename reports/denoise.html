@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云去噪 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a class="active" href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>点云去噪</h1>
+  <p>DMR-Denoise / SOR / ROR 在含飞点法兰管件上的对比</p>
+  <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 6/6 PASS</span><span class="badge info">截图 4/4 校验通过</span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+</div>
+<section class="section">
+  <h2>测试方法</h2>
+  <ol class="method">
+    <li>在“去噪”页签通过算法下拉框依次选择 DMR-Denoise、SOR、ROR，输入同一份含飞点数据 <code>samples/industrial/flange_pipe.xyz</code>。</li>
+    <li>每一步触发运行并等待后台任务 <code>AlgoJobRunner::finished</code>，校验结果实体点数、算法自报指标（point_ratio / elapsed_ms）与总耗时，双视口联动显示“输入 | 结果”并截图。</li>
+    <li>探针把 SOR/ROR 结果云按坐标反查回输入点索引，落盘 <code>removed_sor.csv</code> / <code>removed_ror.csv</code>；报告生成器与飞点掩码 <code>gt/flange_pipe_outliers.txt</code>、缺陷标签逐点比对，计算飞点召回、误删正常点与缺陷点损失（<a href="bugs-uiux.html#BUG-14">BUG-14</a>）。</li>
+  </ol>
+  <div class="callout"><b>测试数据：</b><code>samples/industrial/flange_pipe.xyz</code>（37,180 点，XYZ + intensity；GT 缺陷：凹坑 92 点、划痕 25 点；<b>注入飞点 180 个</b>，噪声 σ=0.03 mm）。</div>
+</section>
+
+<section class="section">
+  <h2>去噪结果对比（同一输入，37,180 点）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th>后端</th><th class="num">输入点数</th><th class="num">输出点数</th><th class="num">剔除点数</th><th class="num">保留率</th><th class="num">算法耗时</th><th class="num">端到端耗时</th><th>参数</th></tr></thead>
+    <tbody><tr><td>DMR-Denoise（深度学习）<br><code>denoise.dmrdenoise</code></td><td>ort / CPU</td><td class='num'>37,180</td><td class='num'>37,180</td><td class='num'>0</td><td class='num'>100.0%</td><td class='num'>23,165 ms</td><td class='num'>23,309 ms</td><td><code>device_mode=auto</code></td></tr><tr><td>SOR 统计离群点移除<br><code>denoise.sor</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,993</td><td class='num'>187</td><td class='num'>99.5%</td><td class='num'>78 ms</td><td class='num'>202 ms</td><td><code>knn=20，std_mul=2</code></td></tr><tr><td>ROR 半径离群点剔除<br><code>denoise.ror</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,995</td><td class='num'>185</td><td class='num'>99.5%</td><td class='num'>39 ms</td><td class='num'>184 ms</td><td><code>knn=8，radius_mul=2</code></td></tr></tbody>
+  </table></div>
+  <h3 style="margin:18px 0 8px">逐点 GT 评估（结果云剔除索引 × 飞点掩码 / 缺陷标签）</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th class="num">剔除点数</th><th class="num">飞点命中（召回）</th><th class="num">剔除精确率</th><th class="num">误删正常点</th><th class="num">缺陷点误删</th><th>证据文件</th></tr></thead>
+    <tbody><tr><td><b>SOR</b></td><td class='num'>187</td><td class='num'>180 / 180（100.0%）</td><td class='num'>96.3%</td><td class='num'>7</td><td class='num'>0 / 117</td><td><code>removed_sor.csv</code></td></tr><tr><td><b>ROR</b></td><td class='num'>185</td><td class='num'>180 / 180（100.0%）</td><td class='num'>97.3%</td><td class='num'>5</td><td class='num'>0 / 117</td><td><code>removed_ror.csv</code></td></tr></tbody>
+  </table></div>
+  <div class="callout warn"><b>结果解读（基于逐点评估）：</b>
+    <ul style="margin:6px 0 0;padding-left:20px">
+      <li><b>DMR-Denoise</b>：输出点数与输入相同（37,180），属于“点位置回归去噪”而非抽稀删除；CPU（ORT）端到端约 23.3 s。</li>
+      <li><b>SOR</b>：默认 <code>std_mul=2.0</code>（本轮由 1.0 调整并回归验证）：剔除 187 点，命中 180/180 个飞点（召回 100.0%），剔除精确率 96.3%，仅误删 7 个正常点（占正常点 0.02%），缺陷点误删 0 个。调整前（std_mul=1.0）剔除 1,312 点，其中 1,132 个为正常点（精确率 13.7%）。</li>
+      <li><b>ROR</b>：默认 <code>radius_mul=2</code>（本轮由 1.5 调整并回归验证）：剔除 185 点，命中 180/180 个飞点（召回 100.0%），精确率 97.3%，误删正常点 5 个（占正常点 0.01%），缺陷点误删 0 个。调整前（radius_mul=1.5）剔除 317 点，其中 137 个为正常点（精确率 56.8%）。</li>
+    </ul>
+  </div>
+  <div class="callout ok"><b>结论：</b>6/6 用例通过。修复无标量结果云暗紫着色（<a href="bugs-uiux.html#BUG-06">BUG-06</a>）与 SOR 默认阈值过紧（<a href="bugs-uiux.html#BUG-13">BUG-13</a>）后，SOR 在召回全部 180 个飞点的同时将误删正常点从 1,132 降到 7；逐点评估通道（<a href="bugs-uiux.html#BUG-14">BUG-14</a>）已补齐原 UX-05 缺口；ROR 默认 <code>radius_mul</code> 由 1.5 调为 2.0（<a href="bugs-uiux.html#BUG-19">BUG-19</a>）后误删正常点从 137 降到 5（精确率 97.3%，召回 100.0%）。</div>
+</section>
+
+<section class="section">
+  <h2>用例执行结果（6 项）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+<thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
+<tbody><tr><td class='num'>1</td><td><code>algo.dmr</code></td><td>DMR-Denoise（深度学习）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 23309 ms · 结果 37180 点</td></tr><tr><td class='num'>2</td><td><code>algo.sor</code></td><td>SOR 统计离群点移除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 202 ms · 结果 36993 点</td></tr><tr><td class='num'>3</td><td><code>denoise.gt_bind</code></td><td>去噪页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入</td><td><span class="badge ok">PASS</span></td><td>GT 实体 8dbbcdf9-65cc-41cd-b3c4-2bb36c1890a3（37180 点，其中离群标签 180 点）；输入保持 9cbab4da-5a67-40c1-b358-5cd5f19d61f6，结果面板按 data.has_gt 切换为与 GT 比对</td></tr><tr><td class='num'>4</td><td><code>algo.sor_gt</code></td><td>SOR + GT：离群 Precision/Recall/F1 与干净点 Chamfer</td><td><span class="badge ok">PASS</span></td><td>耗时 249 ms · 结果 36993 点</td></tr><tr><td class='num'>5</td><td><code>denoise.gt_metrics</code></td><td>去噪 GT 指标契约：data.has_gt / has_outlier_gt + 离群 P/R/F1 + 干净 Chamfer</td><td><span class="badge ok">PASS</span></td><td>离群 P=0.963 R=1.000 F1=0.981；Chamfer=0.0244 mm（仅 GT 清洗点）、P2P MSE=0.000297；data.has_gt=true has_outlier_gt=true</td></tr><tr><td class='num'>6</td><td><code>algo.ror</code></td><td>ROR 半径离群点剔除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 184 ms · 结果 36995 点</td></tr></tbody></table></div>
+</section>
+
+<section class="section">
+  <h2>截图证据</h2>
+  <div class="shots"><figure class="shot">
+  <div class="im"><img src="raw/denoise_01_ready.png" alt="去噪页：选择 DMR-Denoise，输入法兰管件（双视口对照）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">去噪页：选择 DMR-Denoise，输入法兰管件（双视口对照）</div>
+    <div class="cap-m"><code>reports/raw/denoise_01_ready.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/denoise_02_dmr.png" alt="DMR-Denoise 结果（左：输入，右：去噪结果）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">DMR-Denoise 结果（左：输入，右：去噪结果）</div>
+    <div class="cap-m"><code>reports/raw/denoise_02_dmr.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/denoise_03_sor.png" alt="SOR 结果（左：含 180 个飞点的输入，右：剔除后）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">SOR 结果（左：含 180 个飞点的输入，右：剔除后）</div>
+    <div class="cap-m"><code>reports/raw/denoise_03_sor.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/denoise_04_sor_gt.png" alt="SOR 绑定离群 GT：指标面板给出 Chamfer（仅 GT 清洗点）、离群 Precision/Recall/F1" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">SOR 绑定离群 GT：指标面板给出 Chamfer（仅 GT 清洗点）、离群 Precision/Recall/F1</div>
+    <div class="cap-m"><code>reports/raw/denoise_04_sor_gt.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure></div>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
+  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

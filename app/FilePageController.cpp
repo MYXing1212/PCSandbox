@@ -10,10 +10,12 @@
 
 #include <QAction>
 #include <QCursor>
+#include <QDateTime>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMenu>
 #include <QMetaObject>
+#include <QUuid>
 
 namespace pcdv::app {
 
@@ -23,6 +25,9 @@ FilePageController::FilePageController(
     QObject* parent)
     : QObject(parent), m_ribbon(ribbon), m_document(document), m_views(views),
       m_status(status), m_renderObjects(renderObjects) {
+    m_sessionId = QStringLiteral("ui-") +
+                  QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'")) +
+                  QStringLiteral("-") + QUuid::createUuid().toString(QUuid::Id128).left(6);
     const auto connectAction = [this](const QString& key, auto slot) {
         if (QAction* a = m_ribbon->action(key)) connect(a, &QAction::triggered, this, slot);
     };
@@ -131,9 +136,14 @@ void FilePageController::importWorker(QString path, std::shared_ptr<pcdv::PointC
                 });
                 m_renderObjects->insert(id, obj);
             }
-            // 新建对象用的是默认着色（ScalarLut），与 Ribbon 上显示的"顶点 RGB"不一致，
-            // 无色点云会按 LUT 的 0 端涂成近黑色，看起来像加载失败。导入后立刻把
-            // 当前 Ribbon 渲染设置灌进对象，保证"界面显示什么就渲染什么"。
+            // 新建对象默认着色（Rgb）必须跟随 Ribbon 当前下拉：用户在别的页签把
+            // 着色切到"标量场 LUT"后再导入，界面显示 LUT 而对象还是 Rgb 就"显示什么不是什么"。
+            // 这里只灌新建对象；已有对象（可能已被缺陷/配准结果设为 Classify 等）不动。
+            if (pcdv::render::RenderObject* obj = m_renderObjects->value(id)) {
+                obj->shading = static_cast<pcdv::ShadingMode>(m_ribbon->shadingCombo()->currentIndex());
+                obj->colorMap = static_cast<pcdv::ColorMap>(m_ribbon->colorMapCombo()->currentIndex());
+                obj->pointSize = static_cast<float>(m_ribbon->pointSizeSlider()->value());
+            }
             applyRenderSettings();
             m_views->setObject(m_renderObjects->value(id));
             m_views->fitAll();
@@ -244,6 +254,7 @@ void FilePageController::exportMetrics() {
     pcdv::ExperimentRecord rec;
     rec.algorithmId = e->algoId.toStdString();
     rec.dataLabel = e->name.toStdString();
+    rec.runId = m_sessionId.toStdString();
     std::string err;
     pcdv::MetricsContainer::fromMetricsJson(e->metricsJson.toStdString(), rec.metrics, err);
     if (!pcdv::appendCsvRow(path.toStdString(), rec, err)) {
@@ -330,6 +341,17 @@ void FilePageController::onEntitySelected(const QString& id) {
     }
     if (m_depthEntityId == id) m_depthEntityId.clear();
     if (m_views && m_views->hasDepthImage()) m_views->setDepthImage(nullptr);
+    if (!e || !e->cloud || !m_views) return;
+    // 文件页签选中点云/结果实体 → 视口切到该实体。此前只有"导入完成"会切视口，
+    // 之后在数据树里点别的实体画面纹丝不动（属性面板变了、视口还是上一个模型），
+    // 用户会以为点不动。算法页签由 AlgorithmPageController::setInputEntity 接管，结果一致。
+    if (!m_renderObjects->contains(id)) {
+        auto* obj = new pcdv::render::RenderObject(*e->cloud);
+        obj->buildLod([](double) {});
+        m_renderObjects->insert(id, obj);
+    }
+    m_views->setObject(m_renderObjects->value(id));
+    m_views->fitAll();
 }
 
 }  // namespace pcdv::app

@@ -20,39 +20,64 @@
     <header class="page-head">
       <span class="eyebrow guide">使用与交互 · GUIDE</span>
       <h1>点云测量 · 使用与交互指南</h1>
-      <p class="lede">如何使用点云测量页签：执行尺寸测量与基元分割、调整参数、解读指标并导出测量 JSON 报告，含真实截图。</p>
+      <p class="lede">如何使用点云测量页签：执行尺寸测量（含名义尺寸与公差判定）与基元分割、调整参数、解读指标并导出会话级测量 JSON 报告，含真实截图。</p>
       <div class="tags"><span class="tag">尺寸测量</span><span class="tag">基元分割</span><span class="tag">JSON 报告</span><span class="tag">OBB/AABB</span></div>
     </header>
     <p>点云测量页签提供两个纯几何测量能力：<strong>尺寸测量</strong>输出定向包围盒尺寸、AABB 尺寸、厚度与平面度；<strong>基元分割</strong>用 RANSAC 平面与最小二乘球拟合输出逐点基元标签与残差。结果可一键导出 JSON 报告。</p>
 <h2 id="s1"><span class="num">1</span>进入页签与执行尺寸测量</h2>
-<ol class="steps"><li>在「文件」页签导入点云（示例 <code>samples/cube_rgb.asc</code> 或 <code>samples/plane_defect.xyz</code>）。</li><li>点击 Ribbon「点云测量」页签（数字键 <code>5</code>），平台自动切到单视口。</li><li>在「算法选择」选择 <code>measure.dimensions</code>（尺寸测量），在数据树选中输入点云。</li><li>确认参数（单块点数，默认 250000），点击「测量推理」（<code>exec.measure</code>）。</li><li>完成后结果实体进入数据树「结果」分组，右侧指标面板列出 extent / aabb / thickness / flatness。</li></ol>
+<ol class="steps"><li>在「文件」页签导入点云（示例 <code>samples/cube_rgb.asc</code> 或 <code>samples/plane_defect.xyz</code>）。</li><li>点击 Ribbon「点云测量」页签（数字键 <code>5</code>），平台自动切到单视口。</li><li>在「算法选择」选择 <code>measure.dimensions</code>（尺寸测量），在数据树选中输入点云。</li><li>确认参数：单块点数默认 250000；需要公差判定时填写图纸名义长度 X/Y/Z（单位 mm，0 表示该轴不启用）与上/下偏差 tol_plus / tol_minus（默认 0.5 mm），点击「测量推理」（<code>exec.measure</code>）。</li><li>完成后结果实体进入数据树「结果」分组，右侧指标面板列出 extent / aabb / thickness / flatness；启用了名义尺寸的轴追加 <code>aabb_*_dev</code> 偏差指标：在 <code>−tol_minus ≤ dev ≤ +tol_plus</code> 内为合格，超差项数值标红、偏差行显示“超差”且结论徽标变为“不合格”；面板同时固定展示 AABB/OBB 口径说明。</li></ol>
 <figure><div class="shot"><a href="../../assets/screenshots/12_measure_ready.png" target="_blank"><img src="../../assets/screenshots/12_measure_ready.png" alt="点云测量页签就绪：算法选择尺寸测量、单视口、右侧参数与指标区" loading="lazy"></a></div><figcaption><b>图 1</b>　点云测量页签就绪：算法选择尺寸测量、单视口、右侧参数与指标区（点击图片查看原始分辨率）</figcaption></figure>
-<figure><div class="shot"><a href="../../assets/screenshots/13_measure_result.png" target="_blank"><img src="../../assets/screenshots/13_measure_result.png" alt="尺寸测量执行完成：结果实体入树，指标面板显示三个定向尺寸、AABB、厚度与平面度" loading="lazy"></a></div><figcaption><b>图 2</b>　尺寸测量执行完成：结果实体入树，指标面板显示三个定向尺寸、AABB、厚度与平面度（点击图片查看原始分辨率）</figcaption></figure>
+<figure><div class="shot"><a href="../../assets/screenshots/13_measure_result.png" target="_blank"><img src="../../assets/screenshots/13_measure_result.png" alt="尺寸测量执行完成：结果实体入树，指标面板显示 OBB/AABB 尺寸、厚度与平面度，并固定展示 AABB/OBB 口径说明" loading="lazy"></a></div><figcaption><b>图 2</b>　尺寸测量执行完成：结果实体入树，指标面板显示 OBB/AABB 尺寸、厚度与平面度，并固定展示 AABB/OBB 口径说明（点击图片查看原始分辨率）</figcaption></figure>
 <h2 id="s2"><span class="num">2</span>基元分割</h2>
 <ol class="steps"><li>在「算法选择」切换到 <code>measure.primitive-seg</code>（基元分割：平面 / 球面）。</li><li>在右侧参数表单设置最大平面数（默认 3）、内点距离阈值（默认 0.05 mm）、最小内点数（默认 50）、RANSAC 迭代次数（默认 200）。</li><li>点击「测量推理」执行。结果点云按基元标签着色（平面 / 球面 / 未归属），并可切换着色为标量场查看逐点残差。</li><li>指标面板显示识别到的平面数、球面数与内点覆盖率 <code>inlier_ratio</code>。</li></ol>
 <figure><div class="shot"><a href="../../assets/screenshots/14_measure_primitive.png" target="_blank"><img src="../../assets/screenshots/14_measure_primitive.png" alt="基元分割执行结果：逐点基元标签着色与指标面板" loading="lazy"></a></div><figcaption><b>图 3</b>　基元分割执行结果：逐点基元标签着色与指标面板（点击图片查看原始分辨率）</figcaption></figure>
 <h2 id="s3"><span class="num">3</span>参数说明</h2>
-<table><thead><tr><th>算法</th><th>参数</th><th>默认 / 范围</th><th>作用</th></tr></thead><tbody><tr><td>尺寸测量</td><td>单块点数 chunk_points</td><td>250000（32768–1000000）</td><td>分块大小（本算法计算量小，通常无需调整）</td></tr><tr><td>基元分割</td><td>最大平面数 max_planes</td><td>3（1–8）</td><td>最多提取多少个 RANSAC 平面</td></tr><tr><td>基元分割</td><td>内点距离阈值 distance_threshold</td><td>0.05 mm（0.00001–100）</td><td>点到平面的距离小于该值判为内点；噪声大时适当放宽</td></tr><tr><td>基元分割</td><td>最小内点数 min_inliers</td><td>50（3–100000）</td><td>少于该内点数的平面被丢弃，抑制误检平面</td></tr><tr><td>基元分割</td><td>RANSAC 迭代次数 iterations</td><td>200（1–5000）</td><td>越大越稳定但越慢</td></tr><tr><td>基元分割</td><td>单块点数 chunk_points</td><td>250000</td><td>分块大小</td></tr></tbody></table>
+<table><thead><tr><th>算法</th><th>参数</th><th>默认 / 范围</th><th>作用</th></tr></thead><tbody><tr><td>尺寸测量</td><td>名义长度 nominal_x / nominal_y / nominal_z</td><td>0（0–100000 mm）</td><td>图纸名义外廓尺寸；0 表示该轴不启用公差判定，非零时与 AABB 实测值比对</td></tr><tr><td>尺寸测量</td><td>上偏差 tol_plus / 下偏差 tol_minus</td><td>0.5 / 0.5（0–10000 mm）</td><td>合格条件：−tol_minus ≤ 实测 AABB − 名义尺寸 ≤ +tol_plus；超差项标红、结论显示“不合格”</td></tr><tr><td>尺寸测量</td><td>单块点数 chunk_points</td><td>250000（32768–1000000）</td><td>分块大小（本算法计算量小，通常无需调整）</td></tr><tr><td>基元分割</td><td>最大平面数 max_planes</td><td>3（1–8）</td><td>最多提取多少个 RANSAC 平面</td></tr><tr><td>基元分割</td><td>内点距离阈值 distance_threshold</td><td>0.05 mm（0.00001–100）</td><td>点到平面的距离小于该值判为内点；噪声大时适当放宽</td></tr><tr><td>基元分割</td><td>最小内点数 min_inliers</td><td>50（3–100000）</td><td>少于该内点数的平面被丢弃，抑制误检平面</td></tr><tr><td>基元分割</td><td>RANSAC 迭代次数 iterations</td><td>200（1–5000）</td><td>越大越稳定但越慢</td></tr><tr><td>基元分割</td><td>单块点数 chunk_points</td><td>250000</td><td>分块大小</td></tr></tbody></table>
 <h2 id="s4"><span class="num">4</span>导出测量报告</h2>
-<ol class="steps"><li>完成一次测量推理后，点击「导出报告」（<code>measure.report</code>）。</li><li>平台校验当前没有运行中的任务，且最近一次结果为 <code>measure.*</code>；通过后写入 <code>out/reports/measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，状态栏提示报告路径。</li><li>报告 JSON 示例：</li></ol>
+<ol class="steps"><li>完成一次或多次测量推理后，点击「导出报告」（<code>measure.report</code>）。</li><li>平台校验当前没有运行中的任务且场景中存在 <code>measure.*</code> 结果；通过后以最近一次测量结果所属输入点云为范围，收集同一输入下各 <code>measure.*</code> 算法的最新结果（如尺寸测量 + 基元分割），写入 <code>out/reports/measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，状态栏提示报告路径与结果个数。</li><li>报告为会话级汇总 JSON，示例：</li></ol>
 <pre><code>{
-  "algorithm_id": "measure.dimensions",
-  "created_at": "2026-12-16T12:00:00",
+  "schema": "pcdv.measure.report/2",
+  "created_at": "2026-12-17T03:17:03Z",
+  "input": { "entity_id": "pc_0003", "name": "sheet_bracket.ply" },
+  "algorithms_count": 2,
+  "algorithm_ids": ["measure.dimensions", "measure.primitive-seg"],
+  "results": [
+    {
+      "algorithm_id": "measure.dimensions",
+      "entity_id": "res_0007",
+      "entity_name": "sheet_bracket.ply · measure.dimensions",
+      "metrics": {
+        "algorithm_id": "measure.dimensions",
+        "params": { "nominal_x": 160.0, "nominal_y": 92.0, "nominal_z": 37.0,
+                    "tol_plus": 0.5, "tol_minus": 0.5, "chunk_points": 250000 },
+        "device": { "backend": "classic", "device": "cpu" },
+        "metrics": [
+          { "key": "aabb_x", "value": 160.143, "unit": "mm" },
+          { "key": "aabb_x_dev", "value": 0.143, "unit": "mm", "pass": true }
+        ]
+      }
+    },
+    {
+      "algorithm_id": "measure.primitive-seg",
+      "entity_id": "res_0009",
+      "entity_name": "sheet_bracket.ply · measure.primitive-seg",
+      "metrics": {
+        "algorithm_id": "measure.primitive-seg",
+        "device": { "backend": "classic", "device": "cpu" },
+        "metrics": [ { "key": "planes", "value": 3, "unit": "count" } ]
+      }
+    }
+  ],
+  "algorithm_id": "measure.primitive-seg",
   "metrics": {
-    "algorithm_id": "measure.dimensions",
-    "params": { "chunk_points": 250000 },
+    "algorithm_id": "measure.primitive-seg",
     "device": { "backend": "classic", "device": "cpu" },
-    "data": { "points_in": 3000, "points_out": 3000 },
-    "metrics": [
-      { "key": "extent_x", "value": 100.0, "unit": "mm" },
-      { "key": "extent_y", "value": 80.0, "unit": "mm" },
-      { "key": "extent_z", "value": 60.0, "unit": "mm" }
-    ]
+    "metrics": [ { "key": "planes", "value": 3, "unit": "count" } ]
   }
 }</code></pre>
 <h2 id="s5"><span class="num">5</span>指标解读</h2>
-<table><thead><tr><th>指标</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>extent_x / y / z</td><td>PCA 主轴定向包围盒三向尺寸（mm）</td><td>反映零件真实几何尺寸，不受摆放姿态影响</td></tr><tr><td>aabb_x / y / z</td><td>轴对齐包围盒三向尺寸（mm）</td><td>世界坐标下的占地；与 extent 差异大说明零件倾斜</td></tr><tr><td>thickness</td><td>厚度（mm）</td><td>沿最薄方向的范围估计</td></tr><tr><td>flatness</td><td>平面度比值</td><td>越小越接近理想平面</td></tr><tr><td>planes / spheres</td><td>识别到的平面 / 球面数量</td><td>受最大平面数与最小内点数约束</td></tr><tr><td>inlier_ratio</td><td>基元内点覆盖率</td><td>越高说明数据越能由平面 / 球面模型解释</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>用于比较参数与数据规模的影响</td></tr></tbody></table>
-<div class="callout warn"><div class="title">常见问题与注意事项</div><ul><li><strong>导出报告被拒绝？</strong> 两种原因：正在执行推理时不允许导出；最近一次结果不是 <code>measure.*</code> 算法（例如刚切到缺陷页签跑了别的算法）时也不允许。重新执行一次测量即可。</li><li><strong>报告目录不存在？</strong> 导出时自动创建 <code>out/reports/</code>；报告文件名为 <code>measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，同一秒内重复导出会覆盖同名文件。</li><li><strong>基元分割识别不到平面？</strong> 检查内点距离阈值是否小于点云噪声水平（默认 0.05 mm 对含噪数据偏严），或降低最小内点数；平面数上限为 8。</li><li><strong>OBB 与 AABB 差很多？</strong> 正常现象：立方体被旋转摆放时 AABB 会变大，判断零件真实尺寸应参考 extent_x/y/z。</li></ul></div>
+<table><thead><tr><th>指标</th><th>含义</th><th>说明</th></tr></thead><tbody><tr><td>extent_x / y / z</td><td>PCA 主轴定向包围盒三向尺寸（mm）</td><td>随点云主轴定向；薄板/折弯件易被主轴偏转放大，仅作姿态相关参考</td></tr><tr><td>aabb_x / y / z</td><td>轴对齐包围盒三向尺寸（mm）</td><td>用于外廓尺寸判读，并与名义尺寸/公差比对；零件倾斜时 AABB 会大于 OBB</td></tr><tr><td>aabb_x/y/z_dev</td><td>实测 AABB − 名义尺寸（mm）</td><td>仅对启用的 nominal_* 轴输出；在 ±公差内为合格，超差数值标红且结论显示不合格</td></tr><tr><td>thickness</td><td>厚度（mm）</td><td>沿最薄方向的范围估计</td></tr><tr><td>flatness</td><td>平面度比值</td><td>越小越接近理想平面</td></tr><tr><td>planes / spheres</td><td>识别到的平面 / 球面数量</td><td>受最大平面数与最小内点数约束</td></tr><tr><td>inlier_ratio</td><td>基元内点覆盖率</td><td>越高说明数据越能由平面 / 球面模型解释</td></tr><tr><td>elapsed_ms</td><td>执行耗时（ms）</td><td>用于比较参数与数据规模的影响</td></tr></tbody></table>
+<div class="callout warn"><div class="title">常见问题与注意事项</div><ul><li><strong>导出报告被拒绝？</strong> 两种原因：正在执行推理时不允许导出；场景中还没有任何 <code>measure.*</code> 测量结果（状态栏提示“尚无测量结果：请先在测量页签执行一次测量推理”）。先完成一次尺寸或基元推理再导出即可。</li><li><strong>报告目录不存在？</strong> 导出时自动创建 <code>out/reports/</code>；报告文件名为 <code>measure_&lt;yyyyMMdd_hhmmss&gt;.json</code>，同一秒内重复导出会覆盖同名文件。</li><li><strong>基元分割识别不到平面？</strong> 检查内点距离阈值是否小于点云噪声水平（默认 0.05 mm 对含噪数据偏严），或降低最小内点数；平面数上限为 8。</li><li><strong>OBB 与 AABB 差很多？</strong> 正常现象：OBB 随点云 PCA 主轴定向，薄板/折弯件主轴偏转会被放大，仅作姿态相关参考；AABB 与外廓图纸口径一致，判读尺寸与公差请以 <code>aabb_x/y/z</code> 及 <code>aabb_*_dev</code> 为准。</li><li><strong>结果为什么显示“不合格”或数值变红？</strong> 启用了名义尺寸的轴按 <code>−tol_minus ≤ aabb_*_dev ≤ +tol_plus</code> 判定；调整 <code>nominal_*</code> 与 <code>tol_plus</code> / <code>tol_minus</code> 后重新推理即可刷新判定。</li></ul></div>
     <footer class="docfoot">
       <span>鉴云 CloudSentry（PCDV）文档 · 随功能迭代同步维护，不保留历史修改记录。</span>
       <span>生成自仓库源码与真实运行截图</span>

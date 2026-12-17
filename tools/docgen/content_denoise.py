@@ -117,8 +117,8 @@ def build():
             dict(id="dmr", label="runDmr：加载 denoise.dmrdenoise 的 ONNX<br/>分块 chunk_points → patch 推理"),
             dict(id="score", label="runScoreDenoise：score 场引导去噪<br/>无权重回退 runRor(knn, radius_mul)"),
             dict(id="up", label="runUpsampleNet：因子 factor<br/>无权重回退几何细分 runUpsample"),
-            dict(id="sor", label="runSor(knn=20, std_mul=1.0)"),
-            dict(id="ror", label="runRor(knn=8, radius_mul=1.5)"),
+            dict(id="sor", label="runSor(knn=20, std_mul=2.0)"),
+            dict(id="ror", label="runRor(knn=8, radius_mul=2.0)"),
             dict(id="ok", label="执行成功？", kind="decision"),
             dict(id="fb", label="DMR 专用：释放并回退 SOR<br/>写 log_text「已回退 SOR 基线」"),
             dict(id="metrics", label="computeDenoiseMetrics<br/>chamfer · p2p_mse · point_ratio + elapsed_ms"),
@@ -168,11 +168,11 @@ def build():
     b.append(E.table(
         ["算法 id", "名称", "类型", "参数 schema（默认值）", "模型 / 回退", "指标"],
         [
-            ["<code>denoise.dmrdenoise</code>", "DMR-Denoise（深度学习）", "DL", "chunk_points=250000（32768–1000000）；device_mode=auto（auto/gpu/cpu）", "模型 <code>models/denoise.dmrdenoise/1.0.0</code>（官方 MIT 权重转 ONNX）；不可用回退 <strong>SOR(20, 1.0)</strong>", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
-            ["<code>denoise.score-denoise</code>", "ScoreDenoise（深度学习）", "DL", "knn=8（3–64）；radius_mul=1.5（0.1–5）；chunk_points=250000", "无权重，回退 <strong>ROR(knn, radius_mul)</strong>", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
+            ["<code>denoise.dmrdenoise</code>", "DMR-Denoise（深度学习）", "DL", "chunk_points=250000（32768–1000000）；device_mode=auto（auto/gpu/cpu）", "模型 <code>models/denoise.dmrdenoise/1.0.0</code>（官方 MIT 权重转 ONNX）；不可用回退 <strong>SOR(20, 2.0)</strong>", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
+            ["<code>denoise.score-denoise</code>", "ScoreDenoise（深度学习）", "DL", "knn=8（3–64）；radius_mul=2.0（0.1–5）；chunk_points=250000", "无权重，回退 <strong>ROR(knn, radius_mul)</strong>", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
             ["<code>denoise.upsample</code>", "PU-Net 上采样 / 补全（深度学习）", "DL", "factor=2（2–8）；knn=6（3–16）；smoothing=0.3（0.0–1.0）", "无权重，回退几何细分上采样（factor、knn、smoothing）", "point_ratio, elapsed_ms"],
-            ["<code>denoise.sor</code>", "统计离群点移除（SOR）", "经典", "knn=20（4–200）；std_mul=1.0（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
-            ["<code>denoise.ror</code>", "半径离群点剔除（ROR）", "经典", "knn=8（3–64）；radius_mul=1.5（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
+            ["<code>denoise.sor</code>", "统计离群点移除（SOR）", "经典", "knn=20（4–200）；std_mul=2.0（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
+            ["<code>denoise.ror</code>", "半径离群点剔除（ROR）", "经典", "knn=8（3–64）；radius_mul=2.0（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
         ],
     ))
     b.append(E.h2(2, "职责与源码地图"))
@@ -262,10 +262,10 @@ def build():
         [
             ["DMR-Denoise", "单块点数 chunk_points", "250000（32768–1000000）", "大点云分块大小，影响显存峰值与吞吐"],
             ["DMR-Denoise", "设备 device_mode", "auto（auto / gpu / cpu）", "auto 优先 GPU，无 GPU 自动落 CPU"],
-            ["ScoreDenoise", "ROR 邻域点数 knn / 半径倍数 radius_mul", "8（3–64） / 1.5（0.1–5）", "回退 ROR 基线时使用；chunk_points 同上"],
+            ["ScoreDenoise", "ROR 邻域点数 knn / 半径倍数 radius_mul", "8（3–64） / 2.0（0.1–5）", "回退 ROR 基线时使用；chunk_points 同上"],
             ["PU-Net 上采样", "上采样倍数 factor / 邻域点数 knn / 切向平滑系数 smoothing", "2（2–8） / 6（3–16） / 0.3（0.0–1.0）", "factor 决定输出点数倍增；无权重时走几何细分"],
-            ["SOR", "邻域点数 knn / 标准差倍数 std_mul", "20（4–200） / 1.0（0.1–5）", "kNN 平均距离超过 μ+std_mul·σ 的点判为离群"],
-            ["ROR", "邻域点数 knn / 半径倍数 radius_mul", "8（3–64） / 1.5（0.1–5）", "k 近邻距离超过 μ+radius_mul·σ 的点判为离群"],
+            ["SOR", "邻域点数 knn / 标准差倍数 std_mul", "20（4–200） / 2.0（0.1–5）", "kNN 平均距离超过 μ+std_mul·σ 的点判为离群"],
+            ["ROR", "邻域点数 knn / 半径倍数 radius_mul", "8（3–64） / 2.0（0.1–5）", "k 近邻距离超过 μ+radius_mul·σ 的点判为离群"],
         ],
     ))
     g.append(E.p("参数表单由算法 DLL 的 <code>pcdv_param_schema</code> 动态生成，切换算法时字段与范围即时刷新；右侧同时选择推理后端（默认 ONNX Runtime，可切换 LibTorch / TensorRT / Open3D-ML，后端不可用时状态灯灰显）。"))

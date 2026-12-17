@@ -24,6 +24,7 @@ add_executable(pcdv_app WIN32
     ViewportControlsWidget.cpp
     UiSelfCheck.cpp
     DocShots.cpp
+    ReportProbe.cpp
     FilePageController.cpp
     AlgoJobRunner.cpp
     AlgorithmPageController.cpp

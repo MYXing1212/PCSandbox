@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缺陷检测与分割 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a class="active" href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>缺陷检测与分割</h1>
+  <p>PointNet++ / 法向异常 / 3D 异常 / 实例分割 / 多模态，逐点对照 GT 标签</p>
+  <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 12/12 PASS</span><span class="badge info">截图 7/7 校验通过</span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+</div>
+<section class="section">
+  <h2>测试方法</h2>
+  <ol class="method">
+    <li><b>运行：</b>在“缺陷”页签选择算法并执行——PointNet++、法向量异常、3D 无监督异常、3D 实例分割在法兰管件 <code>samples/industrial/flange_pipe.xyz</code> 上；多模态缺陷检测在焊缝反投影点云 <code>samples/industrial/weld_scan.xyz</code> 上。每步等待 <code>AlgoJobRunner::finished</code>，落盘结果标签直方图与逐点预测 CSV（<code>reports/raw/pred_*.csv</code>）。</li>
+    <li><b>GT 对照：</b>报告生成器按行序把预测 CSV 与 <code>samples/industrial/gt/*_labels.txt</code> 逐点对齐（点数不一致直接报错），按<b>二值口径</b>统计：GT 标签 &gt; 0 为真缺陷，预测标签 &gt; 0 为“判为异常/缺陷”，计算 TP / FP / FN / TN、Precision、Recall、F1，并输出 GT×预测列联表。分数列来自结果云激活标量场（<a href="bugs-uiux.html#BUG-15">BUG-15</a> 修复后真实输出：异常分/曲率/置信度），用于阈值敏感性分析。</li>
+    <li><b>补充诊断：</b>统计误报点的空间分布（法兰角焊缝环带 r∈[29, 34.5] mm、z∈[12, 20] mm），区分“缺陷漏检”与“曲面误报”。</li>
+    <li><b>回退标识：</b>模型/后端不可用而走确定性基线的算法（3D 异常、多模态），运行器把 <code>fallback=true</code> 与 <code>fallback_reason</code> 写入 <code>metricsJson</code>，指标面板结论卡显示“基线回退”徽标与原因说明；探针步骤 <code>defect.fallback_flag</code> 断言 2/2（<a href="bugs-uiux.html#BUG-16">BUG-16</a>，见 defect_05_fallback.png）。</li>
+    <li><b>口径限制（重要）：</b>PointNet++ 为语义分割，输出类别号 0/3/4 与 GT 缺陷类别号 0/1/2 并非同一类别体系；实例分割输出实例编号。本报告的二值口径只回答“缺陷点能否从背景中被分离”，<b>不等同于模型在自有类别体系下的精度</b>。<b>本轮起（BUG-22）</b>运行期 GT 通道已上线：缺陷/去噪算法可在算法页绑定“GT 标签实体”，由算法在运行期自报 P/R/F1、实例级 IoU 与每类 Recall（见下节），曲面残差基线已按此方式运行；其余算法的指标仍由报告生成器离线计算，两条口径独立、互为校验。</li>
+  </ol>
+</section>
+
+<section class="section">
+  <h2>测试数据与 GT 标签</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>数据集</th><th>点云路径</th><th>GT 标签路径</th><th>点数</th><th>GT 标签分布（缺陷定义）</th><th>缺陷点数 / 占比</th></tr></thead>
+    <tbody>
+      <tr><td>法兰管件</td><td><code>samples/industrial/flange_pipe.xyz</code></td><td><code>samples/industrial/gt/flange_pipe_labels.txt</code></td><td class="num">37,180</td>
+        <td>0 背景 37,063；1 凹坑 92（θ=30°, z=55, r=6, 深 1.5 mm）；2 划痕 25（θ=200°, z=35–65, 宽 1.4, 深 0.4 mm）</td>
+        <td class="num">117 / 0.31%</td></tr>
+      <tr><td>焊缝扫描</td><td><code>samples/industrial/weld_scan.xyz</code></td><td><code>samples/industrial/gt/weld_scan_labels.txt</code></td><td class="num">19,200</td>
+        <td>0 背景 19,126；1 气孔 14（r=8 px, 深 4 mm）；2 咬边 60（x=297 px, y=240–360, 深 2.4 mm）</td>
+        <td class="num">74 / 0.39%</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="section">
+  <h2>缺陷检测结果与 GT 对照（二值口径）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th>数据</th><th>类型</th><th class="num">点数</th><th>输出标签分布</th><th class="num">TP / FP / FN</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th>功能</th><th>说明</th></tr></thead>
+    <tbody><tr><td><b>PointNet++ 语义分割</b><br><code>defect.pointnet2-seg</code></td><td class='nw'>flange_pipe.xyz</td><td>语义分割</td><td class='num'>37,180</td><td><code>0:5643 3:656 4:30881</code></td><td class='num'>117 / 31,420 / 0</td><td class='num'>0.37%</td><td class='num'>100.0%</td><td class='num'>0.74%</td><td><span class="badge ok">PASS</span></td><td>输出类别号（0/3/4）与 GT 缺陷类别号（0/1/2）不是同一体系；本表按“预测非 0 即视为异常/缺陷”的二值口径统计，仅用于衡量能否把缺陷点从背景中分离。</td></tr><tr><td><b>法向量异常检测</b><br><code>defect.normal-anomaly</code></td><td class='nw'>flange_pipe.xyz</td><td>经典基线</td><td class='num'>37,180</td><td><code>0:29539 1:7641</code></td><td class='num'>0 / 7,641 / 117</td><td class='num'>0.00%</td><td class='num'>0.0%</td><td class='num'>0.00%</td><td><span class="badge ok">PASS</span></td><td>二值输出（1=异常）；无连续置信度分数。</td></tr><tr><td><b>3D 无监督异常检测</b><br><code>defect.anomaly-3d</code></td><td class='nw'>flange_pipe.xyz</td><td>深度学习（回退）</td><td class='num'>37,180</td><td><code>0:36437 1:743</code></td><td class='num'>0 / 743 / 117</td><td class='num'>0.00%</td><td class='num'>0.0%</td><td class='num'>0.00%</td><td><span class="badge ok">PASS</span></td><td><b>回退基线</b>（<code>fallback=true</code>）：3D 异常检测模型/后端不可用，已回退局部平面残差基线</td></tr><tr><td><b>3D 实例分割</b><br><code>defect.instance-seg</code></td><td class='nw'>flange_pipe.xyz</td><td>经典基线</td><td class='num'>37,180</td><td><code>0:37013 1:11 2:6 3:11 4:139</code></td><td class='num'>0 / 167 / 117</td><td class='num'>0.00%</td><td class='num'>0.0%</td><td class='num'>0.00%</td><td><span class="badge ok">PASS</span></td><td>输出为实例标签（0=背景，1..4=实例）；按“预测非 0 即视为缺陷”二值口径统计。</td></tr><tr><td><b>曲面残差缺陷检测（基元模型经典基线）</b><br><code>defect.surface-residual</code></td><td class='nw'>flange_pipe.xyz</td><td>经典基线（推荐）</td><td class='num'>37,180</td><td><code>0:37000 1:153 2:27</code></td><td class='num'>87 / 93 / 30</td><td class='num'>48.33%</td><td class='num'>74.4%</td><td class='num'>58.59%</td><td><span class="badge ok">PASS</span></td><td>平面/圆柱/球基元 + 外法向负残差 + 法向一致性连通簇；本轮以「绑定 GT」方式运行，运行期 GT 通道同时输出每类 recall 与实例级 IoU（见下表）。</td></tr><tr><td><b>多模态缺陷检测（点云+深度）</b><br><code>defect.multimodal-seg</code></td><td class='nw'>weld_scan.xyz</td><td>深度学习（回退）</td><td class='num'>19,200</td><td><code>0:14630 1:4570</code></td><td class='num'>66 / 4,504 / 8</td><td class='num'>1.44%</td><td class='num'>89.2%</td><td class='num'>2.84%</td><td><span class="badge ok">PASS</span></td><td><b>回退基线</b>（<code>fallback=true</code>）：多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线</td></tr></tbody>
+  </table></div>
+  <div class="callout warn"><b>质量结论（如实记录）：</b>功能链路 12/12 通过（含 2 个基线回退步骤，已在指标 JSON 标记 <code>fallback=true</code>、面板显示“基线回退”徽标，见 <a href="bugs-uiux.html#BUG-16">BUG-16</a>）。检测质量<b>分层明显</b>：本轮新增的<b>曲面残差基元基线</b>（defect.surface-residual，<a href="bugs-uiux.html#BUG-23">BUG-23</a> 一并修复了圆柱阶段法向污染）达到可用水平（二值 F1 58.6%、实例 IoU 0.521），其余算法对照 GT 仍不达标。
+    <ul style="margin:6px 0 0;padding-left:20px">
+      <li><b>曲面残差基元基线（本轮新增，推荐）</b>：平面/圆柱/球基元拟合 + 有符号负残差（凹陷）+ 法向一致性连通簇，检出 180 个缺陷点、12 个簇；运行期 GT 通道（BUG-22）自报二值 P=0.483 R=0.744 F1=0.586、IoU=0.414、实例 IoU=0.521（实例召回 0.583，GT 实例 12 个）、凹坑 Recall=0.696 / 划痕 Recall=0.24、AUROC=0.783；离线逐点复算（下表）与运行期自报一致。基元检出 平面 3 / 圆柱 4 / 球 0。</li>
+      <li><b>PointNet++</b>：预测类 4 占 30,881 点（83.1%），全部 117 个 GT 缺陷点都落在类 4 中（漏检 0，但精确率仅 0.37%）——模型把绝大多数点都标成了类 4，对缺陷无区分力；原因是模型为合成数据训练的现成 6 类语义模型，与工业件类别体系/分布不匹配（见 UX-01）。</li>
+      <li><b>法向量异常</b>：标记 7,641 点（20.6%），与 GT 缺陷点重合 0 个（Recall 0），其中 2,553 点（33.4%）落在角焊缝环带，其余沿孔缘、内外壁边界分布——基线对曲面与边缘敏感、对 0.4 mm 浅划痕不敏感（见 UX-06）。</li>
+      <li><b>3D 无监督异常</b>：模型/后端不可用，回退局部平面残差基线（<code>metricsJson.fallback=true</code>，日志原文：“3D 异常检测模型/后端不可用，已回退局部平面残差基线”），标记 743 点，与 GT 重合 0 个。</li>
+      <li><b>3D 实例分割</b>：检出 4 个实例（11 / 6 / 11 / 139 点），167 个前景点与 GT 缺陷 0 重合，凹坑与划痕均漏检——实例聚类落在噪声/不连续处，未捕获浅表缺陷。</li>
+      <li><b>多模态</b>：回退深度融合（曲率+深度梯度）基线，Recall 89.2%（气孔 14/14、咬边 0/8），但精确率仅 1.44%——4,504 个误报点主要来自焊缝脊与深度梯度突变处；<code>fallback=true</code>（见 <a href="bugs-uiux.html#BUG-16">BUG-16</a>、UX-01）。</li>
+    </ul>
+  </div>
+  <div class="callout ok"><b>运行期 GT 通道（BUG-22，新增）：</b>算法页可绑定“GT 标签实体”（<code>secondary.labels</code>，带点数/类型校验），算法运行期自报指标并写入 metricsJson；探针步骤 <code>defect.gt_metrics</code> 断言 <span class="badge ok">PASS</span> 二值 P=0.483 R=0.744 F1=0.586 IoU=0.414；实例级 IoU=0.521 实例召回=0.583（GT 实例 12）；凹坑 Recall=0.696 划痕 Recall=0.240；AUROC=0.783；基元 平面 3 / 圆柱 4 / 球 0；缺陷簇 12 个 / 180 点。去噪模块同批接入（denoise.gt_bind / denoise.gt_metrics，见 <a href="denoise.html">去噪报告</a>）。</div>
+  <div class="callout ok"><b>回退标识验证（<code>defect.fallback_flag</code>）：</b><span class="badge ok">PASS</span> 2/2 个回退算法在 metricsJson 中带 fallback=true 与 fallback_reason；界面证据见下方 defect_05_fallback.png 结论卡中的“基线回退”徽标与黄字说明。</div>
+  <h3 style="margin:18px 0 8px">阈值敏感性分析（法向异常 / 3D 异常回退基线，逐点分数对照 GT）</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th class="num">阈值 t</th><th class="num">TP (/117)</th><th class="num">FP</th><th class="num">Precision</th><th class="num">Recall</th></tr></thead>
+    <tbody>["<tr><td>法向量异常</td><td class='num'>0.005</td><td class='num'>38</td><td class='num'>10,529</td><td class='num'>0.36%</td><td class='num'>32.5%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.01</td><td class='num'>2</td><td class='num'>9,206</td><td class='num'>0.02%</td><td class='num'>1.7%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.02</td><td class='num'>0</td><td class='num'>7,641</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.03</td><td class='num'>0</td><td class='num'>6,512</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.05</td><td class='num'>0</td><td class='num'>4,836</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.08</td><td class='num'>0</td><td class='num'>2,725</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.1</td><td class='num'>0</td><td class='num'>1,697</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.15</td><td class='num'>0</td><td class='num'>513</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>法向量异常</td><td class='num'>0.2</td><td class='num'>0</td><td class='num'>128</td><td class='num'>0.00%</td><td class='num'>0.0%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.005</td><td class='num'>113</td><td class='num'>34,152</td><td class='num'>0.33%</td><td class='num'>96.6%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.01</td><td class='num'>111</td><td class='num'>31,316</td><td class='num'>0.35%</td><td class='num'>94.9%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.02</td><td class='num'>104</td><td class='num'>26,130</td><td class='num'>0.40%</td><td class='num'>88.9%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.03</td><td class='num'>101</td><td class='num'>21,342</td><td class='num'>0.47%</td><td class='num'>86.3%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.05</td><td class='num'>84</td><td class='num'>14,262</td><td class='num'>0.59%</td><td class='num'>71.8%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.08</td><td class='num'>64</td><td class='num'>8,599</td><td class='num'>0.74%</td><td class='num'>54.7%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.1</td><td class='num'>53</td><td class='num'>6,945</td><td class='num'>0.76%</td><td class='num'>45.3%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.15</td><td class='num'>32</td><td class='num'>5,002</td><td class='num'>0.64%</td><td class='num'>27.4%</td></tr>", "<tr><td>3D 异常回退</td><td class='num'>0.2</td><td class='num'>16</td><td class='num'>3,856</td><td class='num'>0.41%</td><td class='num'>13.7%</td></tr>"]</tbody>
+  </table></div>
+  <div class="callout warn"><b>分数分析结论（本轮新增，见 UX-06）：</b>
+    <ul style="margin:6px 0 0;padding-left:20px">
+      <li><b>法向量异常（PCA 曲率分）</b>：GT 缺陷点曲率中位数仅 0.0034、最大 0.010，而正常边缘/焊缝点 90 分位 0.06509、99 分位 0.164；默认阈值 0.02 时 7,641 个误报全部是结构边缘，<b>Recall=0</b>。降到 0.005 后 Recall 升到 32.5%，但 FP 膨胀到 10,529（Precision 0.4%）。说明“局部曲率单点阈值”这一特征对 0.4–1.5 mm 的光滑浅坑/划痕与结构边缘不可分，不是调阈值能解决的问题。</li>
+      <li><b>3D 异常回退基线（局部平面残差）</b>：同样呈现分数区间重叠（凹坑中心被局部平面吸收，残差中位数 0.093；正常曲面 90 分位 0.207）；top-2% contamination 选中的 743 点与 GT 重合 0。</li>
+      <li><b>实验记录</b>：本轮另尝试用局部二次曲面（quadric）残差替代曲率/平面残差，实测 6 mm 半径凹坑被二次曲面吸收（缺陷中位残差 0.037 vs 正常 0.032）、边缘仍主导高分，未改善区分度，已回退，不保留在代码中。下一步需引入多尺度特征（如与大尺度平滑面的偏差）或训练工业缺陷模型（UX-01/UX-06）。</li>
+    </ul>
+  </div>
+  <div class="callout"><b>GT × 预测 列联表（逐点）</b>：用于核对类别体系错位与缺陷点去向。</div>
+  <details open><summary>展开全部列联表（5 个算法）</summary><h4>PointNet++ 语义分割（flange_pipe，37,180 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 3</th><th class='num'>预测类 4</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>5,643</td><td class='num'>656</td><td class='num'>30,764</td><td class='num'>37,063</td></tr><tr><td>缺陷 1</td><td class='num'>0</td><td class='num'>0</td><td class='num'>92</td><td class='num'>92</td></tr><tr><td>缺陷 2</td><td class='num'>0</td><td class='num'>0</td><td class='num'>25</td><td class='num'>25</td></tr></tbody></table></div><h4>法向量异常检测（flange_pipe，37,180 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 1</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>29,422</td><td class='num'>7,641</td><td class='num'>37,063</td></tr><tr><td>缺陷 1</td><td class='num'>92</td><td class='num'>0</td><td class='num'>92</td></tr><tr><td>缺陷 2</td><td class='num'>25</td><td class='num'>0</td><td class='num'>25</td></tr></tbody></table></div><h4>3D 无监督异常检测（flange_pipe，37,180 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 1</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>36,320</td><td class='num'>743</td><td class='num'>37,063</td></tr><tr><td>缺陷 1</td><td class='num'>92</td><td class='num'>0</td><td class='num'>92</td></tr><tr><td>缺陷 2</td><td class='num'>25</td><td class='num'>0</td><td class='num'>25</td></tr></tbody></table></div><h4>3D 实例分割（flange_pipe，37,180 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 1</th><th class='num'>预测类 2</th><th class='num'>预测类 3</th><th class='num'>预测类 4</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>36,896</td><td class='num'>11</td><td class='num'>6</td><td class='num'>11</td><td class='num'>139</td><td class='num'>37,063</td></tr><tr><td>缺陷 1</td><td class='num'>92</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>92</td></tr><tr><td>缺陷 2</td><td class='num'>25</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>25</td></tr></tbody></table></div><h4>曲面残差缺陷检测（基元模型经典基线）（flange_pipe，37,180 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 1</th><th class='num'>预测类 2</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>36,970</td><td class='num'>79</td><td class='num'>14</td><td class='num'>37,063</td></tr><tr><td>缺陷 1</td><td class='num'>21</td><td class='num'>64</td><td class='num'>7</td><td class='num'>92</td></tr><tr><td>缺陷 2</td><td class='num'>9</td><td class='num'>10</td><td class='num'>6</td><td class='num'>25</td></tr></tbody></table></div><h4>多模态缺陷检测（点云+深度）（weld_scan，19,200 点）</h4><div class='tbl-wrap'><table class='tbl'><thead><tr><th>GT \ 预测</th><th class='num'>预测类 0</th><th class='num'>预测类 1</th><th class='num'>GT 合计</th></tr></thead><tbody><tr><td>背景 0</td><td class='num'>14,622</td><td class='num'>4,504</td><td class='num'>19,126</td></tr><tr><td>缺陷 1</td><td class='num'>0</td><td class='num'>14</td><td class='num'>14</td></tr><tr><td>缺陷 2</td><td class='num'>8</td><td class='num'>52</td><td class='num'>60</td></tr></tbody></table></div></details>
+</section>
+
+<section class="section">
+  <h2>用例执行结果（12 项）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+<thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
+<tbody><tr><td class='num'>1</td><td><code>algo.pointnet2_seg</code></td><td>PointNet++ 逐点语义分割（深度学习）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 259 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881</td></tr><tr><td class='num'>2</td><td><code>algo.normal_anomaly</code></td><td>法向量异常检测（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 214 ms · 结果 37180 点 · 类0=29539 类1=7641</td></tr><tr><td class='num'>3</td><td><code>algo.anomaly_3d</code></td><td>3D 无监督异常检测（深度学习）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 215 ms · 结果 37180 点 · 类0=36437 类1=743 · 日志: 3D 异常检测模型/后端不可用，已回退局部平面残差基线</td></tr><tr><td class='num'>4</td><td><code>algo.instance_seg</code></td><td>3D 实例分割（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 216 ms · 结果 37180 点 · 类0=37013 类1=11 类2=6 类3=11 类4=139</td></tr><tr><td class='num'>5</td><td><code>algo.multimodal_seg</code></td><td>多模态缺陷检测（点云 + 深度图）· 焊缝扫描</td><td><span class="badge ok">PASS</span></td><td>耗时 187 ms · 结果 19200 点 · 类0=14630 类1=4570 · 日志: 多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线</td></tr><tr><td class='num'>6</td><td><code>defect.fallback_flag</code></td><td>基线回退标记写入指标 JSON（anomaly-3d / multimodal-seg）</td><td><span class="badge ok">PASS</span></td><td>2/2 个回退算法在 metricsJson 中带 fallback=true 与 fallback_reason</td></tr><tr><td class='num'>7</td><td><code>defect.param_notice</code></td><td>参数面板顶部标注训练域/类别映射/适用范围（UX-01 / UX-06）</td><td><span class="badge ok">PASS</span></td><td>4/4 命中：PointNet++ 训练域与类别映射、异常/回退仅尖锐离群不保证浅坑划痕、曲面残差实例级 IoU：defect.pointnet2-seg(命中) defect.anomaly-3d(命中) defect.normal-anomaly(命中) defect.surface-residual(命中)</td></tr><tr><td class='num'>8</td><td><code>defect.gt_bind</code></td><td>缺陷页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入</td><td><span class="badge ok">PASS</span></td><td>GT 实体 70c18864-5d82-4605-a74f-e6ab909d42cd（37180 点，缺陷标签 117 点：凹坑 92 + 划痕 25）；输入保持 9cbab4da-5a67-40c1-b358-5cd5f19d61f6</td></tr><tr><td class='num'>9</td><td><code>algo.surface_residual</code></td><td>曲面残差缺陷检测（基元模型经典基线）· 法兰管件 + GT</td><td><span class="badge ok">PASS</span></td><td>耗时 640 ms · 结果 37180 点 · 类0=37000 类1=153 类2=27</td></tr><tr><td class='num'>10</td><td><code>defect.gt_metrics</code></td><td>缺陷算法 GT 指标：二值 P/R/F1 + 实例级 IoU + 每类 Recall（UX-01 / UX-02）</td><td><span class="badge ok">PASS</span></td><td>二值 P=0.483 R=0.744 F1=0.586 IoU=0.414；实例级 IoU=0.521 实例召回=0.583（GT 实例 12）；凹坑 Recall=0.696 划痕 Recall=0.240；AUROC=0.783；基元 平面 3 / 圆柱 4 / 球 0；缺陷簇 12 个 / 180 点</td></tr><tr><td class='num'>11</td><td><code>algo.pointnet2_gt</code></td><td>PointNet++ 语义分割 + 同一 GT 复评（合成训练域 → 工业实件域差距实证）</td><td><span class="badge ok">PASS</span></td><td>耗时 279 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881</td></tr><tr><td class='num'>12</td><td><code>defect.pointnet2_gt_metrics</code></td><td>同一 GT 口径下 PointNet++ 复评（记录域差距，不设合格门槛）</td><td><span class="badge ok">PASS</span></td><td>二值 P=0.0037 R=1.000 F1=0.0074；实例级 IoU=0.000 实例召回=0.000</td></tr></tbody></table></div>
+</section>
+
+<section class="section">
+  <h2>截图证据</h2>
+  <div class="shots"><figure class="shot">
+  <div class="im"><img src="raw/defect_01_pointnet2.png" alt="PointNet++ 分割结果：类别着色 + 缺陷高亮脉冲" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">PointNet++ 分割结果：类别着色 + 缺陷高亮脉冲</div>
+    <div class="cap-m"><code>reports/raw/defect_01_pointnet2.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_02_normal_anomaly.png" alt="法向异常基线结果（高曲率点标为缺陷）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">法向异常基线结果（高曲率点标为缺陷）</div>
+    <div class="cap-m"><code>reports/raw/defect_02_normal_anomaly.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_05_fallback.png" alt="3D 异常检测模型不可用回退基线：指标面板显示「基线回退」徽标与原因" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">3D 异常检测模型不可用回退基线：指标面板显示「基线回退」徽标与原因</div>
+    <div class="cap-m"><code>reports/raw/defect_05_fallback.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_03_instance.png" alt="实例分割结果（按连通簇着色）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">实例分割结果（按连通簇着色）</div>
+    <div class="cap-m"><code>reports/raw/defect_03_instance.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_04_multimodal.png" alt="多模态缺陷检测：输入 weld_scan.xyz，深度图 weld_seam_depth.png 自动附带" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">多模态缺陷检测：输入 weld_scan.xyz，深度图 weld_seam_depth.png 自动附带</div>
+    <div class="cap-m"><code>reports/raw/defect_04_multimodal.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_06_surface_residual.png" alt="曲面残差基线 + GT：缺陷二值 P/R/F1、实例级 IoU、每类 Recall；data 含基元数（平面/圆柱/球）与缺陷簇数" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">曲面残差基线 + GT：缺陷二值 P/R/F1、实例级 IoU、每类 Recall；data 含基元数（平面/圆柱/球）与缺陷簇数</div>
+    <div class="cap-m"><code>reports/raw/defect_06_surface_residual.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/defect_07_pointnet2_gt.png" alt="PointNet++ 绑定 GT 复评：二值 P/R/F1 与实例级 IoU —— 合成训练域在工业实件上精确率/实例 IoU 显著偏低（域差距实证，需真实样本微调/重训）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">PointNet++ 绑定 GT 复评：二值 P/R/F1 与实例级 IoU —— 合成训练域在工业实件上精确率/实例 IoU 显著偏低（域差距实证，需真实样本微调/重训）</div>
+    <div class="cap-m"><code>reports/raw/defect_07_pointnet2_gt.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure></div>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
+  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

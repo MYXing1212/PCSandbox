@@ -1,0 +1,74 @@
+[
+ {
+  "probe_time": "2026-12-17T10:17:51",
+  "pass": 40,
+  "total": 40,
+  "screenshots": 23,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 10:22:26",
+  "note": "建立报告基线：工业样件 7 模块 40 用例；完成 ICP/GT 校验/LUT/布局/滚动区等修复后首次出报告"
+ },
+ {
+  "probe_time": "2026-12-17T10:47:13",
+  "pass": 40,
+  "total": 40,
+  "screenshots": 23,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 10:47:53",
+  "note": "第2轮：去噪逐点GT评估落地；SOR默认std_mul 1.0→2.0，误删正常点1132→7，飞点召回保持100%；新增ROR精确率待改进UX-13"
+ },
+ {
+  "probe_time": "2026-12-17T10:56:27",
+  "pass": 40,
+  "total": 40,
+  "screenshots": 23,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 10:56:49",
+  "note": "第3轮：缺陷结果云标量场未激活(BUG-15)修复，异常分可在视口/CSV核验；新增阈值敏感性分析，证实经典曲率/残差基线对浅坑划痕无区分力，更新UX-06并记录二次曲面实验回退"
+ },
+ {
+  "probe_time": "2026-12-17T11:00:45",
+  "pass": 42,
+  "total": 42,
+  "screenshots": 24,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 11:02:26",
+  "note": "第4轮：基线回退状态写入指标JSON并新增面板“基线回退”徽标/原因说明与截图(BUG-16)；后端下拉框当前项tooltip、未就绪项灰化斜体+原因提示(BUG-17，原UX-03/UX-04)；探针扩展至42用例24截图"
+ },
+ {
+  "probe_time": "2026-12-17T11:05:03",
+  "pass": 42,
+  "total": 42,
+  "screenshots": 24,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 11:05:28",
+  "note": "第5轮：measure.report 改为会话级汇总报告(BUG-18，原UX-09)：schema=pcdv.measure.report/2，results 同时含 dimensions 与 primitive-seg、input 文件名与 created_at，保留旧兼容字段；探针 report.export 解析 JSON 并断言汇总内容"
+ },
+ {
+  "probe_time": "2026-12-17T11:08:41",
+  "pass": 42,
+  "total": 42,
+  "screenshots": 24,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 11:09:07",
+  "note": "第6轮：去噪 ROR 默认 radius_mul 1.5→2.0(BUG-19，原UX-13)：误删正常点137→5、精确率56.8%→97.3%、飞点召回100%；指标 CSV 新增 run_id 批次列并自动升级旧表头(BUG-20，原UX-10)，探针断言表头与本批次行"
+ },
+ {
+  "probe_time": "2026-12-17T11:23:05",
+  "pass": 44,
+  "total": 44,
+  "screenshots": 25,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 11:23:15",
+  "note": "第7轮：measure.dimensions 新增名义尺寸/上下偏差参数与 aabb_*_dev 公差判定(BUG-21，原UX-08)：nominal_x=150 超差演示判“不合格”且标红、恢复160×92×37±0.5 三轴合格，面板新增 AABB/OBB 口径说明；探针扩展至44用例/25截图，全部PASS"
+ },
+ {
+  "probe_time": "2026-12-17T14:47:10",
+  "pass": 56,
+  "total": 56,
+  "screenshots": 28,
+  "git": "d09a57f*",
+  "report_time": "2026-12-17 14:56:26",
+  "note": "探针结果更新，重新生成全部模块报告"
+ }
+]

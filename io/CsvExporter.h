@@ -20,6 +20,7 @@ struct ExperimentRecord {
     std::string paramsJson;      // 参数快照
     std::string deviceText;     // 如 "ort/gpu/RTX 4070 Ti SUPER"
     std::string timestamp;       // 本地时间
+    std::string runId;           // 运行批次/会话标识（同一次启动或探针运行写入同一值）
     MetricsContainer metrics;
 };
 

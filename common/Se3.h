@@ -16,6 +16,7 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
+#include <Eigen/SVD>
 
 #include <algorithm>
 #include <cmath>
@@ -219,7 +220,17 @@ inline Mat4f rotationAboutAxis(const Eigen::Vector3f& origin, const Eigen::Vecto
 /** 旋转误差（度）：R_est 与 R_gt 的相对旋转角。配准指标 rotation_error 口径（§5.2）。 */
 inline double rotationErrorDeg(const Mat4f& T_est, const Mat4f& T_gt) {
     const Eigen::Matrix3f Rrel = T_gt.block<3, 3>(0, 0).transpose() * T_est.block<3, 3>(0, 0);
-    const Eigen::Vector3f w = so3Log(Rrel);
+    // 先投影回 SO(3) 再取对数：矩阵若有数值漂移/非正交，trace 可能越界被 clamp 成 1，
+    // 于是落进"小角度"分支用 (R-Rᵀ)/2 线性化，算出 5497° 这种 >360° 的假值。
+    // 投影后 Rrel 严格正交，误差天然落在 [0°, 180°]。
+    Eigen::JacobiSVD<Eigen::Matrix3f> svd(Rrel, Eigen::ComputeFullU | Eigen::ComputeFullV);
+    Eigen::Matrix3f R = svd.matrixU() * svd.matrixV().transpose();
+    if (R.determinant() < 0.0f) {
+        Eigen::Matrix3f V = svd.matrixV();
+        V.col(2) *= -1.0f;
+        R = svd.matrixU() * V.transpose();
+    }
+    const Eigen::Vector3f w = so3Log(R);
     return w.norm() * 180.0 / EIGEN_PI;
 }
 

@@ -457,6 +457,12 @@ void ThemeManager::appendControlRules(QStringList& qss) const {
                .arg(t.value("success"));
     qss << QStringLiteral("QLabel#metricBadgeFail { color: %1; }")
                .arg(t.value("danger"));
+    qss << QStringLiteral("QLabel#metricBadgeWarn { color: %1; %2 "
+                          "padding: %3 %4; }")
+               .arg(t.value("warn"), fontDecl("text-md", "weight-semibold", false),
+                    t.value("space-1"), t.value("space-2"));
+    qss << QStringLiteral("QLabel#metricWarnNote { color: %1; font-size: %2; }")
+               .arg(t.value("warn"), t.value("text-xs"));
     qss << QStringLiteral("QLabel#emptyHint { color: %1; font-size: %2; "
                           "padding: %3 %4; }")
                .arg(t.value("muted"), t.value("text-xs"), t.value("space-2"),
@@ -481,6 +487,20 @@ void ThemeManager::appendControlRules(QStringList& qss) const {
     qss << QStringLiteral("QLabel#formValue { color: %1; padding: %2 0; %3 }")
                .arg(t.value("fg"), t.value("space-1"),
                     fontDecl("text-xs", "weight-regular", true));
+    // 算法适用域/口径提示（UX-01/UX-06）：参数表单顶部 notice 卡片（info 左引导条）。
+    qss << QStringLiteral("QLabel#formNotice { background: %1; color: %2; "
+                          "border: 1px solid %3; border-left: 3px solid %4; "
+                          "border-radius: %5; padding: %6 %7; font-size: %8; }")
+               .arg(t.value("surface-warm"), t.value("fg-2"), t.value("border-soft"),
+                    t.value("info"), t.value("radius-md"), t.value("space-2"),
+                    t.value("space-3"), t.value("text-xs"));
+    // 基元分割孔特征提示（UX-11）。
+    qss << QStringLiteral("QLabel#metricPrimitiveHint { color: %1; font-size: %2; "
+                          "background: %3; border-left: 3px solid %4; padding: %5 %6; "
+                          "border-radius: %7; }")
+               .arg(t.value("fg-2"), t.value("text-xs"), t.value("surface-warm"),
+                    t.value("info"), t.value("space-1"), t.value("space-2"),
+                    t.value("radius-sm"));
 
     // ---------- 状态栏：信息分组 + 坐标/场景统计 + 日志条 ----------
     qss << QStringLiteral("QStatusBar { background: %1; color: %2; "

@@ -237,7 +237,7 @@ renderer/shaders/points.vert / points.frag / grid.vert / grid.frag / selection.f
 app/main.cpp                       # QSurfaceFormat 4.3core、高 DPI、元类型注册
 app/MainWindow.h / .cpp            # 四区布局、DockWidget、快捷键 1/2/3/4/F/G/Esc
 app/ThemeManager.h / .cpp          # SARibbon 主题 + QSS Token 注入（§2.4）
-app/design_tokens.json             # UIUX §3 Token 唯一事实源
+app/resources/design-tokens.json   # UIUX §3 Token 唯一事实源（QRC :/design/；design-system/ 为同源镜像）
 app/RibbonSetup.h / .cpp           # 四页签 + Panel 组构建（UIUX §6）
 app/SceneDocument.h / .cpp         # 实体容器：分组(原始|结果)/选中/信号
 app/DBTreeModel.h / .cpp           # QAbstractItemModel 包装
@@ -316,11 +316,11 @@ app ──► renderer ──► common        （renderer 不依赖 Open3D，�
 **双层机制：**
 
 1. **原生层**：`SARibbonBar::setTheme(...)` 切到 SARibbon 内置暗色主题（Office 暗色系），保证 Ribbon 骨架（页签栏/面板背景/边框）先有正确底色，避免与 QSS 硬对抗；
-2. **Token 层**：`ThemeManager` 启动时读 `app/design_tokens.json`（UIUX §3 的机器可读版，**唯一事实源**），运行时生成并应用：
+2. **Token 层**：`ThemeManager` 启动时读 `app/resources/design-tokens.json`（打包路径 `:/design/design-tokens.json`，UIUX §3 的机器可读版，**唯一事实源**；`design-system/design-tokens.json/.css` 与其逐项同步），运行时生成并应用：
    - 全局 `QApplication::setStyleSheet(QSS)`：覆盖非 Ribbon 控件（DockWidget/树/滚动条/输入框 focus 边框/进度条/状态灯，UIUX §10 全部状态）；
    - C++ `Theme::token("viewport-bg-1")` 查询：渲染器、色卡、HUD 等"QSS 管不到"处直接读 Token——**保证零硬编码颜色**（UIUX §11 禁令 3 落地）。
 
-QSS 运行时生成（非构建期），未来浅色主题（P2-G-05）只需换 tokens.json。图标锁定 Lucide（`resources/icons/lucide/`），fill=currentColor，QSS color 控制变色（UIUX §9）。
+QSS 运行时生成（非构建期），未来浅色主题（P2-G-05）只需换 tokens.json。图标锁定 Lucide 统一描边风格（`resources/icons/lucide/` 官方 42 个 + `resources/icons/lucide-extended/` 扩展 4 个）：全部 `viewBox="0 0 24 24"`、`fill="none"`、`stroke="currentColor"`、`stroke-width="2"`，禁止 `fill="currentColor"` 填充图形，QSS color 控制变色（UIUX §9/§12）。
 
 **Lucide 扩展图标归属与打包（对齐 UIUX §9.1，v1.2 补充）**：Lucide 原生缺失的工业语义图标（`point-cloud`、`axis-3d`、`brain-circuit`、`gauge` 等）按 Lucide 24px 网格 / 2px 描边规范自绘，统一放 `resources/icons/lucide-extended/`，与官方 `resources/icons/lucide/` 同属一套 Lucide 体系（不引入第二图标库）。两者均由 `app/resources.qrc` 以前缀 `/icons/lucide/` 与 `/icons/lucide-extended/` 收录，C++ 侧经 `QIcon(":/icons/lucide/...")` / `QIcon(":/icons/lucide-extended/...")` 引用；Phase 3 前端落地时 UIUX §9.1 清单逐项对照，禁止缺项或以 emoji 顶替（P0-1）。
 
@@ -957,7 +957,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | **T-01** | **工程基础设施**：CMake 骨架 + 依赖落盘脚本 + 目录约定 + 空窗口 | CMakeLists.txt、CMakePresets.json、vcpkg.json、cmake/*.cmake、tools/fetch_deps.ps1、app/main.cpp、app/MainWindow(h/cpp) 骨架、3rdparty 引入（SARibbon subtree/eigen/glm/spdlog/rapidjson/KdTree 移植） | — | P0-F-01(部分) |
 | **T-02** | **common 数据层**：点云实体/标量场/深度图/结果/指标容器/日志/参数校验/取消令牌 | common/ 全部 14 文件 | T-01 | P0-G-02(令牌)、P0-G-03(日志)、P0-D-04/R-04/B-04(指标容器底座) |
-| **T-03** | **Ribbon 四页签 + 四区布局 + 状态栏 + Console + 主题** | RibbonSetup、ThemeManager、design_tokens.json、DBTreeModel/Widget、PropertiesPanel、ConsoleWidget、StatusBarWidget、SceneDocument、MainWindow 完善 | T-01, T-02 | P0-F-01、P0-F-02、P0-F-06、P0-G-03 |
+| **T-03** | **Ribbon 四页签 + 四区布局 + 状态栏 + Console + 主题** | RibbonSetup、ThemeManager、design-tokens.json、DBTreeModel/Widget、PropertiesPanel、ConsoleWidget、StatusBarWidget、SceneDocument、MainWindow 完善 | T-01, T-02 | P0-F-01、P0-F-02、P0-F-06、P0-G-03 |
 | **T-04** | **渲染引擎核心**：八叉树 LOD（含 CUDA 可选）+ 相机 + 点渲染管线 + LUT | OctreeLod(.cpp/.cu)、Camera、CameraController、RenderObject、PointRenderer、ShaderManager、ColorMapLut、RenderEngine、shaders/points.*、grid.* | T-02 | P0-E-01、P0-E-03 |
 | **T-05** | **视口集成与交互**：QOpenGLWidget 接入、多视口布局、框选/点选、HUD、色卡、网格/坐标轴 | GlViewportWidget、ViewportLayoutWidget、SelectionRenderer、GridAxisRenderer、HudOverlay、ColorRulerWidget、selection.frag | T-03, T-04 | P0-E-01/02/03/04/05、P1-E-07(HUD) |
 | **T-06** | **数据 IO + 导入导出闭环**：PLY/PCD/LAS 读、深度图读、PLY/PCD 写、CSV、属性面板接入、DB Tree 联动 | io/ 全部（含 PointCloudFormat 格式注册表）、FilePageController、PropertiesPanel 完善（文件页签上下文） | T-03, T-05 | P0-F-03/04/05、P1-F-08(扩展点预留) |

@@ -50,6 +50,8 @@ private slots:
     void onBackendChanged(const QString& id);
     void onRenderSettingsChanged();
     void refreshBackendStatus();
+    /** Console 展开/收起（Ctrl+` 与探针同走这一条真实路径）。 */
+    void toggleConsole(bool expanded);
 
 private:
     void setupDockLayout();
@@ -59,7 +61,6 @@ private:
     void setupWindowButtons();
     /** 改完渲染参数后显式请求重绘：QOpenGLWidget 不会自己跟着状态变化刷新。 */
     void repaintViewports();
-    void toggleConsole(bool expanded);
     void updateSceneStats();
     AlgorithmPageController* activeController() const;
 

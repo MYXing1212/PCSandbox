@@ -88,6 +88,9 @@ private:
     RenderObject* m_object = nullptr;
     ColorMapLut m_lut{ColorMap::Viridis};
     ColorMap m_lutMap = ColorMap::Viridis;
+    /** LUT 纹理名：0 = 尚未上传。不能只靠 map==m_lutMap 判缓存——初始 m_lutMap
+     *  就是 Viridis 但纹理从未创建，导致选 Viridis 时采样未绑定纹理全黑。 */
+    unsigned m_lutTex = 0;
     QOpenGLFunctions_4_3_Core* gl = nullptr;
     unsigned m_bgVao = 0;
     RenderStats m_stats{};

@@ -27,11 +27,11 @@ const char* kAlgorithmsJson = R"([
  {"id":"denoise.dmrdenoise","name":"DMR-Denoise（深度学习）","kind":"denoise","type":"dl",
   "description":"可微流形重建去噪，官方 MIT 权重，1024点patch真推理","backend":"ort","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.dmrdenoise/v1","model_dir":"denoise.dmrdenoise",
-  "metrics":["chamfer","p2p_mse","point_ratio","elapsed_ms"]},
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]},
  {"id":"denoise.score-denoise","name":"ScoreDenoise（深度学习）","kind":"denoise","type":"dl",
   "description":"score 场引导去噪（1024点patch）；无权重时回退 ROR 半径离群剔除","backend":"ort","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.score-denoise/v1","model_dir":"denoise.score-denoise",
-  "metrics":["chamfer","p2p_mse","point_ratio","elapsed_ms"]},
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]},
  {"id":"denoise.upsample","name":"PU-Net 上采样/补全（深度学习）","kind":"denoise","type":"dl",
   "description":"学习型点云上采样补全；无权重时回退几何细分上采样","backend":"ort","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.upsample/v1","model_dir":"denoise.upsample",
@@ -39,11 +39,11 @@ const char* kAlgorithmsJson = R"([
  {"id":"denoise.sor","name":"统计离群点移除（SOR）","kind":"denoise","type":"classic",
   "description":"kNN 平均距高斯剔除离群点","backend":"open3d","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.sor/v1","model_dir":"",
-  "metrics":["chamfer","p2p_mse","point_ratio","elapsed_ms"]},
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]},
  {"id":"denoise.ror","name":"半径离群点剔除（ROR）","kind":"denoise","type":"classic",
   "description":"k 近邻距离超过 μ+kσ 的点判为离群并剔除","backend":"open3d","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.ror/v1","model_dir":"",
-  "metrics":["chamfer","p2p_mse","point_ratio","elapsed_ms"]}
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]}
 ])";
 
 const char* kSchemaDmr = R"({"id":"denoise.dmrdenoise/v1","params":[
@@ -52,7 +52,7 @@ const char* kSchemaDmr = R"({"id":"denoise.dmrdenoise/v1","params":[
 ]})";
 const char* kSchemaScore = R"({"id":"denoise.score-denoise/v1","params":[
  {"key":"knn","type":"int","default":8,"min":3,"max":64,"label":"ROR 邻域点数"},
- {"key":"radius_mul","type":"double","default":1.5,"min":0.1,"max":5.0,"label":"ROR 半径倍数"},
+ {"key":"radius_mul","type":"double","default":2.0,"min":0.1,"max":5.0,"label":"ROR 半径倍数"},
  {"key":"chunk_points","type":"int","default":250000,"min":32768,"max":1000000,"label":"单块点数","unit":"point"}
 ]})";
 const char* kSchemaUpsample = R"({"id":"denoise.upsample/v1","params":[
@@ -62,12 +62,12 @@ const char* kSchemaUpsample = R"({"id":"denoise.upsample/v1","params":[
 ]})";
 const char* kSchemaSor = R"({"id":"denoise.sor/v1","params":[
  {"key":"knn","type":"int","default":20,"min":4,"max":200,"label":"邻域点数"},
- {"key":"std_mul","type":"double","default":1.0,"min":0.1,"max":5.0,"label":"标准差倍数"},
+ {"key":"std_mul","type":"double","default":2.0,"min":0.1,"max":5.0,"label":"标准差倍数"},
  {"key":"chunk_points","type":"int","default":250000,"min":32768,"max":1000000,"label":"单块点数"}
 ]})";
 const char* kSchemaRor = R"({"id":"denoise.ror/v1","params":[
  {"key":"knn","type":"int","default":8,"min":3,"max":64,"label":"邻域点数"},
- {"key":"radius_mul","type":"double","default":1.5,"min":0.1,"max":5.0,"label":"半径倍数"},
+ {"key":"radius_mul","type":"double","default":2.0,"min":0.1,"max":5.0,"label":"半径倍数"},
  {"key":"chunk_points","type":"int","default":250000,"min":32768,"max":1000000,"label":"单块点数"}
 ]})";
 
@@ -118,12 +118,12 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     if (std::strcmp(id, "denoise.sor") == 0) {
         st = pcdv::algo::runSor(req, *out,
                                 static_cast<int>(paramNum(req->params_json, "knn", 20)),
-                                paramNum(req->params_json, "std_mul", 1.0),
+                                paramNum(req->params_json, "std_mul", 2.0),
                                 static_cast<uint64_t>(paramNum(req->params_json, "chunk_points", 250000)));
     } else if (std::strcmp(id, "denoise.ror") == 0) {
         st = pcdv::algo::runRor(req, *out,
                                 static_cast<int>(paramNum(req->params_json, "knn", 8)),
-                                paramNum(req->params_json, "radius_mul", 1.5),
+                                paramNum(req->params_json, "radius_mul", 2.0),
                                 static_cast<uint64_t>(paramNum(req->params_json, "chunk_points", 250000)));
     } else if (std::strcmp(id, "denoise.dmrdenoise") == 0) {
         std::string usedBe, usedDev;
@@ -132,7 +132,7 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
             // DMR 迁移验证失败由 SOR 兜底（Spec §11），Console 经 log_text 明示
             pcdv::algo::freeOutput(*out);
             pcdv::algo::initOutput(*out);
-            st = pcdv::algo::runSor(req, *out, 20, 1.0, 250000);
+            st = pcdv::algo::runSor(req, *out, 20, 2.0, 250000);
             if (st == PCDV_OK)
                 pcdv::algo::setCStr(out->log_text, "DMR-Denoise 模型/后端不可用，已回退 SOR 基线");
         } else if (st == PCDV_OK) {
@@ -147,7 +147,7 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
             pcdv::algo::initOutput(*out);
             st = pcdv::algo::runRor(req, *out,
                                     static_cast<int>(paramNum(req->params_json, "knn", 8)),
-                                    paramNum(req->params_json, "radius_mul", 1.5),
+                                    paramNum(req->params_json, "radius_mul", 2.0),
                                     static_cast<uint64_t>(paramNum(req->params_json, "chunk_points", 250000)));
             if (st == PCDV_OK)
                 pcdv::algo::setCStr(out->log_text,
@@ -182,7 +182,8 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t0).count();
     const auto metrics = pcdv::algo::computeDenoiseMetrics(
-        out->out_xyz, out->out_count, req->secondary.xyz, req->secondary.count, req->input.count);
+        out->out_xyz, out->out_count, req->secondary.xyz, req->secondary.count, req->input.count,
+        req->input.xyz, req->input.count, req->secondary.labels);
     pcdv::algo::MetricEntry el;
     el.key = "elapsed_ms"; el.value = static_cast<double>(ms); el.unit = "ms"; el.higherIsBetter = false;
     auto all = metrics.entries;
@@ -190,7 +191,10 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     const std::string deviceJson =
         "{\"backend\":\"" + backend + "\",\"device\":\"" + device + "\"}";
     const std::string dataJson = "{\"points_in\":" + std::to_string(req->input.count) +
-                                 ",\"points_out\":" + std::to_string(out->out_count) + "}";
+                                 ",\"points_out\":" + std::to_string(out->out_count) +
+                                 ",\"has_gt\":" + (metrics.hasGt ? "true" : "false") +
+                                 ",\"has_outlier_gt\":" + (metrics.hasOutlierGt ? "true" : "false") +
+                                 "}";
     const std::string mj = pcdv::algo::makeMetricsJson(
         req->algorithm_id, req->params_json, deviceJson, dataJson, all);
     pcdv::algo::setCStr(out->metrics_json, mj);

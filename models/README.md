@@ -1,6 +1,6 @@
 # 模型仓库说明（PCDV / 鉴云 CloudSentry）
 
-本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。算法 id 白名单由 `ModelRegistry::validAlgoIds()` 锁定（现 17 个），manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
+本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。算法 id 白名单由 `ModelRegistry::validAlgoIds()` 锁定（现 18 个），manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
 
 README 只描述当前仓库里真实存在的文件与已验证的事实。
 
@@ -28,7 +28,7 @@ README 只描述当前仓库里真实存在的文件与已验证的事实。
 | defect.multimodal-seg | 点云+深度图多模态分割 | 曲率 + 深度梯度深度融合基线 | `{1,1024,3}` → `{1,1024,6}` |
 | defect.text-prompt-seg | 文本提示分割（CLIP 类提示+点云） | 关键词→类别 + 曲率阈值 | `{1,1024,3}` → `{1,1024,6}` |
 
-`defect.instance-seg`、`register.quality-eval`、`measure.primitive-seg`、`measure.dimensions` 为经典/几何算法，无模型依赖（`type: classic`）。
+`defect.instance-seg`、`defect.surface-residual`、`register.quality-eval`、`measure.primitive-seg`、`measure.dimensions` 为经典/几何算法，无模型依赖（`type: classic`）。
 
 辅助配置：`defect.classes.json`（6 类缺陷表，UI 可编辑）、`register/voxel.json`（2.5 cm 体素归一，训练/推理同源）。两者被代码直接引用，不能删除。
 

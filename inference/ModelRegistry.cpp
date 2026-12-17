@@ -21,7 +21,7 @@ const std::set<std::string>& validAlgoIds() {
         "denoise.dmrdenoise", "denoise.score-denoise", "denoise.upsample", "denoise.sor",
         "denoise.ror", "register.geotrans-icp", "register.icp", "register.quality-eval",
         "defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
-        "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg",
+        "defect.surface-residual", "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg",
         "measure.primitive-seg", "measure.dimensions"};
     return ids;
 }

@@ -5,6 +5,7 @@
 
 #include <QMetaObject>
 #include <QJsonDocument>
+#include <QJsonObject>
 
 #include <cstring>
 
@@ -125,6 +126,8 @@ void AlgoJobRunner::runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> inp
             const int idx = cloud.appendScalarField("result", out.out_count);
             std::memcpy(cloud.field(idx)->data(), out.out_scalar,
                         static_cast<size_t>(out.out_count) * sizeof(float));
+            // 算法输出的逐点分数/残差/曲率必须设为激活标量场，否则视口 ScalarLut 与导出取不到它
+            cloud.activeScalarIdx = idx;
         }
         if (out.out_labels) {
             cloud.ensureLabels();
@@ -132,7 +135,21 @@ void AlgoJobRunner::runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> inp
                         static_cast<size_t>(out.out_count));
         }
     }
-    if (out.metrics_json) result.setMetricsJson(out.metrics_json);
+    if (out.metrics_json) {
+        std::string metrics = out.metrics_json;
+        // Provider 回退基线（log_text 含“回退”）是降级事件：把 fallback=true 与原因写进
+        // 指标 JSON，让结果面板、报告导出与后续离线分析都能识别，而不是只留在日志里。
+        if (out.log_text && std::string(out.log_text).find("回退") != std::string::npos) {
+            QJsonDocument jd = QJsonDocument::fromJson(QByteArray::fromStdString(metrics));
+            if (jd.isObject()) {
+                QJsonObject obj = jd.object();
+                obj.insert(QStringLiteral("fallback"), true);
+                obj.insert(QStringLiteral("fallback_reason"), QString::fromUtf8(out.log_text));
+                metrics = QJsonDocument(obj).toJson(QJsonDocument::Compact).toStdString();
+            }
+        }
+        result.setMetricsJson(metrics);
+    }
     if (out.log_text) result.setLogText(out.log_text);
     pcdv::Mat4f T = pcdv::Mat4f::Identity();
     for (int r = 0; r < 4; ++r) {

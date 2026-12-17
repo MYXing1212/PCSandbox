@@ -113,7 +113,7 @@ PcdvStatus runGeoTransformer(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
         for (int c = 0; c < 4; ++c) T0[r * 4 + c] = coarse(r, c);
 
     // 网络粗配 → ICP 精配（迭代上限/容差来自参数 schema，不再写死）。
-    const int iter = maxIter > 0 ? maxIter : 30;
+    const int iter = maxIter > 0 ? maxIter : 100;
     const double tol = tolerance > 0.0 ? tolerance : 1e-4;
     return runIcpFrom(req, out, iter, tol, T0);
 }

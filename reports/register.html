@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点云配准 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a class="active" href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>点云配准</h1>
+  <p>GeoTransformer+ICP / ICP / quality-eval，对照 GT 变换核验 RRE / RTE</p>
+  <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 4/4 PASS</span><span class="badge info">截图 4/4 校验通过</span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+</div>
+<section class="section">
+  <h2>测试方法</h2>
+  <ol class="method">
+    <li><b>配对：</b>在“配准”页签载入源 <code>samples/industrial/register_bracket_src.xyz</code>（9,793 点，18% 遮挡）与目标 <code>samples/industrial/register_bracket_ref.xyz</code>（11,943 点）。</li>
+    <li><b>运行：</b>依次执行 GeoTransformer+ICP、ICP（单位变换起配）、quality-eval，记录 rmse / overlap / quality_score / inlier_rmse / elapsed_ms 与 4×4 位姿矩阵。</li>
+    <li><b>GT 精度核验：</b>读取 <code>samples/industrial/ground_truth.json</code> 的 <code>datasets.register_pair.T_gt_row_major</code>，离线计算旋转误差 RRE = arccos((tr(R_est·R_GTᵀ)−1)/2) 与平移误差 RTE = ‖t_est−t_GT‖。方向约定：<b>算法输出 T_est 与 T_gt⁻¹ 同向（target→source）</b>，故与 T_gt⁻¹ 比较。</li>
+    <li><b>伪 GT 回归守卫：</b>目标云的 intensity 标量场位于请求缓冲前部，曾被测成 4×4 GT 产生 rre=5497° 的伪指标；现要求 <code>isRigidTransform4x4()</code> 校验通过才作为 GT，<code>register.gt_guard</code> 断言结果指标中不含 rre/rte。</li>
+  </ol>
+</section>
+
+<section class="section">
+  <h2>测试数据与 GT 变换</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>项</th><th>值</th><th>来源</th></tr></thead>
+    <tbody>
+      <tr><td>源点云</td><td><code>samples/industrial/register_bracket_src.xyz</code>（9,793 点）</td><td>ground_truth.datasets.register_pair.src</td></tr>
+      <tr><td>目标点云</td><td><code>samples/industrial/register_bracket_ref.xyz</code>（11,943 点）</td><td>ground_truth.datasets.register_pair.ref</td></tr>
+      <tr><td>GT 旋转</td><td>绕轴 (0.25, 0.45, 0.86) 旋转 10.0°</td><td>T_gt_row_major</td></tr>
+      <tr><td>GT 平移</td><td>(6.0, -4.5, 8.0) mm</td><td>rotation_center = (-1.948, 13.826, 7.289)</td></tr>
+      <tr><td>数据条件</td><td>遮挡比例 0.18，噪声 σ=0.03 mm</td><td>ground_truth.json</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="section">
+  <h2>配准结果与 GT 精度核验</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th>后端</th><th class="num">rmse (mm)</th><th class="num">overlap</th><th class="num">quality_score</th><th class="num">inlier_rmse (mm)</th><th class="num">RRE (°)</th><th class="num">RTE (mm)</th><th class="num">算法耗时</th><th class="num">端到端</th><th>判定</th></tr></thead>
+    <tbody><tr><td>GeoTransformer + ICP<br><code>register.geotrans-icp</code></td><td>ort</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0331</td><td class='num'>0.0004</td><td class='num'>390</td><td class='num'>528</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>ICP（经典基线）<br><code>register.icp</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>158</td><td class='num'>308</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>配准质量评估 quality-eval<br><code>register.quality-eval</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>0.9897</td><td class='num'>0.0516</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>162</td><td class='num'>311</td><td><span class="badge ok">rmse 合格</span></td></tr></tbody>
+  </table></div>
+  <p class="muted">rmse 阈值：5 mm（指标面板 pass 判定）。RRE / RTE 为报告生成器对照 GT 变换离线计算，非算法自报。</p>
+  <div class="callout ok"><b>结论：</b>4/4 用例通过。两条配准链路在含噪、含 18% 遮挡的钣金支架上均恢复到亚 0.1° / 亚 0.001 mm：GeoTransformer+ICP RRE=0.0331°、RTE=0.0004 mm；ICP RRE=0.0375°、RTE=0.0004 mm；rmse 0.0516 mm 远低于 5 mm 阈值；quality-eval 给出 quality_score=0.9897。</div>
+  <div class="callout"><b>伪 GT 守卫用例：</b><code>register.gt_guard</code> <span class="badge ok">PASS</span> — 指标仅 rmse/overlap/elapsed_ms，无伪 RRE/RTE</div>
+  <details><summary>展开查看 4×4 位姿矩阵（T_est 与 T_gt⁻¹）</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div><h4 style='margin-top:0'>GeoTransformer+ICP 估计变换 T_est（行优先，目标→源）</h4><div><div class='muted' style='font-size:12px;margin-bottom:4px'>T_est</div><div class='tbl-wrap'><table class='tbl' style='font-size:11.5px'><thead><tr><th></th><th class='num'>c0</th><th class='num'>c1</th><th class='num'>c2</th><th class='num'>c3</th></tr></thead><tbody><tr><td class='muted'>0</td><td class='num'>0.985754</td><td class='num'>0.150695</td><td class='num'>-0.074702</td><td class='num'>-6.205731</td></tr><tr><td class='muted'>1</td><td class='num'>-0.147293</td><td class='num'>0.987870</td><td class='num'>0.049157</td><td class='num'>4.458245</td></tr><tr><td class='muted'>2</td><td class='num'>0.081203</td><td class='num'>-0.037454</td><td class='num'>0.995994</td><td class='num'>-7.918333</td></tr><tr><td class='muted'>3</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>1.000000</td></tr></tbody></table></div></div></div><div><h4 style='margin-top:0'>ICP 估计变换 T_est（行优先，目标→源）</h4><div><div class='muted' style='font-size:12px;margin-bottom:4px'>T_est</div><div class='tbl-wrap'><table class='tbl' style='font-size:11.5px'><thead><tr><th></th><th class='num'>c0</th><th class='num'>c1</th><th class='num'>c2</th><th class='num'>c3</th></tr></thead><tbody><tr><td class='muted'>0</td><td class='num'>0.985754</td><td class='num'>0.150695</td><td class='num'>-0.074702</td><td class='num'>-6.205726</td></tr><tr><td class='muted'>1</td><td class='num'>-0.147293</td><td class='num'>0.987870</td><td class='num'>0.049157</td><td class='num'>4.458241</td></tr><tr><td class='muted'>2</td><td class='num'>0.081203</td><td class='num'>-0.037454</td><td class='num'>0.995993</td><td class='num'>-7.918331</td></tr><tr><td class='muted'>3</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>1.000000</td></tr></tbody></table></div></div></div><div><h4 style='margin-top:0'>GT 逆变换 T_gt⁻¹</h4><div><div class='muted' style='font-size:12px;margin-bottom:4px'>T_gt⁻¹</div><div class='tbl-wrap'><table class='tbl' style='font-size:11.5px'><thead><tr><th></th><th class='num'>c0</th><th class='num'>c1</th><th class='num'>c2</th><th class='num'>c3</th></tr></thead><tbody><tr><td class='muted'>0</td><td class='num'>0.985753</td><td class='num'>0.150696</td><td class='num'>-0.074711</td><td class='num'>-6.205358</td></tr><tr><td class='muted'>1</td><td class='num'>-0.147294</td><td class='num'>0.987870</td><td class='num'>0.049165</td><td class='num'>4.458285</td></tr><tr><td class='muted'>2</td><td class='num'>0.081214</td><td class='num'>-0.037460</td><td class='num'>0.995992</td><td class='num'>-7.918475</td></tr><tr><td class='muted'>3</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>0.000000</td><td class='num'>1.000000</td></tr></tbody></table></div></div></div></div>
+    <p class="muted">对比可见 R_est 与 R_gtᵀ 逐元素吻合、t_est 与 −R_gtᵀ·t_gt 吻合。</p>
+  </details>
+</section>
+
+<section class="section">
+  <h2>用例执行结果（4 项）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+<thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
+<tbody><tr><td class='num'>1</td><td><code>algo.geotrans_icp</code></td><td>GeoTransformer 深度配准 + ICP 精配</td><td><span class="badge ok">PASS</span></td><td>耗时 528 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）</td></tr><tr><td class='num'>2</td><td><code>algo.icp</code></td><td>ICP 精配（经典基线，单位变换起配）</td><td><span class="badge ok">PASS</span></td><td>耗时 308 ms · 结果 9793 点</td></tr><tr><td class='num'>3</td><td><code>register.gt_guard</code></td><td>目标云 intensity 标量场不被误判为 GT 变换（无 rre/rte 伪指标）</td><td><span class="badge ok">PASS</span></td><td>指标仅 rmse/overlap/elapsed_ms，无伪 RRE/RTE</td></tr><tr><td class='num'>4</td><td><code>algo.quality_eval</code></td><td>配准质量评估（quality-eval）</td><td><span class="badge ok">PASS</span></td><td>耗时 311 ms · 结果 9793 点</td></tr></tbody></table></div>
+</section>
+
+<section class="section">
+  <h2>截图证据</h2>
+  <div class="shots"><figure class="shot">
+  <div class="im"><img src="raw/register_01_ready.png" alt="配准页：源=register_bracket_src.xyz，目标=register_bracket_ref.xyz" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">配准页：源=register_bracket_src.xyz，目标=register_bracket_ref.xyz</div>
+    <div class="cap-m"><code>reports/raw/register_01_ready.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/register_02_geotrans.png" alt="GeoTransformer+ICP 配准结果（左：源，右：配准后）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">GeoTransformer+ICP 配准结果（左：源，右：配准后）</div>
+    <div class="cap-m"><code>reports/raw/register_02_geotrans.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/register_03_icp.png" alt="ICP 精配结果（经典基线）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">ICP 精配结果（经典基线）</div>
+    <div class="cap-m"><code>reports/raw/register_03_icp.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/register_04_overlay.png" alt="配准页「叠加显示结果」对比着色" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">配准页「叠加显示结果」对比着色</div>
+    <div class="cap-m"><code>reports/raw/register_04_overlay.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure></div>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
+  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

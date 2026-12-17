@@ -5,6 +5,7 @@
 
 #include "MainWindow.h"
 #include "DocShots.h"
+#include "ReportProbe.h"
 #include "ThemeManager.h"
 #include "UiSelfCheck.h"
 
@@ -71,13 +72,26 @@ int main(int argc, char* argv[]) {
     QString shotPath;
     QString openPath;
     QString docShotsDir;
+    QString probeDir;
+    QString probeDataDir;
     for (const QString& a : args) {
         if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--docshots="))) docShotsDir = a.mid(11);
+        else if (a.startsWith(QStringLiteral("--probe="))) probeDir = a.mid(8);
+        else if (a.startsWith(QStringLiteral("--probe-data="))) probeDataDir = a.mid(13);
     }
     if (!openPath.isEmpty()) {
         QTimer::singleShot(400, &window, [&window, &openPath]() { window.importPath(openPath); });
+    }
+    // 测试报告探针：进程内驱动全模块场景，写 probe_result.json + 截图（reports/ 的原始数据源）。
+    if (!probeDir.isEmpty()) {
+        int code = 0;
+        QTimer::singleShot(300, &window, [&window, &probeDir, &probeDataDir, &code]() {
+            code = pcdv::app::runReportProbe(&window, probeDir, probeDataDir);
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
     }
     if (!docShotsDir.isEmpty() && !uiTest) {
         int code = 0;

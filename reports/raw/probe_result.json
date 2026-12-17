@@ -1,0 +1,2300 @@
+{
+    "backends": [
+        {
+            "cuda": false,
+            "device": "CPU",
+            "engine_present": false,
+            "id": "ort",
+            "model_present": true,
+            "name": "ONNX Runtime",
+            "ready": true,
+            "reason": ""
+        },
+        {
+            "cuda": false,
+            "device": "CPU",
+            "engine_present": false,
+            "id": "torch",
+            "model_present": false,
+            "name": "LibTorch",
+            "ready": false,
+            "reason": "TorchScript 模型文件缺失"
+        },
+        {
+            "cuda": false,
+            "device": "CPU",
+            "engine_present": false,
+            "id": "trt",
+            "model_present": false,
+            "name": "TensorRT",
+            "ready": false,
+            "reason": "NVIDIA 驱动/CUDA 不可用"
+        },
+        {
+            "cuda": false,
+            "device": "CPU",
+            "engine_present": false,
+            "id": "open3d",
+            "model_present": false,
+            "name": "Open3D 内置 ML",
+            "ready": false,
+            "reason": "Open3D-ML 算子产物 open3d_torch_ops.dll 缺失（MVP 源码编译 BUILD_PYTORCH_OPS=ON）；Windows 不支持 TensorFlow ops，仅 PyTorch ops 可用"
+        }
+    ],
+    "data_dir": "samples/industrial",
+    "env": {
+        "dpr": 1.5,
+        "finished_at": "2026-12-17T14:47:10",
+        "run_id": "probe-20261217T064546Z",
+        "title": "鉴云 CloudSentry · 点云算法验证平台",
+        "window_size": "1600x960"
+    },
+    "fail": 0,
+    "generated_at": "2026-12-17T14:47:10",
+    "out_dir": "reports/raw",
+    "pass": 56,
+    "screenshots": [
+        {
+            "caption": "法兰管件：法兰盘 + 8 螺栓孔 + 管体 + 角焊缝 + 凹坑/划痕（37,180 点）",
+            "file": "data_01_flange_loaded.png",
+            "height": 1440,
+            "module": "data-io",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "钣金折弯支架：12 孔阵列 + U 形切槽 + 折弯（21,760 点）",
+            "file": "data_02_bracket_loaded.png",
+            "height": 1440,
+            "module": "data-io",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "焊缝深度图伪彩叠加：焊缝脊 + 气孔 + 咬边（16bit PNG，已按 sidecar 标定）",
+            "file": "data_03_depth_loaded.png",
+            "height": 1440,
+            "module": "data-io",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "法兰管件：强度标量场 + turbo 色带",
+            "file": "viewport_01_scalar_lut.png",
+            "height": 1440,
+            "module": "viewport",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "法线着色：表面法向直接可见（法兰/管壁/焊缝/缺陷各自朝向）",
+            "file": "viewport_02_normal_shading.png",
+            "height": 1440,
+            "module": "viewport",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "法线线段叠加：管壁/端面/孔壁法线朝外",
+            "file": "viewport_03_normals.png",
+            "height": 1440,
+            "module": "viewport",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "四视口布局：同一法兰管件多视角联动",
+            "file": "viewport_04_quad.png",
+            "height": 1440,
+            "module": "viewport",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "等轴测视角（view.iso）",
+            "file": "viewport_05_iso.png",
+            "height": 1440,
+            "module": "viewport",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "去噪页：选择 DMR-Denoise，输入法兰管件（双视口对照）",
+            "file": "denoise_01_ready.png",
+            "height": 1440,
+            "module": "denoise",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "DMR-Denoise 结果（左：输入，右：去噪结果）",
+            "file": "denoise_02_dmr.png",
+            "height": 1440,
+            "module": "denoise",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "SOR 结果（左：含 180 个飞点的输入，右：剔除后）",
+            "file": "denoise_03_sor.png",
+            "height": 1440,
+            "module": "denoise",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "SOR 绑定离群 GT：指标面板给出 Chamfer（仅 GT 清洗点）、离群 Precision/Recall/F1",
+            "file": "denoise_04_sor_gt.png",
+            "height": 1440,
+            "module": "denoise",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "配准页：源=register_bracket_src.xyz，目标=register_bracket_ref.xyz",
+            "file": "register_01_ready.png",
+            "height": 1440,
+            "module": "register",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "GeoTransformer+ICP 配准结果（左：源，右：配准后）",
+            "file": "register_02_geotrans.png",
+            "height": 1440,
+            "module": "register",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "ICP 精配结果（经典基线）",
+            "file": "register_03_icp.png",
+            "height": 1440,
+            "module": "register",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "配准页「叠加显示结果」对比着色",
+            "file": "register_04_overlay.png",
+            "height": 1440,
+            "module": "register",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "PointNet++ 分割结果：类别着色 + 缺陷高亮脉冲",
+            "file": "defect_01_pointnet2.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "法向异常基线结果（高曲率点标为缺陷）",
+            "file": "defect_02_normal_anomaly.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "3D 异常检测模型不可用回退基线：指标面板显示「基线回退」徽标与原因",
+            "file": "defect_05_fallback.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "实例分割结果（按连通簇着色）",
+            "file": "defect_03_instance.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "多模态缺陷检测：输入 weld_scan.xyz，深度图 weld_seam_depth.png 自动附带",
+            "file": "defect_04_multimodal.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "曲面残差基线 + GT：缺陷二值 P/R/F1、实例级 IoU、每类 Recall；data 含基元数（平面/圆柱/球）与缺陷簇数",
+            "file": "defect_06_surface_residual.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "PointNet++ 绑定 GT 复评：二值 P/R/F1 与实例级 IoU —— 合成训练域在工业实件上精确率/实例 IoU 显著偏低（域差距实证，需真实样本微调/重训）",
+            "file": "defect_07_pointnet2_gt.png",
+            "height": 1440,
+            "module": "defect",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "公差判定（超差演示）：名义 X=150、实测≈160.14，aabb_x_dev≈+10.14 mm 超出 +0.5 mm，结论“不合格”且超差项标红",
+            "file": "measure_03_tolerance.png",
+            "height": 1440,
+            "module": "measure",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "尺寸测量结果：AABB/OBB 数值 + 名义 160×92×37、±0.5 mm 公差判定（合格绿字）+ AABB/OBB 口径说明",
+            "file": "measure_01_dimensions.png",
+            "height": 1440,
+            "module": "measure",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "基元分割结果：平面/圆柱（圆孔）标签着色 + 结论卡「孔特征」说明（识别 N 个圆柱面，其中 M 个为孔/内孔特征）",
+            "file": "measure_02_primitive.png",
+            "height": 1440,
+            "module": "measure",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "指令栏输入「俯视」回车，视角切到俯视",
+            "file": "shell_01_command.png",
+            "height": 1440,
+            "module": "shell",
+            "ok": true,
+            "width": 2400
+        },
+        {
+            "caption": "Console 面板展开：本次探针运行的完整日志",
+            "file": "shell_02_console.png",
+            "height": 1440,
+            "module": "shell",
+            "ok": true,
+            "width": 2400
+        }
+    ],
+    "steps": [
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 155,
+                "path": "samples/industrial/flange_pipe.xyz",
+                "points": 37180,
+                "scalar_fields": 1,
+                "source_path": "samples/industrial/flange_pipe.xyz"
+            },
+            "detail": "37180 点 · 导入 155 ms",
+            "id": "import.flange_pipe",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入法兰管件 flange_pipe.xyz（XYZ + 强度）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 87,
+                "path": "samples/industrial/sheet_bracket.ply",
+                "points": 21760,
+                "scalar_fields": 1,
+                "source_path": "samples/industrial/sheet_bracket.ply"
+            },
+            "detail": "21760 点 · 导入 87 ms",
+            "id": "import.sheet_bracket",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入钣金折弯支架 sheet_bracket.ply（PLY ascii + 强度标量列）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 62,
+                "path": "samples/industrial/flange_pipe_8k.pcd",
+                "points": 8000,
+                "scalar_fields": 0,
+                "source_path": "samples/industrial/flange_pipe_8k.pcd"
+            },
+            "detail": "8000 点 · 导入 62 ms",
+            "id": "import.flange_pipe_8k_pcd",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入 PCD 降采样版本 flange_pipe_8k.pcd（PCD v0.7 ascii）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 61,
+                "path": "samples/industrial/weld_scan.xyz",
+                "points": 19200,
+                "scalar_fields": 1,
+                "source_path": "samples/industrial/weld_scan.xyz"
+            },
+            "detail": "19200 点 · 导入 61 ms",
+            "id": "import.weld_scan",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入焊缝反投影点云 weld_scan.xyz（由深度图反投影，19,200 点）"
+        },
+        {
+            "data": {
+                "bit_depth": 16,
+                "calibrated": true,
+                "height": 480,
+                "import_ms": 68,
+                "offset": 50,
+                "path": "samples/industrial/weld_seam_depth.png",
+                "raw_max": 10285,
+                "raw_min": 8713,
+                "scale": 0.019999999552965164,
+                "width": 640
+            },
+            "detail": "640×480 · 16bit · 已标定 · 导入 68 ms",
+            "id": "import.weld_depth",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入 16bit 焊缝深度图 weld_seam_depth.png（640×480 + sidecar 标定）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 71,
+                "path": "samples/industrial/register_bracket_ref.xyz",
+                "points": 11943,
+                "scalar_fields": 1,
+                "source_path": "samples/industrial/register_bracket_ref.xyz"
+            },
+            "detail": "11943 点 · 导入 71 ms",
+            "id": "import.register_ref",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入配准参考点云 register_bracket_ref.xyz（目标 / 位姿 A）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 140,
+                "path": "samples/industrial/register_bracket_src.xyz",
+                "points": 9793,
+                "scalar_fields": 1,
+                "source_path": "samples/industrial/register_bracket_src.xyz"
+            },
+            "detail": "9793 点 · 导入 140 ms",
+            "id": "import.register_src",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入配准待配准点云 register_bracket_src.xyz（源 / 位姿 B，含遮挡）"
+        },
+        {
+            "detail": "未新增实体，状态栏给出错误提示，程序不崩溃",
+            "id": "import.missing_file",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入不存在的文件（容错提示）"
+        },
+        {
+            "detail": "明确拒绝并在 Console 记录错误，未崩溃",
+            "id": "import.las_unavailable",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入需 Open3D 的 LAS 格式（当前构建未启用）"
+        },
+        {
+            "data": {
+                "has_rgb": false,
+                "import_ms": 74,
+                "path": "reports/raw/bracket_subset.obj",
+                "points": 200,
+                "scalar_fields": 0,
+                "source_path": "reports/raw/bracket_subset.obj"
+            },
+            "detail": "200 点 · 导入 74 ms",
+            "id": "import.obj_subset",
+            "module": "data-io",
+            "ok": true,
+            "title": "导入 OBJ 网格顶点（200 顶点子集）"
+        },
+        {
+            "data": {
+                "path": "reports/raw/export_bracket.ply",
+                "points": 21760
+            },
+            "detail": "写出 21760 点，读回 21760 点一致",
+            "id": "export.ply",
+            "module": "data-io",
+            "ok": true,
+            "title": "导出 PLY 并读回校验"
+        },
+        {
+            "data": {
+                "path": "reports/raw/export_bracket.pcd",
+                "points": 21760
+            },
+            "detail": "写出 21760 点，读回 21760 点一致",
+            "id": "export.pcd",
+            "module": "data-io",
+            "ok": true,
+            "title": "导出 PCD 并读回校验"
+        },
+        {
+            "detail": "着色=ScalarLut 色带=turbo，视口即时重绘",
+            "id": "shading.scalar_lut",
+            "module": "viewport",
+            "ok": true,
+            "title": "着色：标量场 LUT（intensity）+ turbo 色带"
+        },
+        {
+            "detail": "着色=Normal，法线分量映射到 R/G/B",
+            "id": "shading.normal",
+            "module": "viewport",
+            "ok": true,
+            "title": "着色：法线方向 RGB"
+        },
+        {
+            "detail": "RenderObject.pointSize=6.0，已请求视口重绘",
+            "id": "point_size",
+            "module": "viewport",
+            "ok": true,
+            "title": "点大小滑块 2 → 6 px（无需点视口即时生效）"
+        },
+        {
+            "detail": "生成 37180 条法线线段（KD 树 kNN PCA 拟合）",
+            "id": "normals.segments",
+            "module": "viewport",
+            "ok": true,
+            "title": "法线线段开关：拟合表面法线并以线段绘制"
+        },
+        {
+            "detail": "引擎 pointBudget=2,000,000",
+            "id": "lod.budget",
+            "module": "viewport",
+            "ok": true,
+            "title": "LOD 点预算 8M → 2M 接入渲染引擎"
+        },
+        {
+            "detail": "布局模式=Quad，四个视口全部可见",
+            "id": "layout.quad",
+            "module": "viewport",
+            "ok": true,
+            "title": "四视口布局（单/双/四联动）"
+        },
+        {
+            "detail": "布局模式=Single",
+            "id": "layout.single",
+            "module": "viewport",
+            "ok": true,
+            "title": "切回单视口布局"
+        },
+        {
+            "detail": "yaw=35.0° pitch=25.0° distance=225.0",
+            "id": "camera.iso",
+            "module": "viewport",
+            "ok": true,
+            "title": "相机预设：等轴测（Iso）"
+        },
+        {
+            "detail": "yaw=0.0° pitch=89.0°",
+            "id": "camera.top",
+            "module": "viewport",
+            "ok": true,
+            "title": "相机预设：俯视（Top）"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "denoise.dmrdenoise",
+                "entity_id": "c7ae7ece-96e1-44db-a1ab-1baf0743a03a",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "denoise.dmrdenoise",
+                    "data": {
+                        "has_gt": false,
+                        "has_outlier_gt": false,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "ort",
+                        "device": "CPU"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "point_ratio",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 23165
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "device_mode": "auto"
+                    }
+                },
+                "points": 37180,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 23309
+            },
+            "detail": "耗时 23309 ms · 结果 37180 点",
+            "id": "algo.dmr",
+            "module": "denoise",
+            "ok": true,
+            "title": "DMR-Denoise（深度学习）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "denoise.sor",
+                "entity_id": "cb1c5e9c-d3bb-456d-8c3e-894922d7cf66",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "denoise.sor",
+                    "data": {
+                        "has_gt": false,
+                        "has_outlier_gt": false,
+                        "points_in": 37180,
+                        "points_out": 36993
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "point_ratio",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.9949704142011835
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 78
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "knn": 20,
+                        "std_mul": 2
+                    }
+                },
+                "points": 36993,
+                "removed_count": 187,
+                "removed_csv": "removed_sor.csv",
+                "removed_matched": 36993,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 202
+            },
+            "detail": "耗时 202 ms · 结果 36993 点",
+            "id": "algo.sor",
+            "module": "denoise",
+            "ok": true,
+            "title": "SOR 统计离群点移除（经典基线）· 法兰管件"
+        },
+        {
+            "data": {
+                "gt_entity": "8dbbcdf9-65cc-41cd-b3c4-2bb36c1890a3",
+                "gt_outliers": 180,
+                "gt_points": 37180
+            },
+            "detail": "GT 实体 8dbbcdf9-65cc-41cd-b3c4-2bb36c1890a3（37180 点，其中离群标签 180 点）；输入保持 9cbab4da-5a67-40c1-b358-5cd5f19d61f6，结果面板按 data.has_gt 切换为与 GT 比对",
+            "id": "denoise.gt_bind",
+            "module": "denoise",
+            "ok": true,
+            "title": "去噪页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "denoise.sor",
+                "entity_id": "1fce9855-5728-4047-a323-d25e731dbd60",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "denoise.sor",
+                    "data": {
+                        "has_gt": true,
+                        "has_outlier_gt": true,
+                        "points_in": 37180,
+                        "points_out": 36993
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "chamfer",
+                            "pass": true,
+                            "threshold": 50,
+                            "unit": "mm",
+                            "value": 0.02438278216765914
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "p2p_mse",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 0.00029726003311775825
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_precision",
+                            "pass": true,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.9625668449197861
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_recall",
+                            "pass": true,
+                            "threshold": 0.9,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_f1",
+                            "pass": true,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.9809264305177112
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "point_ratio",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.9949704142011835
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 76
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "knn": 20,
+                        "std_mul": 2
+                    }
+                },
+                "points": 36993,
+                "removed_count": 187,
+                "removed_csv": "removed_sor_gt.csv",
+                "removed_matched": 36993,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 249
+            },
+            "detail": "耗时 249 ms · 结果 36993 点",
+            "id": "algo.sor_gt",
+            "module": "denoise",
+            "ok": true,
+            "title": "SOR + GT：离群 Precision/Recall/F1 与干净点 Chamfer"
+        },
+        {
+            "data": {
+                "chamfer": 0.02438278216765914,
+                "has_gt": true,
+                "has_outlier_gt": true,
+                "keys_present": true,
+                "outlier_f1": 0.9809264305177112,
+                "outlier_precision": 0.9625668449197861,
+                "outlier_recall": 1,
+                "p2p_mse": 0.00029726003311775825
+            },
+            "detail": "离群 P=0.963 R=1.000 F1=0.981；Chamfer=0.0244 mm（仅 GT 清洗点）、P2P MSE=0.000297；data.has_gt=true has_outlier_gt=true",
+            "id": "denoise.gt_metrics",
+            "module": "denoise",
+            "ok": true,
+            "title": "去噪 GT 指标契约：data.has_gt / has_outlier_gt + 离群 P/R/F1 + 干净 Chamfer"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "denoise.ror",
+                "entity_id": "cf9767b7-11e5-4e62-8461-f56a90ccaab6",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "denoise.ror",
+                    "data": {
+                        "has_gt": true,
+                        "has_outlier_gt": true,
+                        "points_in": 37180,
+                        "points_out": 36995
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "chamfer",
+                            "pass": true,
+                            "threshold": 50,
+                            "unit": "mm",
+                            "value": 0.01520231546876802
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "p2p_mse",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 0.00011555519780597172
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_precision",
+                            "pass": true,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.972972972972973
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_recall",
+                            "pass": true,
+                            "threshold": 0.9,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "outlier_f1",
+                            "pass": true,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.9863013698630138
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "point_ratio",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.9950242065626681
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 39
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "knn": 8,
+                        "radius_mul": 2
+                    }
+                },
+                "points": 36995,
+                "removed_count": 185,
+                "removed_csv": "removed_ror.csv",
+                "removed_matched": 36995,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 184
+            },
+            "detail": "耗时 184 ms · 结果 36995 点",
+            "id": "algo.ror",
+            "module": "denoise",
+            "ok": true,
+            "title": "ROR 半径离群点剔除（经典基线）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "register.geotrans-icp",
+                "entity_id": "32243523-d590-479a-9e7c-9d6e62ce6943",
+                "fallback": false,
+                "log_text": "体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）",
+                "metrics": {
+                    "algorithm_id": "register.geotrans-icp",
+                    "data": {
+                        "points_in": 9793,
+                        "points_target": 11943
+                    },
+                    "device": {
+                        "backend": "ort",
+                        "device": "CPU"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "rmse",
+                            "pass": true,
+                            "threshold": 5,
+                            "unit": "mm",
+                            "value": 0.051620572925783224
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "overlap",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 390
+                        }
+                    ],
+                    "params": {
+                        "max_iter": 100,
+                        "tolerance": 1e-04,
+                        "voxel_cm": 2.5
+                    }
+                },
+                "points": 9793,
+                "transform": [
+                    0.9857537746429443,
+                    0.1506945788860321,
+                    -0.07470174878835678,
+                    -6.205731391906738,
+                    -0.14729294180870056,
+                    0.987870454788208,
+                    0.04915720596909523,
+                    4.458244800567627,
+                    0.081203393638134,
+                    -0.03745386376976967,
+                    0.9959935545921326,
+                    -7.918332576751709,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 528
+            },
+            "detail": "耗时 528 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）",
+            "id": "algo.geotrans_icp",
+            "module": "register",
+            "ok": true,
+            "title": "GeoTransformer 深度配准 + ICP 精配"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "register.icp",
+                "entity_id": "7de285ab-3b71-4c44-a58c-18558c3a10d8",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "register.icp",
+                    "data": {
+                        "points_in": 9793,
+                        "points_target": 11943
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "rmse",
+                            "pass": true,
+                            "threshold": 5,
+                            "unit": "mm",
+                            "value": 0.05162054656028458
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "overlap",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 158
+                        }
+                    ],
+                    "params": {
+                        "max_iter": 50,
+                        "tolerance": 1e-04
+                    }
+                },
+                "points": 9793,
+                "transform": [
+                    0.9857537150382996,
+                    0.15069475769996643,
+                    -0.07470174133777618,
+                    -6.20572566986084,
+                    -0.1472930908203125,
+                    0.987870454788208,
+                    0.04915696382522583,
+                    4.458240985870361,
+                    0.08120335638523102,
+                    -0.03745361417531967,
+                    0.9959934949874878,
+                    -7.918331146240234,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 308
+            },
+            "detail": "耗时 308 ms · 结果 9793 点",
+            "id": "algo.icp",
+            "module": "register",
+            "ok": true,
+            "title": "ICP 精配（经典基线，单位变换起配）"
+        },
+        {
+            "detail": "指标仅 rmse/overlap/elapsed_ms，无伪 RRE/RTE",
+            "id": "register.gt_guard",
+            "module": "register",
+            "ok": true,
+            "title": "目标云 intensity 标量场不被误判为 GT 变换（无 rre/rte 伪指标）"
+        },
+        {
+            "data": {
+                "active_scalar": -1,
+                "algo_id": "register.quality-eval",
+                "entity_id": "1ef3819d-2469-4636-9d51-23ba67291ed7",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "register.quality-eval",
+                    "data": {
+                        "points_in": 9793,
+                        "points_target": 11943
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "rmse",
+                            "pass": true,
+                            "threshold": 5,
+                            "unit": "mm",
+                            "value": 0.05162054656028458
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "overlap",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "quality_score",
+                            "pass": null,
+                            "unit": "",
+                            "value": 0.9897290013738383
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "inlier_rmse",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 0.05162054656028458
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 162
+                        }
+                    ],
+                    "params": {
+                        "inlier_dist": 5,
+                        "max_iter": 50,
+                        "tolerance": 1e-04
+                    }
+                },
+                "points": 9793,
+                "transform": [
+                    0.9857537150382996,
+                    0.15069475769996643,
+                    -0.07470174133777618,
+                    -6.20572566986084,
+                    -0.1472930908203125,
+                    0.987870454788208,
+                    0.04915696382522583,
+                    4.458240985870361,
+                    0.08120335638523102,
+                    -0.03745361417531967,
+                    0.9959934949874878,
+                    -7.918331146240234,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 311
+            },
+            "detail": "耗时 311 ms · 结果 9793 点",
+            "id": "algo.quality_eval",
+            "module": "register",
+            "ok": true,
+            "title": "配准质量评估（quality-eval）"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.pointnet2-seg",
+                "entity_id": "f2390422-8931-49e2-8d45-ae2cd742e710",
+                "fallback": false,
+                "label_text": "0:5643 3:656 4:30881",
+                "labels_hist": {
+                    "0": 5643,
+                    "3": 656,
+                    "4": 30881
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "defect.pointnet2-seg",
+                    "data": {
+                        "has_gt": false,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "ort",
+                        "device": "CPU"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 142
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "num_classes": 6
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_pointnet2.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 259
+            },
+            "detail": "耗时 259 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
+            "id": "algo.pointnet2_seg",
+            "module": "defect",
+            "ok": true,
+            "title": "PointNet++ 逐点语义分割（深度学习）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.normal-anomaly",
+                "entity_id": "0112c917-a2fb-4525-917b-5840ef202a9d",
+                "fallback": false,
+                "label_text": "0:29539 1:7641",
+                "labels_hist": {
+                    "0": 29539,
+                    "1": 7641
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "defect.normal-anomaly",
+                    "data": {
+                        "has_gt": false,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 74
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "threshold": 0.02
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_normal_anomaly.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 214
+            },
+            "detail": "耗时 214 ms · 结果 37180 点 · 类0=29539 类1=7641",
+            "id": "algo.normal_anomaly",
+            "module": "defect",
+            "ok": true,
+            "title": "法向量异常检测（经典基线）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.anomaly-3d",
+                "entity_id": "7d418a57-8ba3-4fcc-90b3-40b31fa08f6b",
+                "fallback": true,
+                "fallback_reason": "3D 异常检测模型/后端不可用，已回退局部平面残差基线",
+                "label_text": "0:36437 1:743",
+                "labels_hist": {
+                    "0": 36437,
+                    "1": 743
+                },
+                "log_text": "3D 异常检测模型/后端不可用，已回退局部平面残差基线",
+                "metrics": {
+                    "algorithm_id": "defect.anomaly-3d",
+                    "data": {
+                        "has_gt": false,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "fallback": true,
+                    "fallback_reason": "3D 异常检测模型/后端不可用，已回退局部平面残差基线",
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 66
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "contamination": 0.02,
+                        "threshold": 0
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_anomaly3d.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 215
+            },
+            "detail": "耗时 215 ms · 结果 37180 点 · 类0=36437 类1=743 · 日志: 3D 异常检测模型/后端不可用，已回退局部平面残差基线",
+            "id": "algo.anomaly_3d",
+            "module": "defect",
+            "ok": true,
+            "title": "3D 无监督异常检测（深度学习）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.instance-seg",
+                "entity_id": "21de7ce9-629c-44a6-a702-e5ba8d44750a",
+                "fallback": false,
+                "label_text": "0:37013 1:11 2:6 3:11 4:139",
+                "labels_hist": {
+                    "0": 37013,
+                    "1": 11,
+                    "2": 6,
+                    "3": 11,
+                    "4": 139
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "defect.instance-seg",
+                    "data": {
+                        "has_gt": false,
+                        "instances": 4,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "instances",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 4
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 74
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "min_points": 5,
+                        "radius": 0
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_instance.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 216
+            },
+            "detail": "耗时 216 ms · 结果 37180 点 · 类0=37013 类1=11 类2=6 类3=11 类4=139",
+            "id": "algo.instance_seg",
+            "module": "defect",
+            "ok": true,
+            "title": "3D 实例分割（经典基线）· 法兰管件"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.multimodal-seg",
+                "entity_id": "0c27004a-588a-4038-8ba2-e91fc004978a",
+                "fallback": true,
+                "fallback_reason": "多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
+                "label_text": "0:14630 1:4570",
+                "labels_hist": {
+                    "0": 14630,
+                    "1": 4570
+                },
+                "log_text": "多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
+                "metrics": {
+                    "algorithm_id": "defect.multimodal-seg",
+                    "data": {
+                        "has_depth": true,
+                        "has_gt": false,
+                        "points_in": 19200,
+                        "points_out": 19200
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "fallback": true,
+                    "fallback_reason": "多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 29
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "threshold": 0.02
+                    }
+                },
+                "points": 19200,
+                "predictions_csv": "pred_multimodal.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 187
+            },
+            "detail": "耗时 187 ms · 结果 19200 点 · 类0=14630 类1=4570 · 日志: 多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
+            "id": "algo.multimodal_seg",
+            "module": "defect",
+            "ok": true,
+            "title": "多模态缺陷检测（点云 + 深度图）· 焊缝扫描"
+        },
+        {
+            "detail": "2/2 个回退算法在 metricsJson 中带 fallback=true 与 fallback_reason",
+            "id": "defect.fallback_flag",
+            "module": "defect",
+            "ok": true,
+            "title": "基线回退标记写入指标 JSON（anomaly-3d / multimodal-seg）"
+        },
+        {
+            "data": {
+                "matched": 4,
+                "total": 4
+            },
+            "detail": "4/4 命中：PointNet++ 训练域与类别映射、异常/回退仅尖锐离群不保证浅坑划痕、曲面残差实例级 IoU：defect.pointnet2-seg(命中) defect.anomaly-3d(命中) defect.normal-anomaly(命中) defect.surface-residual(命中)",
+            "id": "defect.param_notice",
+            "module": "defect",
+            "ok": true,
+            "title": "参数面板顶部标注训练域/类别映射/适用范围（UX-01 / UX-06）"
+        },
+        {
+            "data": {
+                "gt_defect_points": 117,
+                "gt_entity": "70c18864-5d82-4605-a74f-e6ab909d42cd",
+                "gt_points": 37180
+            },
+            "detail": "GT 实体 70c18864-5d82-4605-a74f-e6ab909d42cd（37180 点，缺陷标签 117 点：凹坑 92 + 划痕 25）；输入保持 9cbab4da-5a67-40c1-b358-5cd5f19d61f6",
+            "id": "defect.gt_bind",
+            "module": "defect",
+            "ok": true,
+            "title": "缺陷页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.surface-residual",
+                "entity_id": "1bd50d7e-c1c4-4b33-933e-45d4df0b4d45",
+                "fallback": false,
+                "label_text": "0:37000 1:153 2:27",
+                "labels_hist": {
+                    "0": 37000,
+                    "1": 153,
+                    "2": 27
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "defect.surface-residual",
+                    "data": {
+                        "cylinders": 4,
+                        "defect_clusters": 12,
+                        "defect_points": 180,
+                        "has_gt": true,
+                        "planes": 3,
+                        "points_in": 37180,
+                        "points_out": 37180,
+                        "spheres": 0
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": true,
+                            "key": "recall_c1",
+                            "pass": false,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.6956521739130435
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "false_positive_c1",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.0023937600860677783
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "recall_c2",
+                            "pass": false,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.24
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "false_positive_c2",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.0005648197955890263
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "precision",
+                            "pass": false,
+                            "threshold": 0.8,
+                            "unit": "ratio",
+                            "value": 0.48333333333333334
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "recall",
+                            "pass": false,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0.7435897435897436
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "f1",
+                            "pass": false,
+                            "threshold": 0.8,
+                            "unit": "ratio",
+                            "value": 0.5858585858585859
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "iou",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.4142857142857143
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "instance_iou",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.5205070281124499
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "instance_recall",
+                            "pass": true,
+                            "threshold": 0.5,
+                            "unit": "ratio",
+                            "value": 0.5833333333333334
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "gt_instances",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 12
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "auc",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.7825515851849392
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 483
+                        }
+                    ],
+                    "params": {
+                        "capture_radius": 2.5,
+                        "chunk_points": 250000,
+                        "defect_depth": 0.15,
+                        "distance_threshold": 0.05,
+                        "iterations": 120,
+                        "max_cylinders": 4,
+                        "max_planes": 4,
+                        "max_spheres": 1,
+                        "min_cluster_points": 4,
+                        "min_inliers": 60,
+                        "normal_angle_deg": 50
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_surface_residual.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 640
+            },
+            "detail": "耗时 640 ms · 结果 37180 点 · 类0=37000 类1=153 类2=27",
+            "id": "algo.surface_residual",
+            "module": "defect",
+            "ok": true,
+            "title": "曲面残差缺陷检测（基元模型经典基线）· 法兰管件 + GT"
+        },
+        {
+            "data": {
+                "auc": 0.7825515851849392,
+                "cylinders": 4,
+                "defect_clusters": 12,
+                "defect_points": 180,
+                "f1": 0.5858585858585859,
+                "gt_instances": 12,
+                "has_gt": true,
+                "instance_iou": 0.5205070281124499,
+                "instance_recall": 0.5833333333333334,
+                "iou": 0.4142857142857143,
+                "planes": 3,
+                "precision": 0.48333333333333334,
+                "recall": 0.7435897435897436,
+                "recall_c1": 0.6956521739130435,
+                "recall_c2": 0.24,
+                "spheres": 0
+            },
+            "detail": "二值 P=0.483 R=0.744 F1=0.586 IoU=0.414；实例级 IoU=0.521 实例召回=0.583（GT 实例 12）；凹坑 Recall=0.696 划痕 Recall=0.240；AUROC=0.783；基元 平面 3 / 圆柱 4 / 球 0；缺陷簇 12 个 / 180 点",
+            "id": "defect.gt_metrics",
+            "module": "defect",
+            "ok": true,
+            "title": "缺陷算法 GT 指标：二值 P/R/F1 + 实例级 IoU + 每类 Recall（UX-01 / UX-02）"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "defect.pointnet2-seg",
+                "entity_id": "fe68a490-8637-4221-a956-1664e8b737ba",
+                "fallback": false,
+                "label_text": "0:5643 3:656 4:30881",
+                "labels_hist": {
+                    "0": 5643,
+                    "3": 656,
+                    "4": 30881
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "defect.pointnet2-seg",
+                    "data": {
+                        "has_gt": true,
+                        "points_in": 37180,
+                        "points_out": 37180
+                    },
+                    "device": {
+                        "backend": "ort",
+                        "device": "CPU"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": true,
+                            "key": "recall_c1",
+                            "pass": false,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "false_positive_c1",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "recall_c2",
+                            "pass": false,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "false_positive_c2",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "precision",
+                            "pass": false,
+                            "threshold": 0.8,
+                            "unit": "ratio",
+                            "value": 0.003709928021054634
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "recall",
+                            "pass": true,
+                            "threshold": 0.85,
+                            "unit": "ratio",
+                            "value": 1
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "f1",
+                            "pass": false,
+                            "threshold": 0.8,
+                            "unit": "ratio",
+                            "value": 0.007392430656473116
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "iou",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.003709928021054634
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "instance_iou",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.0003578769637351344
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "instance_recall",
+                            "pass": false,
+                            "threshold": 0.5,
+                            "unit": "ratio",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "gt_instances",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 12
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "auc",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.13551769440391517
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 82
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "num_classes": 6
+                    }
+                },
+                "points": 37180,
+                "predictions_csv": "pred_pointnet2_gt.csv",
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 279
+            },
+            "detail": "耗时 279 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
+            "id": "algo.pointnet2_gt",
+            "module": "defect",
+            "ok": true,
+            "title": "PointNet++ 语义分割 + 同一 GT 复评（合成训练域 → 工业实件域差距实证）"
+        },
+        {
+            "data": {
+                "f1": 0.007392430656473116,
+                "has_gt": true,
+                "instance_iou": 0.0003578769637351344,
+                "instance_recall": 0,
+                "precision": 0.003709928021054634,
+                "recall": 1
+            },
+            "detail": "二值 P=0.0037 R=1.000 F1=0.0074；实例级 IoU=0.000 实例召回=0.000",
+            "id": "defect.pointnet2_gt_metrics",
+            "module": "defect",
+            "ok": true,
+            "title": "同一 GT 口径下 PointNet++ 复评（记录域差距，不设合格门槛）"
+        },
+        {
+            "data": {
+                "aabb_x_dev": "aabb_x_dev=10.143 mm, pass=false",
+                "fail_badge": true,
+                "fail_value_red": true,
+                "params_ok": true
+            },
+            "detail": "参数表单命中=5/5；aabb_x_dev=10.143 mm, pass=false；结论徽标=不合格；超差项标红=是",
+            "id": "measure.tolerance_fail",
+            "module": "measure",
+            "ok": true,
+            "title": "公差判定（超差演示）：nominal_x=150 mm 模拟超差"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "measure.dimensions",
+                "entity_id": "e84bf42f-de99-4177-aca1-b2e015672b98",
+                "fallback": false,
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "measure.dimensions",
+                    "data": {
+                        "points_in": 21760,
+                        "points_out": 21760
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "extent_x",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 161.13175330127876
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "extent_y",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 99.41576947618722
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "extent_z",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 43.53845530925931
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_x",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 160.14299774169922
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_y",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 92.16600036621094
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_z",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 37.191000156104565
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "thickness",
+                            "pass": null,
+                            "unit": "mm",
+                            "value": 43.53845530925931
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "flatness",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.02197310580928377
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_x_dev",
+                            "pass": true,
+                            "unit": "mm",
+                            "value": 0.14299774169921875
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_y_dev",
+                            "pass": true,
+                            "unit": "mm",
+                            "value": 0.1660003662109375
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "aabb_z_dev",
+                            "pass": true,
+                            "unit": "mm",
+                            "value": 0.19100015610456467
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 0
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "nominal_x": 160,
+                        "nominal_y": 92,
+                        "nominal_z": 37,
+                        "tol_minus": 0.5,
+                        "tol_plus": 0.5
+                    }
+                },
+                "points": 21760,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 124
+            },
+            "detail": "耗时 124 ms · 结果 21760 点",
+            "id": "algo.dimensions",
+            "module": "measure",
+            "ok": true,
+            "title": "尺寸测量（OBB/AABB + 名义公差判定）· 钣金支架"
+        },
+        {
+            "data": {
+                "deviations": "aabb_x_dev=0.143 mm(合格);aabb_y_dev=0.166 mm(合格);aabb_z_dev=0.191 mm(合格)",
+                "dim_hint": true,
+                "pass_badge": true
+            },
+            "detail": "名义 160×92×37 ±0.5：aabb_x_dev=0.143 mm(合格)；aabb_y_dev=0.166 mm(合格)；aabb_z_dev=0.191 mm(合格)；结论徽标=合格；口径说明=可见",
+            "id": "measure.tolerance_pass",
+            "module": "measure",
+            "ok": true,
+            "title": "公差判定（合格）+ AABB/OBB 口径说明"
+        },
+        {
+            "data": {
+                "active_scalar": 0,
+                "algo_id": "measure.primitive-seg",
+                "entity_id": "339da485-9941-4985-bb03-01f63385e31d",
+                "fallback": false,
+                "label_text": "0:6173 1:7579 2:3272 3:3243 4:109 5:102 6:203 7:105 8:127 9:199 10:116 11:105 12:104 13:113 14:111 15:99",
+                "labels_hist": {
+                    "0": 6173,
+                    "1": 7579,
+                    "10": 116,
+                    "11": 105,
+                    "12": 104,
+                    "13": 113,
+                    "14": 111,
+                    "15": 99,
+                    "2": 3272,
+                    "3": 3243,
+                    "4": 109,
+                    "5": 102,
+                    "6": 203,
+                    "7": 105,
+                    "8": 127,
+                    "9": 199
+                },
+                "log_text": "",
+                "metrics": {
+                    "algorithm_id": "measure.primitive-seg",
+                    "data": {
+                        "cylinder_radii": [
+                            4.004,
+                            4.004,
+                            19.724,
+                            3.997,
+                            3.998,
+                            32.375,
+                            3.996,
+                            4.002,
+                            3.993,
+                            3.999,
+                            3.997,
+                            3.999
+                        ],
+                        "cylinders": 12,
+                        "hole_radii": [
+                            4.004,
+                            4.004,
+                            3.997,
+                            3.998,
+                            3.996,
+                            4.002,
+                            3.993,
+                            3.999,
+                            3.997,
+                            3.999
+                        ],
+                        "holes": 10,
+                        "planes": 3,
+                        "points_in": 21760,
+                        "points_out": 21760,
+                        "spheres": 0
+                    },
+                    "device": {
+                        "backend": "classic",
+                        "device": "cpu"
+                    },
+                    "metrics": [
+                        {
+                            "higher_is_better": false,
+                            "key": "planes",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 3
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "cylinders",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 12
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "holes",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 10
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "spheres",
+                            "pass": null,
+                            "unit": "count",
+                            "value": 0
+                        },
+                        {
+                            "higher_is_better": true,
+                            "key": "inlier_ratio",
+                            "pass": null,
+                            "unit": "ratio",
+                            "value": 0.7163143382352941
+                        },
+                        {
+                            "higher_is_better": false,
+                            "key": "elapsed_ms",
+                            "pass": null,
+                            "unit": "ms",
+                            "value": 786
+                        }
+                    ],
+                    "params": {
+                        "chunk_points": 250000,
+                        "distance_threshold": 0.05,
+                        "iterations": 200,
+                        "max_cylinders": 12,
+                        "max_planes": 3,
+                        "min_inliers": 50
+                    }
+                },
+                "points": 21760,
+                "transform": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "wall_ms": 914
+            },
+            "detail": "耗时 914 ms · 结果 21760 点 · 类0=6173 类1=7579 类2=3272 类3=3243 类4=109 类5=102 类6=203 类7=105 类8=127 类9=199 类10=116 类11=105 类12=104 类13=113 类14=111 类15=99",
+            "id": "algo.primitive_seg",
+            "module": "measure",
+            "ok": true,
+            "title": "基元分割（RANSAC 平面 + 圆柱/圆孔 + 最小二乘球面）· 钣金支架"
+        },
+        {
+            "data": {
+                "cylinders": 12,
+                "hole_radii": "4.00;4.00;4.00;4.00;4.00;4.00;3.99;4.00;4.00;4.00",
+                "holes": 10,
+                "max_cylinders": 12,
+                "max_cylinders_set": true,
+                "planes": 3,
+                "primitive_hint": true
+            },
+            "detail": "圆柱面 12 个，其中孔/内孔特征 10 个（孔半径 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 3.99 / 4.00 / 4.00 / 4.00 mm）；平面 3；面板孔特征说明=可见",
+            "id": "measure.hole_features",
+            "module": "measure",
+            "ok": true,
+            "title": "基元分割区分孔特征并与孔位测量联动（UX-11）"
+        },
+        {
+            "data": {
+                "aggregated": true,
+                "algorithm_ids": [
+                    "measure.dimensions",
+                    "measure.primitive-seg"
+                ],
+                "algorithms_count": 2,
+                "created_at": "2026-12-17T06:47:07Z",
+                "file": "out/reports/measure_20261217_144707.json",
+                "input_name": "sheet_bracket.ply"
+            },
+            "detail": "生成 out/reports/measure_20261217_144707.json：会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at",
+            "id": "report.export",
+            "module": "measure",
+            "ok": true,
+            "title": "测量报告导出（measure.report → JSON 会话级汇总）"
+        },
+        {
+            "data": {
+                "file": "reports/raw/measure_metrics.csv",
+                "header_has_run_id": true,
+                "run_id": "probe-20261217T064546Z",
+                "run_rows": 1,
+                "total_rows": 21
+            },
+            "detail": "生成 reports/raw/measure_metrics.csv（10512 字节，共 21 行；表头含 run_id，本批次 run_id=probe-20261217T064546Z 共 1 行）",
+            "id": "export.metrics_csv",
+            "module": "measure",
+            "ok": true,
+            "title": "指标 CSV 导出（追加行 + run_id 批次标识）"
+        },
+        {
+            "detail": "4 个后端，就绪 1 个",
+            "id": "backends",
+            "module": "shell",
+            "ok": true,
+            "title": "推理后端就绪状态（4 后端统一状态源）"
+        },
+        {
+            "data": {
+                "tooltip": "当前后端：ONNX Runtime（就绪 · CPU）",
+                "unready": 3,
+                "unready_gray": 3,
+                "unready_tip": 3
+            },
+            "detail": "tooltip=「当前后端：ONNX Runtime（就绪 · CPU）」；未就绪 3 项，原因 3 项，灰化 3 项",
+            "id": "backend.selector_hint",
+            "module": "shell",
+            "ok": true,
+            "title": "推理后端下拉框提示未就绪状态与原因"
+        },
+        {
+            "data": {
+                "css_bytes": 8301,
+                "css_same": true,
+                "json_bytes": 18746,
+                "json_same": true,
+                "runtime_tokens_ok": 8,
+                "runtime_tokens_total": 8
+            },
+            "detail": "JSON 镜像一致=是（18746 字节）；CSS 镜像一致=是（8301 字节）；运行时关键 Token 命中 8/8",
+            "id": "design.tokens",
+            "module": "shell",
+            "ok": true,
+            "title": "设计 Token 单一事实源：运行时 JSON = design-system 镜像；CSS 变量镜像逐字节一致；关键 Token 运行时命中"
+        },
+        {
+            "data": {
+                "axis_3d_icon": true,
+                "bad": 0,
+                "extended": 4,
+                "official": 42,
+                "total": 46
+            },
+            "detail": "官方 42 个 + 扩展 4 个；不合规 0 个；Icons::get(\"axis-3d\") 可用=是",
+            "id": "design.icon_style",
+            "module": "shell",
+            "ok": true,
+            "title": "Lucide 单一图标库：全部 viewBox 24 / fill=none / stroke=currentColor / stroke-width=2，扩展图标纯描边（axis-3d 等高线化）"
+        },
+        {
+            "detail": "指令「俯视」回车后 yaw 35.0→0.0°、pitch 25.0→89.0°",
+            "id": "command.nl_top",
+            "module": "shell",
+            "ok": true,
+            "title": "指令栏自然语言指令「俯视」"
+        },
+        {
+            "detail": "面板可见，显示导入/推理日志",
+            "id": "console.expand",
+            "module": "shell",
+            "ok": true,
+            "title": "Console 日志面板展开"
+        }
+    ],
+    "total": 56
+}

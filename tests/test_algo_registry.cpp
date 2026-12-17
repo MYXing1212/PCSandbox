@@ -5,7 +5,7 @@
  *   - abi_version == 1、provider_id 正确、list_algorithms 含各自声明的全部 id
  *   - param_schema 对合法 id 非空、未知 id 返回 ""
  *   - 错误 abi_version 的 execute 返回 INVALID_ARG 且不崩溃（AC-03）
- * 四 DLL 合计 17 个 algo_id（denoise 5 + register 3 + defect 7 + measure 2）。
+ * 四 DLL 合计 18 个 algo_id（denoise 5 + register 3 + defect 8 + measure 2）。
  */
 
 #include <gtest/gtest.h>
@@ -42,7 +42,8 @@ const std::vector<Provider>& providers() {
          {"register.geotrans-icp", "register.icp", "register.quality-eval"}},
         {"pcdv_defect.dll", "pcdv.defect",
          {"defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
-          "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg"}},
+          "defect.surface-residual", "defect.instance-seg", "defect.multimodal-seg",
+          "defect.text-prompt-seg"}},
         {"pcdv_measure.dll", "pcdv.measure", {"measure.primitive-seg", "measure.dimensions"}},
     };
     return kProviders;
@@ -116,7 +117,7 @@ TEST(AlgoRegistry, AllFourDllsHandshakeAndListAllAlgos) {
     }
 
     EXPECT_EQ(loaded, 4);
-    EXPECT_EQ(allIds.size(), 17u);  // 17 个 algo_id 统一导出
+    EXPECT_EQ(allIds.size(), 18u);  // 18 个 algo_id 统一导出
 
     // 全部 id 全局唯一
     for (size_t i = 0; i < allIds.size(); ++i)

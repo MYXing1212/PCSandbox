@@ -231,6 +231,63 @@ TEST(ProviderExecute, DefectNormalAnomaly与PointNet2Seg输出标签) {
     }
 }
 
+TEST(ProviderExecute, DefectSurfaceResidual检测浅凹坑并接入GT指标) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::string modelDir = e.modelDir.string();
+    // 60x60 平面网格（间距 0.25mm），中心高斯凹坑（最深 0.6mm）
+    std::vector<float> xyz;
+    std::vector<uint8_t> gtLabels;
+    const int side = 60;
+    xyz.reserve(static_cast<size_t>(side * side * 3));
+    for (int iy = 0; iy < side; ++iy) {
+        for (int ix = 0; ix < side; ++ix) {
+            const float x = (static_cast<float>(ix) - 29.5f) * 0.25f;
+            const float y = (static_cast<float>(iy) - 29.5f) * 0.25f;
+            const float r2 = x * x + y * y;
+            xyz.push_back(x);
+            xyz.push_back(y);
+            xyz.push_back(-0.6f * std::exp(-r2 / 2.0f));
+            gtLabels.push_back(r2 <= 1.5f * 1.5f ? 1 : 0);
+        }
+    }
+    const uint64_t n = static_cast<uint64_t>(side * side);
+    PcdvAlgoRequest req = makeRequest(
+        "defect.surface-residual",
+        "{\"defect_depth\":0.15,\"capture_radius\":2.5,\"normal_angle_deg\":50.0,\"max_planes\":2,"
+        "\"max_cylinders\":0,\"max_spheres\":0,\"min_inliers\":200,\"iterations\":80,"
+        "\"min_cluster_points\":4}",
+        xyz, modelDir);
+    req.secondary.xyz = xyz.data();
+    req.secondary.count = n;
+    req.secondary.labels = gtLabels.data();
+    PcdvAlgoOutput out{};
+    ASSERT_EQ(e.defect.execute(&req, &out), PCDV_OK);
+    EXPECT_EQ(out.out_count, n);
+    ASSERT_NE(out.out_labels, nullptr);
+    ASSERT_NE(out.out_scalar, nullptr);
+    uint64_t pit = 0;
+    float maxDepth = 0.0f;
+    for (uint64_t i = 0; i < n; ++i) {
+        if (out.out_labels[i] == 1) ++pit;
+        EXPECT_TRUE(out.out_labels[i] == 0 || out.out_labels[i] == 1)
+            << static_cast<int>(out.out_labels[i]);
+        if (out.out_scalar[i] > maxDepth) maxDepth = out.out_scalar[i];
+    }
+    EXPECT_GT(pit, 50u);
+    EXPECT_LT(pit, n / 4) << "平坦区域不应被标为缺陷";
+    EXPECT_GT(maxDepth, 0.45f);
+    const std::string metrics = jsonText(out.metrics_json);
+    EXPECT_NE(metrics.find("\"has_gt\":true"), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"planes\":1"), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"defect_clusters\":1"), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"precision\""), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"recall_c1\""), std::string::npos) << metrics;
+    EXPECT_NE(metrics.find("\"instance_iou\""), std::string::npos) << metrics;
+    EXPECT_EQ(jsonText(out.log_text).find("回退"), std::string::npos);
+    e.defect.freeOutput(&out);
+}
+
 TEST(ProviderExecute, 取消令牌返回ABORTED) {
     Env& e = env();
     if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";

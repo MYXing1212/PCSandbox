@@ -12,161 +12,696 @@
   },
   "color": {
     "a1Identity": {
-      "bg": { "value": "#14161A", "type": "color", "description": "应用底色（最暗层）" },
-      "surface": { "value": "#1A1D21", "type": "color", "description": "面板/Ribbon/停靠区背景" },
-      "surfaceWarm": { "value": "#22262B", "type": "color", "description": "浮层/弹出/悬浮高亮背景" },
-      "fg": { "value": "#DCE3EA", "type": "color", "description": "主文本（深底浅灰，非纯白）" },
-      "fg2": { "value": "#A8B3BF", "type": "color", "description": "次级文本/面板标签/HUD" },
-      "muted": { "value": "#6B7684", "type": "color", "description": "辅助文本/说明/NaN 中灰/占位" },
-      "meta": { "value": "#4A5361", "type": "color", "description": "三级元数据/禁用态/时间戳" },
-      "border": { "value": "#2E343D", "type": "color", "description": "默认边框（1px 分隔主力）" },
-      "accent": { "value": "#2A8FBD", "type": "color", "description": "钢青主色（激活页签/选中/CTA）——避开紫粉与默认靛蓝" },
-      "accentOn": { "value": "#FFFFFF", "type": "color", "description": "accent 背景上的前景（唯一允许纯白处）" },
-      "accentHover": { "value": "#3BA3D2", "type": "color", "description": "主色悬停" },
-      "accentActive": { "value": "#1F7298", "type": "color", "description": "主色按下" }
+      "bg": {
+        "value": "#252526",
+        "type": "color",
+        "description": "应用底色（工业深灰蓝灰，非死黑）"
+      },
+      "surface": {
+        "value": "#2D2D30",
+        "type": "color",
+        "description": "面板/Ribbon/停靠区背景（比底色高一档）"
+      },
+      "surfaceWarm": {
+        "value": "#333337",
+        "type": "color",
+        "description": "浮层/弹出/悬浮高亮背景"
+      },
+      "fg": {
+        "value": "#E4E4E4",
+        "type": "color",
+        "description": "主文本（浅灰，非纯白）"
+      },
+      "fg2": {
+        "value": "#C0C0C0",
+        "type": "color",
+        "description": "次级文本/面板标签/HUD"
+      },
+      "muted": {
+        "value": "#9A9A9A",
+        "type": "color",
+        "description": "辅助文本/说明/占位"
+      },
+      "meta": {
+        "value": "#6E6E6E",
+        "type": "color",
+        "description": "三级元数据/禁用态/时间戳"
+      },
+      "border": {
+        "value": "#3E3E42",
+        "type": "color",
+        "description": "默认边框（1px 分隔主力）"
+      },
+      "accent": {
+        "value": "#0078D7",
+        "type": "color",
+        "description": "醒目科技蓝（激活页签/选中/CTA）"
+      },
+      "accentOn": {
+        "value": "#FFFFFF",
+        "type": "color",
+        "description": "accent 背景上的前景（唯一允许纯白处）"
+      },
+      "accentHover": {
+        "value": "#1A88E0",
+        "type": "color",
+        "description": "主色悬停"
+      },
+      "accentActive": {
+        "value": "#0067BC",
+        "type": "color",
+        "description": "主色按下"
+      }
     },
     "a2Semantic": {
-      "success": { "value": "#4CAF6D", "type": "color", "description": "成功/就绪/指标达标（深底校准 ≥4.5:1）" },
-      "warn": { "value": "#E5A83B", "type": "color", "description": "警告/后端回退/参数越界/GPU 未就绪" },
-      "danger": { "value": "#E5604F", "type": "color", "description": "错误/后端失败/指标超标/显存不足" },
-      "info": { "value": "#2A8FBD", "type": "color", "description": "信息（与 accent 同源）" }
+      "success": {
+        "value": "#4CAF6D",
+        "type": "color",
+        "description": "成功/就绪/指标达标（深底校准 ≥4.5:1）"
+      },
+      "warn": {
+        "value": "#E5A83B",
+        "type": "color",
+        "description": "警告/后端回退/参数越界/GPU 未就绪"
+      },
+      "danger": {
+        "value": "#E5604F",
+        "type": "color",
+        "description": "错误/后端失败/指标超标/显存不足"
+      },
+      "info": {
+        "value": "#0078D7",
+        "type": "color",
+        "description": "信息（与 accent 同源）"
+      },
+      "logInfo": {
+        "value": "#A8B2BD",
+        "type": "color",
+        "description": "Console INFO 浅灰（降饱和）"
+      },
+      "logWarn": {
+        "value": "#B89152",
+        "type": "color",
+        "description": "Console WARN 暗橙（降饱和）"
+      },
+      "logError": {
+        "value": "#C4695E",
+        "type": "color",
+        "description": "Console ERROR 暗红（降饱和）"
+      }
     },
     "bSlot": {
-      "borderSoft": { "value": "#232830", "type": "color", "description": "内部行分隔" },
-      "selectionBg": { "value": "rgba(42,143,189,0.25)", "type": "color", "description": "树/表选中背景（accent 半透明）" },
-      "selectionBorder": { "value": "rgba(42,143,189,0.70)", "type": "color", "description": "包围盒/选中边框（accent 半透明）" },
-      "boxSelectFill": { "value": "rgba(42,143,189,0.15)", "type": "color", "description": "框选矩形填充" },
-      "ribbonTabActiveUnderline": { "value": "2px solid {color.a1Identity.accent}", "type": "other", "description": "Ribbon 激活页签下划线" }
+      "borderSoft": {
+        "value": "#353538",
+        "type": "color",
+        "description": "内部行分隔"
+      },
+      "selectionBg": {
+        "value": "rgba(0,120,215,0.28)",
+        "type": "color",
+        "description": "树/表选中背景（accent 半透明）"
+      },
+      "selectionBorder": {
+        "value": "rgba(0,120,215,0.75)",
+        "type": "color",
+        "description": "包围盒/选中边框（accent 半透明）"
+      },
+      "selectionSolid": {
+        "value": "#0078D7",
+        "type": "color",
+        "description": "渲染层选中色（纯色，RendererPalette 不接受 rgba）"
+      },
+      "treeHeaderBg": {
+        "value": "#202124",
+        "type": "color",
+        "description": "数据树表头：比面板底色更深，固定不随滚动"
+      },
+      "treeSelectionBg": {
+        "value": "#14476E",
+        "type": "color",
+        "description": "数据树选中行：深蓝实底，整行高亮"
+      },
+      "branchLine": {
+        "value": "#45454B",
+        "type": "color",
+        "description": "数据树层级缩进引导线"
+      },
+      "boxSelectFill": {
+        "value": "rgba(0,120,215,0.18)",
+        "type": "color",
+        "description": "框选矩形填充"
+      },
+      "ribbonTabActiveUnderline": {
+        "value": "3px solid {color.a1Identity.accent}",
+        "type": "other",
+        "description": "Ribbon 激活页签下划线（3px 醒目蓝线）"
+      }
     },
     "cExtension": {
-      "viewportBg1": { "value": "#0D1013", "type": "color", "description": "视口默认背景（近黑深灰蓝）" },
-      "viewportBg2": { "value": "#3A3F46", "type": "color", "description": "视口中性档背景（亮色点云对比用）" },
-      "gridLine": { "value": "#2A2F37", "type": "color", "description": "视口地面网格线" },
-      "axisX": { "value": "#E5604F", "type": "color", "description": "坐标轴 X（红，CloudCompare 事实标准）" },
-      "axisY": { "value": "#4CAF6D", "type": "color", "description": "坐标轴 Y（绿）" },
-      "axisZ": { "value": "#2A8FBD", "type": "color", "description": "坐标轴 Z（蓝）" },
-      "normalLine": { "value": "#E5A83B", "type": "color", "description": "法线线段（黄，区别于数据色带）" },
-      "nanPoint": { "value": "#6B7684", "type": "color", "description": "NaN/越界标量点（AC-13 中灰）" },
-      "defectOk": { "value": "#4CAF6D", "type": "color", "description": "缺陷面板-合格" },
-      "defectNg": { "value": "#E5604F", "type": "color", "description": "缺陷面板-缺陷/阈值超标标记" }
+      "viewportBg1": {
+        "value": "#1B1F24",
+        "type": "color",
+        "description": "视口默认背景（工业深灰蓝灰，非纯黑；渐变上端）"
+      },
+      "viewportBg2": {
+        "value": "#262B31",
+        "type": "color",
+        "description": "视口默认背景渐变下端（中性档/亮色点云对比用）"
+      },
+      "gridLine": {
+        "value": "#2A2F37",
+        "type": "color",
+        "description": "视口地面网格线"
+      },
+      "axisX": {
+        "value": "#E5604F",
+        "type": "color",
+        "description": "坐标轴 X（红，CloudCompare 事实标准）"
+      },
+      "axisY": {
+        "value": "#4CAF6D",
+        "type": "color",
+        "description": "坐标轴 Y（绿）"
+      },
+      "axisZ": {
+        "value": "#0078D7",
+        "type": "color",
+        "description": "坐标轴 Z（蓝，与 accent 同源）"
+      },
+      "normalLine": {
+        "value": "#E5A83B",
+        "type": "color",
+        "description": "法线线段（黄，区别于数据色带）"
+      },
+      "nanPoint": {
+        "value": "#6B7684",
+        "type": "color",
+        "description": "NaN/越界标量点（AC-13 中灰）"
+      },
+      "defectOk": {
+        "value": "#4CAF6D",
+        "type": "color",
+        "description": "缺陷面板-合格"
+      },
+      "defectNg": {
+        "value": "#E5604F",
+        "type": "color",
+        "description": "缺陷面板-缺陷/阈值超标标记"
+      }
     }
   },
   "font": {
     "family": {
-      "display": { "value": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"PingFang SC\", sans-serif", "type": "fontFamily", "description": "中文 UI 全局" },
-      "body": { "value": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"PingFang SC\", sans-serif", "type": "fontFamily", "description": "正文字体" },
-      "mono": { "value": "\"JetBrains Mono\", \"Cascadia Mono\", \"Consolas\", monospace", "type": "fontFamily", "description": "数据/坐标/日志/指标数值（等宽对齐）" }
+      "display": {
+        "value": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"PingFang SC\", sans-serif",
+        "type": "fontFamily",
+        "description": "中文 UI 全局"
+      },
+      "body": {
+        "value": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"PingFang SC\", sans-serif",
+        "type": "fontFamily",
+        "description": "正文字体"
+      },
+      "mono": {
+        "value": "\"JetBrains Mono\", \"Cascadia Mono\", \"Consolas\", monospace",
+        "type": "fontFamily",
+        "description": "数据/坐标/日志/指标数值（等宽对齐）"
+      }
     },
     "size": {
-      "xs": { "value": "12px", "type": "dimension", "description": "HUD/辅助文字/字段标签" },
-      "sm": { "value": "13px", "type": "dimension", "description": "正文/控件/Ribbon 组标签" },
-      "md": { "value": "14px", "type": "dimension", "description": "Ribbon 页签标题" },
-      "lg": { "value": "16px", "type": "dimension", "description": "面板分组标题/指标数值" }
+      "xs": {
+        "value": "12px",
+        "type": "dimension",
+        "description": "HUD/辅助文字/字段标签"
+      },
+      "sm": {
+        "value": "13px",
+        "type": "dimension",
+        "description": "正文/控件/Ribbon 组标签"
+      },
+      "md": {
+        "value": "14px",
+        "type": "dimension",
+        "description": "Ribbon 页签标题"
+      },
+      "lg": {
+        "value": "16px",
+        "type": "dimension",
+        "description": "面板分组标题/指标数值"
+      },
+      "xl": {
+        "value": "22px",
+        "type": "dimension",
+        "description": "指标面板大号数值（等宽）"
+      }
     },
     "weight": {
-      "regular": { "value": "400", "type": "fontWeight", "description": "正文" },
-      "medium": { "value": "500", "type": "fontWeight", "description": "表头/按钮/页签" },
-      "semibold": { "value": "600", "type": "fontWeight", "description": "面板标题/对话框标题" }
+      "regular": {
+        "value": "400",
+        "type": "fontWeight",
+        "description": "正文"
+      },
+      "medium": {
+        "value": "500",
+        "type": "fontWeight",
+        "description": "表头/按钮/页签"
+      },
+      "semibold": {
+        "value": "600",
+        "type": "fontWeight",
+        "description": "面板标题/对话框标题"
+      }
     },
     "tracking": {
-      "body": { "value": "0", "type": "number", "description": "正文默认字距" },
-      "allCaps": { "value": "0.06em", "type": "dimension", "description": "ALL CAPS（如 RMSE/AUROC）≥0.06em" },
-      "title": { "value": "-0.01em", "type": "dimension", "description": "标题负字距" }
+      "body": {
+        "value": "0",
+        "type": "number",
+        "description": "正文默认字距"
+      },
+      "allCaps": {
+        "value": "0.06em",
+        "type": "dimension",
+        "description": "ALL CAPS（如 RMSE/AUROC）≥0.06em"
+      },
+      "title": {
+        "value": "-0.01em",
+        "type": "dimension",
+        "description": "标题负字距"
+      }
     },
     "leading": {
-      "body": { "value": "1.5", "type": "number", "description": "正文行高" },
-      "tight": { "value": "1.3", "type": "number", "description": "标题行高" }
+      "body": {
+        "value": "1.5",
+        "type": "number",
+        "description": "正文行高"
+      },
+      "tight": {
+        "value": "1.3",
+        "type": "number",
+        "description": "标题行高"
+      }
     }
   },
   "space": {
-    "1": { "value": "4px", "type": "dimension", "description": "图标与文字/紧凑列表行内" },
-    "2": { "value": "8px", "type": "dimension", "description": "同组按钮/Ribbon 组内部" },
-    "3": { "value": "12px", "type": "dimension", "description": "表单元素/面板内边距（紧凑）" },
-    "4": { "value": "16px", "type": "dimension", "description": "面板标准内边距/分组间距" },
-    "6": { "value": "24px", "type": "dimension", "description": "面板大分组间距" },
-    "8": { "value": "32px", "type": "dimension", "description": "对话框内边距" }
+    "1": {
+      "value": "4px",
+      "type": "dimension",
+      "description": "图标与文字/紧凑列表行内"
+    },
+    "2": {
+      "value": "8px",
+      "type": "dimension",
+      "description": "同组按钮/Ribbon 组内部"
+    },
+    "3": {
+      "value": "12px",
+      "type": "dimension",
+      "description": "表单元素/面板内边距（紧凑）"
+    },
+    "4": {
+      "value": "16px",
+      "type": "dimension",
+      "description": "面板标准内边距/分组间距"
+    },
+    "6": {
+      "value": "24px",
+      "type": "dimension",
+      "description": "面板大分组间距"
+    },
+    "8": {
+      "value": "32px",
+      "type": "dimension",
+      "description": "对话框内边距"
+    }
   },
   "radius": {
-    "sm": { "value": "4px", "type": "dimension", "description": "Badge/输入框" },
-    "md": { "value": "6px", "type": "dimension", "description": "按钮/面板角落" },
-    "pill": { "value": "9999px", "type": "dimension", "description": "状态灯圆点" }
+    "sm": {
+      "value": "4px",
+      "type": "dimension",
+      "description": "Badge/输入框"
+    },
+    "md": {
+      "value": "6px",
+      "type": "dimension",
+      "description": "按钮/面板角落"
+    },
+    "pill": {
+      "value": "9999px",
+      "type": "dimension",
+      "description": "状态灯圆点"
+    }
   },
   "icon": {
-    "library": { "value": "lucide", "type": "string", "description": "唯一图标库（ISC，stroke=currentColor），缺失语义自绘进 lucide-extended/，同属一套不混用" },
-    "qrcOfficial": { "value": "/icons/lucide/", "type": "string", "description": "官方图标 QRC 前缀" },
-    "qrcExtended": { "value": "/icons/lucide-extended/", "type": "string", "description": "自绘扩展图标 QRC 前缀" },
+    "library": {
+      "value": "lucide",
+      "type": "string",
+      "description": "唯一图标库（ISC，stroke=currentColor），缺失语义自绘进 lucide-extended/，同属一套不混用"
+    },
+    "qrcOfficial": {
+      "value": "/icons/lucide/",
+      "type": "string",
+      "description": "官方图标 QRC 前缀"
+    },
+    "qrcExtended": {
+      "value": "/icons/lucide-extended/",
+      "type": "string",
+      "description": "自绘扩展图标 QRC 前缀"
+    },
     "size": {
-      "inline": { "value": "16px", "type": "dimension", "description": "行内/树节点/状态灯" },
-      "button": { "value": "20px", "type": "dimension", "description": "按钮内" },
-      "standalone": { "value": "24px", "type": "dimension", "description": "独立图标/Ribbon 中图标" },
-      "ribbonLarge": { "value": "32px", "type": "dimension", "description": "Ribbon 大按钮（24 网格等比 stroke）" }
+      "inline": {
+        "value": "16px",
+        "type": "dimension",
+        "description": "行内/树节点/状态灯"
+      },
+      "button": {
+        "value": "20px",
+        "type": "dimension",
+        "description": "按钮内"
+      },
+      "standalone": {
+        "value": "24px",
+        "type": "dimension",
+        "description": "独立图标/Ribbon 中图标"
+      },
+      "ribbonLarge": {
+        "value": "32px",
+        "type": "dimension",
+        "description": "Ribbon 大按钮（24 网格等比 stroke）"
+      }
     },
     "semantic": {
-      "fileImport": { "value": "folder-open", "size": 32, "type": "other" },
-      "fileExport": { "value": "upload", "size": 20, "type": "other" },
-      "fileRecent": { "value": "history", "size": 20, "type": "other" },
-      "fileReport": { "value": "file-text", "size": 20, "type": "other" },
-      "viewFit": { "value": "maximize-2", "size": 20, "type": "other" },
-      "viewGrid": { "value": "grid-3x3", "size": 20, "type": "other" },
-      "viewAxis": { "value": "axis-3d", "size": 20, "type": "other", "extended": true },
-      "renderPalette": { "value": "palette", "size": 20, "type": "other" },
-      "renderPointSize": { "value": "circle-dot", "size": 20, "type": "other" },
-      "renderLod": { "value": "layers-3", "size": 20, "type": "other" },
-      "renderNormal": { "value": "move-3d", "size": 20, "type": "other" },
-      "viewportSingle": { "value": "square", "size": 20, "type": "other" },
-      "viewportSplit": { "value": "columns-2", "size": 20, "type": "other" },
-      "viewportQuad": { "value": "layout-grid", "size": 20, "type": "other" },
-      "viewportLink": { "value": "link", "size": 20, "type": "other" },
-      "treePointCloud": { "value": "point-cloud", "size": 16, "type": "other", "extended": true },
-      "treeMesh": { "value": "triangle", "size": 16, "type": "other" },
-      "treeScalar": { "value": "palette", "size": 16, "type": "other" },
-      "treeResult": { "value": "list-tree", "size": 16, "type": "other" },
-      "treeVisible": { "value": "eye", "size": 16, "type": "other" },
-      "treeHidden": { "value": "eye-off", "size": 16, "type": "other" },
-      "algoSelect": { "value": "wand-sparkles", "size": 32, "type": "other" },
-      "params": { "value": "sliders-horizontal", "size": 20, "type": "other" },
-      "execute": { "value": "play", "size": 20, "type": "other" },
-      "metrics": { "value": "chart-no-axes-combined", "size": 20, "type": "other" },
-      "compare": { "value": "columns-2", "size": 20, "type": "other" },
-      "registerSource": { "value": "import", "size": 20, "type": "other" },
-      "registerTarget": { "value": "crosshair", "size": 20, "type": "other" },
-      "registerOverlay": { "value": "blend", "size": 20, "type": "other" },
-      "defectHighlight": { "value": "scan-search", "size": 20, "type": "other" },
-      "defectClass": { "value": "tags", "size": 20, "type": "other" },
-      "defectCount": { "value": "hash", "size": 20, "type": "other" },
-      "statusRun": { "value": "loader", "size": 16, "type": "other" },
-      "statusPass": { "value": "circle-check", "size": 16, "type": "other" },
-      "statusWarn": { "value": "triangle-alert", "size": 16, "type": "other" },
-      "statusFail": { "value": "circle-x", "size": 16, "type": "other" },
-      "collapse": { "value": "chevron-down", "size": 16, "type": "other" },
-      "abort": { "value": "octagon-x", "size": 16, "type": "other" },
-      "backend": { "value": "cpu", "size": 16, "type": "other" },
-      "backendLibtorch": { "value": "brain-circuit", "size": 16, "type": "other", "extended": true },
-      "backendOrt": { "value": "boxes", "size": 16, "type": "other" },
-      "backendTrt": { "value": "gauge", "size": 16, "type": "other", "extended": true },
-      "backendOpen3d": { "value": "box", "size": 16, "type": "other" }
+      "fileImport": {
+        "value": "folder-open",
+        "size": 32,
+        "type": "other"
+      },
+      "fileExport": {
+        "value": "upload",
+        "size": 20,
+        "type": "other"
+      },
+      "fileRecent": {
+        "value": "history",
+        "size": 20,
+        "type": "other"
+      },
+      "fileReport": {
+        "value": "file-text",
+        "size": 20,
+        "type": "other"
+      },
+      "viewFit": {
+        "value": "maximize-2",
+        "size": 20,
+        "type": "other"
+      },
+      "viewGrid": {
+        "value": "grid-3x3",
+        "size": 20,
+        "type": "other"
+      },
+      "viewAxis": {
+        "value": "axis-3d",
+        "size": 20,
+        "type": "other",
+        "extended": true
+      },
+      "renderPalette": {
+        "value": "palette",
+        "size": 20,
+        "type": "other"
+      },
+      "renderPointSize": {
+        "value": "circle-dot",
+        "size": 20,
+        "type": "other"
+      },
+      "renderLod": {
+        "value": "layers-3",
+        "size": 20,
+        "type": "other"
+      },
+      "renderNormal": {
+        "value": "move-3d",
+        "size": 20,
+        "type": "other"
+      },
+      "viewportSingle": {
+        "value": "square",
+        "size": 20,
+        "type": "other"
+      },
+      "viewportSplit": {
+        "value": "columns-2",
+        "size": 20,
+        "type": "other"
+      },
+      "viewportQuad": {
+        "value": "layout-grid",
+        "size": 20,
+        "type": "other"
+      },
+      "viewportLink": {
+        "value": "link",
+        "size": 20,
+        "type": "other"
+      },
+      "treePointCloud": {
+        "value": "point-cloud",
+        "size": 16,
+        "type": "other",
+        "extended": true
+      },
+      "treeMesh": {
+        "value": "triangle",
+        "size": 16,
+        "type": "other"
+      },
+      "treeScalar": {
+        "value": "palette",
+        "size": 16,
+        "type": "other"
+      },
+      "treeResult": {
+        "value": "list-tree",
+        "size": 16,
+        "type": "other"
+      },
+      "treeVisible": {
+        "value": "eye",
+        "size": 16,
+        "type": "other"
+      },
+      "treeHidden": {
+        "value": "eye-off",
+        "size": 16,
+        "type": "other"
+      },
+      "algoSelect": {
+        "value": "wand-sparkles",
+        "size": 32,
+        "type": "other"
+      },
+      "params": {
+        "value": "sliders-horizontal",
+        "size": 20,
+        "type": "other"
+      },
+      "execute": {
+        "value": "play",
+        "size": 20,
+        "type": "other"
+      },
+      "metrics": {
+        "value": "chart-no-axes-combined",
+        "size": 20,
+        "type": "other"
+      },
+      "compare": {
+        "value": "columns-2",
+        "size": 20,
+        "type": "other"
+      },
+      "registerSource": {
+        "value": "import",
+        "size": 20,
+        "type": "other"
+      },
+      "registerTarget": {
+        "value": "crosshair",
+        "size": 20,
+        "type": "other"
+      },
+      "registerOverlay": {
+        "value": "blend",
+        "size": 20,
+        "type": "other"
+      },
+      "defectHighlight": {
+        "value": "scan-search",
+        "size": 20,
+        "type": "other"
+      },
+      "defectClass": {
+        "value": "tags",
+        "size": 20,
+        "type": "other"
+      },
+      "defectCount": {
+        "value": "hash",
+        "size": 20,
+        "type": "other"
+      },
+      "statusRun": {
+        "value": "loader",
+        "size": 16,
+        "type": "other"
+      },
+      "statusPass": {
+        "value": "circle-check",
+        "size": 16,
+        "type": "other"
+      },
+      "statusWarn": {
+        "value": "triangle-alert",
+        "size": 16,
+        "type": "other"
+      },
+      "statusFail": {
+        "value": "circle-x",
+        "size": 16,
+        "type": "other"
+      },
+      "collapse": {
+        "value": "chevron-down",
+        "size": 16,
+        "type": "other"
+      },
+      "abort": {
+        "value": "octagon-x",
+        "size": 16,
+        "type": "other"
+      },
+      "backend": {
+        "value": "cpu",
+        "size": 16,
+        "type": "other"
+      },
+      "backendLibtorch": {
+        "value": "brain-circuit",
+        "size": 16,
+        "type": "other",
+        "extended": true
+      },
+      "backendOrt": {
+        "value": "boxes",
+        "size": 16,
+        "type": "other"
+      },
+      "backendTrt": {
+        "value": "gauge",
+        "size": 16,
+        "type": "other",
+        "extended": true
+      },
+      "backendOpen3d": {
+        "value": "box",
+        "size": 16,
+        "type": "other"
+      }
     }
   },
   "layout": {
-    "dbTreeWidth": { "value": "280px", "type": "dimension", "description": "左侧 DB Tree（可折叠至 32px 图标条）" },
-    "propertyPanelWidth": { "value": "320px", "type": "dimension", "description": "右侧属性/参数面板（可折叠）" },
-    "colorbarWidth": { "value": "60px", "type": "dimension", "description": "视口右缘色卡" },
-    "ribbonTabBarHeight": { "value": "28px", "type": "dimension" },
-    "ribbonPanelHeight": { "value": "88px", "type": "dimension" },
-    "statusBarHeight": { "value": "24px", "type": "dimension" },
-    "consoleHeight": { "value": "120px", "type": "dimension", "description": "默认展开，可折叠至 24px" },
-    "splitterWidth": { "value": "4px", "type": "dimension" },
-    "touchTarget": { "value": "44px", "type": "dimension", "description": "最小点击区域（WCAG 2.5.5，桌面按钮可达性下限）" }
+    "dbTreeWidth": {
+      "value": "280px",
+      "type": "dimension",
+      "description": "左侧 DB Tree（可折叠至 32px 图标条）"
+    },
+    "propertyPanelWidth": {
+      "value": "320px",
+      "type": "dimension",
+      "description": "右侧属性/参数面板（可折叠）"
+    },
+    "colorbarWidth": {
+      "value": "60px",
+      "type": "dimension",
+      "description": "视口右缘色卡"
+    },
+    "ribbonTabBarHeight": {
+      "value": "28px",
+      "type": "dimension"
+    },
+    "ribbonPanelHeight": {
+      "value": "104px",
+      "type": "dimension",
+      "description": "面板内容高：32px 大图标 + 单行标题 + 底部分组标题，88px 会把分组标题裁掉"
+    },
+    "statusBarHeight": {
+      "value": "28px",
+      "type": "dimension",
+      "description": "状态栏信息分组+日志条所需高度"
+    },
+    "consoleHeight": {
+      "value": "180px",
+      "type": "dimension",
+      "description": "Ctrl+` 展开后的高度"
+    },
+    "consoleCollapsedHeight": {
+      "value": "30px",
+      "type": "dimension",
+      "description": "默认收起：仅保留标题栏，视口优先"
+    },
+    "splitterWidth": {
+      "value": "4px",
+      "type": "dimension"
+    },
+    "panelBorderWidth": {
+      "value": "2px",
+      "type": "dimension",
+      "description": "Dock/面板分隔线宽度，加粗模块切割感"
+    },
+    "touchTarget": {
+      "value": "44px",
+      "type": "dimension",
+      "description": "最小点击区域（WCAG 2.5.5，桌面按钮可达性下限）"
+    }
   },
   "motion": {
-    "fast": { "value": "150ms", "type": "duration", "description": "即时反馈/状态确认收敛值" },
-    "base": { "value": "200ms", "type": "duration", "description": "内容进入/面板切换" },
-    "easeStandard": { "value": "cubic-bezier(0.2, 0, 0, 1)", "type": "cubicBezier" },
-    "defectPulse": { "value": "800ms", "type": "duration", "description": "缺陷点循环脉冲（功能性动效，非装饰）" }
+    "fast": {
+      "value": "150ms",
+      "type": "duration",
+      "description": "即时反馈/状态确认收敛值"
+    },
+    "base": {
+      "value": "200ms",
+      "type": "duration",
+      "description": "内容进入/面板切换"
+    },
+    "easeStandard": {
+      "value": "cubic-bezier(0.2, 0, 0, 1)",
+      "type": "cubicBezier"
+    },
+    "defectPulse": {
+      "value": "800ms",
+      "type": "duration",
+      "description": "缺陷点循环脉冲（功能性动效，非装饰）"
+    }
   },
   "elevation": {
-    "flat": { "value": "none", "type": "other", "description": "面板/视口用 1px 边框分隔，不用投影" },
-    "raised": { "value": "0 4px 12px rgba(0,0,0,0.4)", "type": "boxShadow", "description": "仅浮层菜单/弹出对话框" },
-    "focusRing": { "value": "0 0 0 1px {color.a1Identity.accent}", "type": "boxShadow", "description": "focus-visible 用 1px accent 边框" }
+    "flat": {
+      "value": "none",
+      "type": "other",
+      "description": "面板/视口用 1px 边框分隔，不用投影"
+    },
+    "raised": {
+      "value": "0 4px 12px rgba(0,0,0,0.4)",
+      "type": "boxShadow",
+      "description": "仅浮层菜单/弹出对话框"
+    },
+    "focusRing": {
+      "value": "0 0 0 1px {color.a1Identity.accent}",
+      "type": "boxShadow",
+      "description": "focus-visible 用 1px accent 边框"
+    }
   }
 }

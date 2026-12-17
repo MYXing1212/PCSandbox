@@ -68,6 +68,7 @@ private:
     std::thread m_depthThread;
     QString m_depthEntityId;
     QStringList m_recentPaths;
+    QString m_sessionId;   // 本次 UI 会话批次号，写入指标 CSV 的 run_id 列
 };
 
 }  // namespace pcdv::app

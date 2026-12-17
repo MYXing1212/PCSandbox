@@ -1,0 +1,224 @@
+{
+  "generator": "tools/synth/make_industrial_samples.py",
+  "seed": 20261217,
+  "unit": "mm",
+  "note": "synthetic industrial inspection samples for CloudSentry functional testing; geometry is procedural, labels are exact by construction",
+  "datasets": {
+    "flange_pipe": {
+      "path": "samples/industrial/flange_pipe.xyz",
+      "format": "XYZ + intensity",
+      "point_count": 37180,
+      "geometry": {
+        "pipe_outer_radius": 30.0,
+        "pipe_inner_radius": 22.0,
+        "pipe_z_range": [
+          14.0,
+          90.0
+        ],
+        "flange_radius": 55.0,
+        "flange_thickness": 14.0,
+        "bolt_hole_count": 8,
+        "bolt_pcd_radius": 42.5,
+        "bolt_hole_radius": 3.2,
+        "fillet_weld_leg": 4.0
+      },
+      "defects": [
+        {
+          "label": 1,
+          "type": "凹坑",
+          "center_theta_deg": 30.0,
+          "center_z": 55.0,
+          "radius": 6.0,
+          "depth": 1.5
+        },
+        {
+          "label": 2,
+          "type": "划痕",
+          "theta_deg": 200.0,
+          "z_range": [
+            35.0,
+            65.0
+          ],
+          "width": 1.4,
+          "depth": 0.4
+        }
+      ],
+      "noise_sigma": 0.03,
+      "outliers": 180,
+      "gt_labels": "samples/industrial/gt/flange_pipe_labels.txt",
+      "outlier_mask": "samples/industrial/gt/flange_pipe_outliers.txt",
+      "gt_histogram": {
+        "0": 37063,
+        "2": 25,
+        "1": 92
+      }
+    },
+    "flange_pipe_8k": {
+      "path": "samples/industrial/flange_pipe_8k.pcd",
+      "format": "PCD v0.7 ascii (x y z)",
+      "point_count": 8000,
+      "note": "8000-point random subsample of flange_pipe.xyz, re-sorted by x"
+    },
+    "sheet_bracket": {
+      "path": "samples/industrial/sheet_bracket.ply",
+      "format": "PLY ascii (x y z intensity)",
+      "point_count": 21760,
+      "geometry": {
+        "plate_size": [
+          160.0,
+          90.0,
+          2.0
+        ],
+        "bend_height": 35.0,
+        "bend_thickness": 2.0,
+        "hole_count": 12,
+        "hole_radius": 4.0,
+        "slot": {
+          "depth": 12.0,
+          "width": 10.0
+        },
+        "bbox_expected": [
+          160.0,
+          92.0,
+          37.0
+        ]
+      },
+      "defects": [
+        {
+          "label": 1,
+          "type": "凹坑",
+          "center_xy": [
+            25.0,
+            12.0
+          ],
+          "radius": 4.0,
+          "depth": 0.8
+        },
+        {
+          "label": 2,
+          "type": "划痕",
+          "start_xy": [
+            -30.0,
+            -10.0
+          ],
+          "end_xy": [
+            -5.0,
+            8.0
+          ],
+          "width": 1.2,
+          "depth": 0.25
+        }
+      ],
+      "noise_sigma": 0.025,
+      "outliers": 100,
+      "gt_labels": "samples/industrial/gt/sheet_bracket_labels.txt",
+      "outlier_mask": "samples/industrial/gt/sheet_bracket_outliers.txt",
+      "gt_histogram": {
+        "0": 21713,
+        "2": 18,
+        "1": 29
+      }
+    },
+    "register_pair": {
+      "ref": "samples/industrial/register_bracket_ref.xyz",
+      "src": "samples/industrial/register_bracket_src.xyz",
+      "ref_points": 11943,
+      "src_points": 9793,
+      "rotation_axis": [
+        0.25,
+        0.45,
+        0.86
+      ],
+      "rotation_deg": 10.0,
+      "translation": [
+        6.0,
+        -4.5,
+        8.0
+      ],
+      "rotation_center": [
+        -1.9479446059736394,
+        13.82561241283047,
+        7.2888584445294615
+      ],
+      "T_gt_row_major": [
+        [
+          0.9857529206776838,
+          -0.14729383536854437,
+          0.0812139485423535,
+          7.416717982641456
+        ],
+        [
+          0.1506964389642573,
+          0.9878700962483496,
+          -0.037460061689327515,
+          -3.7657072497280346
+        ],
+        [
+          -0.07471119500387993,
+          0.04916501805857995,
+          0.9959924890983826,
+          7.203940426415407
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "occlusion_ratio": 0.18,
+      "noise_sigma": 0.03,
+      "note": "T_gt maps source(reference frame A) to target; p_src = R*(p_ref-c)+c+t"
+    },
+    "weld_depth": {
+      "path": "samples/industrial/weld_seam_depth.png",
+      "sidecar": "samples/industrial/weld_seam_depth.json",
+      "format": "PNG 16bit gray, 640x480",
+      "scale": 0.02,
+      "offset": 50.0,
+      "depth_mm_range": [
+        224.26,
+        255.70000000000002
+      ],
+      "weld_center_px": [
+        320,
+        240
+      ],
+      "weld_ridge_height_mm": 9.0,
+      "defects": [
+        {
+          "label": 1,
+          "type": "气孔",
+          "center_px": [
+            320,
+            165
+          ],
+          "radius_px": 8.0,
+          "depth_mm": 4.0
+        },
+        {
+          "label": 2,
+          "type": "咬边",
+          "x_px": 297,
+          "y_range_px": [
+            240,
+            360
+          ],
+          "depth_mm": 2.4
+        }
+      ]
+    },
+    "weld_scan": {
+      "path": "samples/industrial/weld_scan.xyz",
+      "format": "XYZ + intensity (back-projected from weld_seam_depth.png)",
+      "point_count": 19200,
+      "mm_per_px": 0.35,
+      "gt_labels": "samples/industrial/gt/weld_scan_labels.txt",
+      "gt_histogram": {
+        "0": 19126,
+        "1": 14,
+        "2": 60
+      }
+    }
+  }
+}

@@ -21,6 +21,8 @@ public:
     QString currentBackend() const;
     void setBackend(const QString& id);
     BackendView viewFor(const QString& id) const;
+    /** 把当前后端的就绪状态/未就绪原因同步到下拉框自身 tooltip。 */
+    void updateStatusTip();
 
 signals:
     void backendChanged(const QString& id);
