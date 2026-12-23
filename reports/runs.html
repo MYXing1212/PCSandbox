@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运行记录 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a class="active" href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>运行记录与可复现性</h1>
+  <p>每次推理落成一张工单（run.json：参数、输入哈希、指标、结论、耗时），再由 append-only 的 index.jsonl 汇总：可追溯、可统计、可按 canonicalDigest 复算对比。借鉴 Rerun 的「记录 — 回放」思路，落到算法验证场景。</p>
+  <div class="chips">
+    <span class="badge info">运行 125 条</span>
+    <span class="badge ok">成功 121</span>
+    <span class="badge fail">失败 4</span>
+    <span class="badge info">会话 37 个</span>
+    <span class="badge info">算法覆盖 14 个</span>
+  </div>
+  <div class="meta"><span>数据源 <b>out/runs/index.jsonl</b></span><span>工单目录 <b>out/runs/&lt;run_id&gt;/run.json</b></span><span>生成时间 <b>2026-12-23 22:50:34</b></span></div>
+</div>
+
+<section class="section">
+  <h2>记录模型与口径</h2>
+  <ol class="method">
+    <li><b>工单字段：</b><code>run.json</code>（schema <code>pcdv.run/1</code>）必含 <code>run_id</code>、<code>session_id</code>、<code>created_at</code>、<code>source</code>（ui / probe / batch / mcp）、<code>algo_id</code>、<code>backend</code>、<code>status</code>（succeeded / failed / aborted）、<code>duration_ms</code>、<code>params</code>、<code>inputs</code>（名称 / 点数 / hash / hash_mode）、<code>metrics</code>、<code>verdict</code>、<code>artifacts</code>、<code>error</code>。</li>
+    <li><b>索引与锁：</b><code>index.jsonl</code> 每行一条摘要（run_id + session_id + 状态 + 结论 + 主指标），追加写由 <code>out/runs/.lock</code> 串行化；本页读取索引并按 run_id 回补 run.json 明细。</li>
+    <li><b>结论口径：</b><code>evalVerdict</code> 消费 manifest 家族验收规则给三态——合格（required 指标全部在阈值内）、不合格（任一越界）、已出结果（无法判定，附 <code>unknown_reason</code>）；失败 / 中止记录不出结论（—），失败原因写在 <code>error</code>。</li>
+    <li><b>可复现对比：</b>取 <code>algo_id + backend + params.expanded + inputs[].hash + metrics</code>（剔除 <code>*_ms</code>、<code>timestamp</code>、<code>device</code>、<code>device_text</code>、<code>run_id</code>、<code>session_id</code>）的 SHA-256 得 canonicalDigest：摘要相等且输入均为全量哈希记「结果一致（严格）」，相等但含抽样哈希记「结果一致（抽样）」，不等记「不同」。</li>
+  </ol>
+  <pre><code>export PATH=&quot;/d/SoftwareData/Qt6_5_3/6.5.3/msvc2019_64/bin:/e/Hexagon/TubeInspectSimu/3rdparty/OpenCV:$PATH&quot;
+./out/bin/pcdv_cli.exe run --algo register.geotrans-icp --input samples/industrial/register_bracket_src.xyz --secondary samples/industrial/register_bracket_ref.xyz --json
+./out/bin/pcdv_cli.exe runs --limit 10 --json</code></pre>
+</section>
+
+<section class="section">
+  <h2>分布统计</h2>
+  <div class="grid g4">
+    <div class="stat"><div class="k">运行总数</div><div class="v">125</div><div class="s">覆盖 14 个算法 · 37 个会话</div></div>
+    <div class="stat"><div class="k">结论：合格</div><div class="v">32</div><div class="s">required 指标全部在阈值内</div></div>
+    <div class="stat"><div class="k">结论：不合格</div><div class="v">15</div><div class="s">至少一项 required 越界</div></div>
+    <div class="stat"><div class="k">结论：已出结果</div><div class="v">74</div><div class="s">无法判定（unknown）</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div><h3 style="margin-top:4px">来源分布</h3><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>source</th><th>含义</th><th class="num">条数</th></tr></thead>
+      <tbody><tr><td><code>ui</code></td><td>桌面端推理</td><td class='num'>85</td></tr><tr><td><code>probe</code></td><td>自检探针</td><td class='num'>0</td></tr><tr><td><code>batch</code></td><td>CLI 批处理</td><td class='num'>4</td></tr><tr><td><code>mcp</code></td><td>MCP 工具调用</td><td class='num'>36</td></tr></tbody></table></div></div>
+    <div><h3 style="margin-top:4px">unknown_reason 分布（结论为「已出结果」的 74 条）</h3><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>unknown_reason</th><th>含义</th><th class="num">条数</th></tr></thead>
+      <tbody><tr><td><code>no_gt</code></td><td>家族需要 GT，本次未提供</td><td class='num'>58</td></tr><tr><td><code>no_acceptance</code></td><td>家族无验收规则（如基元分割）</td><td class='num'>5</td></tr><tr><td><code>missing_metric</code></td><td>metrics 缺少 required 键</td><td class='num'>11</td></tr><tr><td><code>no_threshold</code></td><td>required 指标未配置阈值</td><td class='num'>0</td></tr><tr><td><code>non_finite</code></td><td>指标值非有限数</td><td class='num'>0</td></tr></tbody></table></div></div>
+  </div>
+  <div class="callout"><b>说明：</b>unknown_reason 按固定优先级 <code>no_acceptance → no_gt → missing_metric → no_threshold → non_finite</code> 取值；GT 家族（缺陷 / 去噪）未提供 GT 时直接记 <code>no_gt</code>，不再走 missing_metric。</div>
+</section>
+
+<section class="section">
+  <h2>确定性核对：重复运行 digest 三态（19 组）</h2>
+  <p class="lead">按 <code>algo_id + backend + 展开参数 + 输入哈希</code> 分组，组内 2 次及以上运行按 canonicalDigest 比对；banner 显示的是组内每个 run 的复算 digest 前 12 位。</p>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>算法</th><th>后端</th><th>输入</th><th class="num">组内运行数</th><th>canonicalDigest</th><th>一致性</th><th>涉及运行（run_id 尾号）</th></tr></thead><tbody><tr><td>defect.surface-residual</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>15</td><td><code>9236166bdc5c</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>ab9b</code>、<code>ed93</code>、<code>d863</code> 等 15 条</td></tr><tr><td>denoise.sor</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>12</td><td><code>af741b043054</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>b92c</code>、<code>46c9</code>、<code>9746</code> 等 12 条</td></tr><tr><td>measure.dimensions</td><td>ort</td><td>sheet_bracket.ply</td><td class='num'>11</td><td><code>66995121bd1d</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>87b4</code>、<code>4d23</code>、<code>b1ef</code> 等 11 条</td></tr><tr><td>register.geotrans-icp</td><td>ort</td><td>register_bracket_src.xyz + register_bracket_ref.xyz</td><td class='num'>6</td><td><code>e8a6898da763</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>7516</code>、<code>87c1</code>、<code>a0c3</code> 等 6 条</td></tr><tr><td>register.icp</td><td>ort</td><td>register_bracket_src.xyz + register_bracket_ref.xyz</td><td class='num'>6</td><td><code>9cdee9362e51</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>77a7</code>、<code>b793</code>、<code>d5fc</code> 等 6 条</td></tr><tr><td>defect.anomaly-3d</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>5</td><td><code>b73ef931efe6</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>c5f4</code>、<code>c867</code>、<code>721a</code> 等 5 条</td></tr><tr><td>defect.instance-seg</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>5</td><td><code>bb8c935115a5</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>9c4f</code>、<code>992d</code>、<code>d97d</code> 等 5 条</td></tr><tr><td>defect.multimodal-seg</td><td>ort</td><td>weld_scan.xyz</td><td class='num'>5</td><td><code>5cfef29bfa15</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>1c51</code>、<code>f1a5</code>、<code>2aca</code> 等 5 条</td></tr><tr><td>defect.normal-anomaly</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>5</td><td><code>60945d1924a0</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>f835</code>、<code>ba73</code>、<code>fd27</code> 等 5 条</td></tr><tr><td>defect.pointnet2-seg</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>5</td><td><code>afe3ba60f39e</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>1e25</code>、<code>c43e</code>、<code>3a09</code> 等 5 条</td></tr><tr><td>defect.pointnet2-seg</td><td>ort</td><td>flange_pipe.xyz + flange_pipe 缺陷 GT（凹坑 92 + 划痕 25 = 117 点）</td><td class='num'>5</td><td><code>126ff75a7a90</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>170c</code>、<code>9bc2</code>、<code>5501</code> 等 5 条</td></tr><tr><td>defect.surface-residual</td><td>ort</td><td>flange_pipe.xyz + flange_pipe 缺陷 GT（凹坑 92 + 划痕 25 = 117 点）</td><td class='num'>5</td><td><code>a49015780d88</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>3b9c</code>、<code>9627</code>、<code>8930</code> 等 5 条</td></tr><tr><td>denoise.dmrdenoise</td><td>ort</td><td>flange_pipe.xyz</td><td class='num'>5</td><td><code>bd853d9cb1b0</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>01c4</code>、<code>5d1c</code>、<code>7510</code> 等 5 条</td></tr><tr><td>denoise.ror</td><td>ort</td><td>flange_pipe.xyz + flange_pipe 离群 GT（180 飞点标签）</td><td class='num'>5</td><td><code>c2750a993f84</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>1c64</code>、<code>893c</code>、<code>d536</code> 等 5 条</td></tr><tr><td>denoise.sor</td><td>ort</td><td>flange_pipe.xyz + flange_pipe 离群 GT（180 飞点标签）</td><td class='num'>5</td><td><code>37700280bccf</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>dc76</code>、<code>4b4f</code>、<code>f061</code> 等 5 条</td></tr><tr><td>measure.dimensions</td><td>ort</td><td>sheet_bracket.ply</td><td class='num'>5</td><td><code>2a79309382c7</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>75ee</code>、<code>82e0</code>、<code>d288</code> 等 5 条</td></tr><tr><td>measure.dimensions</td><td>ort</td><td>sheet_bracket.ply</td><td class='num'>5</td><td><code>28b106ac436a</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>f42f</code>、<code>e879</code>、<code>9e13</code> 等 5 条</td></tr><tr><td>measure.primitive-seg</td><td>ort</td><td>sheet_bracket.ply</td><td class='num'>5</td><td><code>b42fa7b39275</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>5ab9</code>、<code>267e</code>、<code>677e</code> 等 5 条</td></tr><tr><td>register.quality-eval</td><td>ort</td><td>register_bracket_src.xyz + register_bracket_ref.xyz</td><td class='num'>5</td><td><code>dcc63e429b30</code></td><td><span class="badge ok">结果一致（严格）</span></td><td><code>1423</code>、<code>c364</code>、<code>26f5</code> 等 5 条</td></tr></tbody></table></div>
+  <div class="callout"><b>结论：</b>共 19 组重复运行（同算法 + 同参数 + 同输入哈希）：结果一致（严格）<b>19</b> 组、结果一致（抽样）<b>0</b> 组、不同 <b>0</b> 组。</div>
+</section>
+
+<section class="section">
+  <h2>运行列表 （共 125 条，按时间倒序展示最近 40 条）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>时间</th><th>run_id</th><th>来源</th><th>算法</th><th>后端</th><th>输入</th>
+      <th>状态</th><th>结论</th><th>unknown_reason</th><th>主指标 / 错误</th><th class="num">耗时 ms</th></tr></thead>
+    <tbody><tr><td class='nw'>2026-12-23 22:50:22</td><td class='nw'><code>r-20261223-145022-cdd2</code></td><td>ui</td><td class='nw'>measure.primitive-seg</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_acceptance</td><td class='nw'>cylinders=12</td><td class='num'>796</td></tr><tr><td class='nw'>2026-12-23 22:50:20</td><td class='nw'><code>r-20261223-145020-6752</code></td><td>ui</td><td class='nw'>measure.dimensions</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>aabb_x_dev=0.143</td><td class='num'>1</td></tr><tr><td class='nw'>2026-12-23 22:50:19</td><td class='nw'><code>r-20261223-145019-e216</code></td><td>ui</td><td class='nw'>measure.dimensions</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge fail">不合格</span></td><td class='nw'>—</td><td class='nw'>aabb_x_dev=10.143</td><td class='num'>2</td></tr><tr><td class='nw'>2026-12-23 22:50:16</td><td class='nw'><code>r-20261223-145016-74b8</code></td><td>ui</td><td class='nw'>defect.pointnet2-seg</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge fail">不合格</span></td><td class='nw'>—</td><td class='nw'>precision=0.0037</td><td class='num'>142</td></tr><tr><td class='nw'>2026-12-23 22:50:13</td><td class='nw'><code>r-20261223-145013-e05b</code></td><td>ui</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge fail">不合格</span></td><td class='nw'>—</td><td class='nw'>precision=0.4833</td><td class='num'>510</td></tr><tr><td class='nw'>2026-12-23 22:50:09</td><td class='nw'><code>r-20261223-145009-5643</code></td><td>ui</td><td class='nw'>defect.multimodal-seg</td><td>ort</td><td class='nw'>weld_scan.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>32</td></tr><tr><td class='nw'>2026-12-23 22:50:07</td><td class='nw'><code>r-20261223-145007-5549</code></td><td>ui</td><td class='nw'>defect.instance-seg</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>instances=4</td><td class='num'>75</td></tr><tr><td class='nw'>2026-12-23 22:50:05</td><td class='nw'><code>r-20261223-145005-72dd</code></td><td>ui</td><td class='nw'>defect.anomaly-3d</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>71</td></tr><tr><td class='nw'>2026-12-23 22:50:03</td><td class='nw'><code>r-20261223-145003-51f8</code></td><td>ui</td><td class='nw'>defect.normal-anomaly</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>79</td></tr><tr><td class='nw'>2026-12-23 22:50:00</td><td class='nw'><code>r-20261223-145000-7b37</code></td><td>ui</td><td class='nw'>defect.pointnet2-seg</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>144</td></tr><tr><td class='nw'>2026-12-23 22:49:58</td><td class='nw'><code>r-20261223-144958-3354</code></td><td>ui</td><td class='nw'>register.quality-eval</td><td>ort</td><td class='nw'>register_bracket_src.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>rmse=0.0516</td><td class='num'>172</td></tr><tr><td class='nw'>2026-12-23 22:49:55</td><td class='nw'><code>r-20261223-144955-f633</code></td><td>ui</td><td class='nw'>register.icp</td><td>ort</td><td class='nw'>register_bracket_src.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>rmse=0.0516</td><td class='num'>167</td></tr><tr><td class='nw'>2026-12-23 22:49:53</td><td class='nw'><code>r-20261223-144953-d988</code></td><td>ui</td><td class='nw'>register.geotrans-icp</td><td>ort</td><td class='nw'>register_bracket_src.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>rmse=0.0516</td><td class='num'>408</td></tr><tr><td class='nw'>2026-12-23 22:49:51</td><td class='nw'><code>r-20261223-144951-2eee</code></td><td>ui</td><td class='nw'>denoise.ror</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>chamfer=0.0152</td><td class='num'>73</td></tr><tr><td class='nw'>2026-12-23 22:49:49</td><td class='nw'><code>r-20261223-144949-1af7</code></td><td>ui</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>chamfer=0.0244</td><td class='num'>113</td></tr><tr><td class='nw'>2026-12-23 22:49:47</td><td class='nw'><code>r-20261223-144947-8a0d</code></td><td>ui</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>83</td></tr><tr><td class='nw'>2026-12-23 22:49:21</td><td class='nw'><code>r-20261223-144921-69fd</code></td><td>ui</td><td class='nw'>denoise.dmrdenoise</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=1</td><td class='num'>23,574</td></tr><tr><td class='nw'>2026-12-23 22:48:33</td><td class='nw'><code>r-20261223-144833-5ab7</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>failed</td><td class='nw'><span class="badge muted">—</span></td><td class='nw'>—</td><td style='min-width:230px'><span class="warn-t">参数校验失败：defect_depth 高于上限 10.000000（允许范围 0.01 ~ 10）</span></td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:48:32</td><td class='nw'><code>r-20261223-144832-204f</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>76</td></tr><tr><td class='nw'>2026-12-23 22:48:30</td><td class='nw'><code>r-20261223-144830-3330</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>481</td></tr><tr><td class='nw'>2026-12-23 22:48:25</td><td class='nw'><code>r-20261223-144825-e5b1</code></td><td>mcp</td><td class='nw'>measure.dimensions</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>missing_metric</td><td class='nw'>aabb_x=160.143</td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:48:24</td><td class='nw'><code>r-20261223-144824-783b</code></td><td>mcp</td><td class='nw'>measure.dimensions</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>missing_metric</td><td class='nw'>aabb_x=160.143</td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:48:24</td><td class='nw'><code>r-20261223-144824-74b5</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>481</td></tr><tr><td class='nw'>2026-12-23 22:48:03</td><td class='nw'><code>r-20261223-144803-2936</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>484</td></tr><tr><td class='nw'>2026-12-23 22:48:01</td><td class='nw'><code>r-20261223-144801-4c99</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>484</td></tr><tr><td class='nw'>2026-12-23 22:47:16</td><td class='nw'><code>r-20261223-144716-ee27</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>failed</td><td class='nw'><span class="badge muted">—</span></td><td class='nw'>—</td><td style='min-width:230px'><span class="warn-t">参数校验失败：defect_depth 高于上限 10.000000（允许范围 0.01 ~ 10）</span></td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:47:15</td><td class='nw'><code>r-20261223-144715-7f39</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>78</td></tr><tr><td class='nw'>2026-12-23 22:47:13</td><td class='nw'><code>r-20261223-144713-dcca</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>513</td></tr><tr><td class='nw'>2026-12-23 22:47:04</td><td class='nw'><code>r-20261223-144704-db1e</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>failed</td><td class='nw'><span class="badge muted">—</span></td><td class='nw'>—</td><td style='min-width:230px'><span class="warn-t">参数校验失败：defect_depth 高于上限 10.000000（允许范围 0.01 ~ 10）</span></td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:45:13</td><td class='nw'><code>r-20261223-144513-779b</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>76</td></tr><tr><td class='nw'>2026-12-23 22:45:11</td><td class='nw'><code>r-20261223-144511-72a3</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>488</td></tr><tr><td class='nw'>2026-12-23 22:45:05</td><td class='nw'><code>r-20261223-144505-a44e</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>77</td></tr><tr><td class='nw'>2026-12-23 22:45:03</td><td class='nw'><code>r-20261223-144503-e83c</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>509</td></tr><tr><td class='nw'>2026-12-23 22:44:52</td><td class='nw'><code>r-20261223-144452-e979</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>77</td></tr><tr><td class='nw'>2026-12-23 22:44:50</td><td class='nw'><code>r-20261223-144450-0eaa</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>487</td></tr><tr><td class='nw'>2026-12-23 22:44:30</td><td class='nw'><code>r-20261223-144430-50e8</code></td><td>mcp</td><td class='nw'>denoise.sor</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>point_ratio=0.995</td><td class='num'>77</td></tr><tr><td class='nw'>2026-12-23 22:44:28</td><td class='nw'><code>r-20261223-144428-1790</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>488</td></tr><tr><td class='nw'>2026-12-23 22:43:17</td><td class='nw'><code>r-20261223-144317-d13b</code></td><td>mcp</td><td class='nw'>defect.surface-residual</td><td>ort</td><td class='nw'>flange_pipe.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>no_gt</td><td class='nw'>—</td><td class='num'>494</td></tr><tr><td class='nw'>2026-12-23 22:42:56</td><td class='nw'><code>r-20261223-144256-1ab1</code></td><td>mcp</td><td class='nw'>measure.dimensions</td><td>ort</td><td class='nw'>sheet_bracket.ply</td><td class='nw'>succeeded</td><td class='nw'><span class="badge warn">已出结果</span></td><td class='nw'>missing_metric</td><td class='nw'>aabb_x=160.143</td><td class='num'>0</td></tr><tr><td class='nw'>2026-12-23 22:42:54</td><td class='nw'><code>r-20261223-144254-ad5e</code></td><td>mcp</td><td class='nw'>register.geotrans-icp</td><td>ort</td><td class='nw'>register_bracket_src.xyz</td><td class='nw'>succeeded</td><td class='nw'><span class="badge ok">合格</span></td><td class='nw'>—</td><td class='nw'>rmse=0.0516</td><td class='num'>605</td></tr></tbody>
+  </table></div>
+  <div class="callout"><b>读法：</b>结论三态词表与桌面端运行历史一致（合格 / 不合格 / 已出结果），失败或中止为 —；主指标优先取验收规则 <code>required</code> 列表里的第一个指标（无则取 metrics_flat 第一个数值）；失败行的「主指标 / 错误」列直接显示 <code>error</code>（例如参数校验失败的越界提示）。</div>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

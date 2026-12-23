@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评测指标 · 鉴云 CloudSentry 测试报告</title>
+<style>
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --ink:#17212b; --muted:#5b6b7c; --line:#dbe2ea;
+  --accent:#0f5f8a; --accent-dark:#0c486a; --accent-soft:#e8f1f7;
+  --ok:#146c43; --ok-bg:#e5f4ec; --bad:#a4232b; --bad-bg:#fbe9ea;
+  --warn:#8a5a00; --warn-bg:#fcf2dd; --code-bg:#f3f5f8;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+code{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+pre{background:#0f1b26;color:#dce8f2;border-radius:9px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+/* 顶栏 */
+.topbar{background:#0e2a3c;color:#dbe7f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.08),0 4px 18px rgba(9,25,38,.25)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{color:#fff;font-weight:650;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+.brand:hover{text-decoration:none;color:#bfe0f5}
+.brand small{font-weight:400;color:#8fb3cb;margin-left:8px;font-size:12px}
+.nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#b9cfde;padding:6px 11px;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.nav a:hover{background:rgba(255,255,255,.09);color:#fff;text-decoration:none}
+.nav a.active{background:#1c5d84;color:#fff}
+/* Hero */
+.hero{background:linear-gradient(135deg,#0d3148 0%,#0f5f8a 62%,#13799c 100%);color:#fff;border-radius:14px;padding:30px 32px;margin:22px 0 18px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-80px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%)}
+.hero h1{margin:0 0 8px;font-size:27px;font-weight:680;letter-spacing:.4px}
+.hero p{margin:0;color:#cfe4f2;max-width:920px}
+.hero .meta{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#b7d4e7}
+.hero .meta b{color:#fff;font-weight:600}
+/* 卡片与布局 */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,42,67,.04)}
+.section>h2{margin:0 0 14px;font-size:18px;font-weight:660;padding-left:11px;border-left:4px solid var(--accent);line-height:1.3}
+.section>h3{margin:20px 0 8px;font-size:15px;font-weight:650}
+.section>h4{margin:16px 0 6px;font-size:14px;font-weight:650;color:#2b3b4a}
+.lead{color:var(--muted);margin-top:-4px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.4px}
+.stat .v{font-size:25px;font-weight:680;color:var(--accent-dark);line-height:1.25;margin-top:2px}
+.stat .s{font-size:12px;color:var(--muted)}
+/* 模块卡片 */
+.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:inherit;transition:box-shadow .15s,transform .15s}
+.mcard:hover{text-decoration:none;box-shadow:0 8px 22px rgba(14,58,84,.14);transform:translateY(-1px);color:inherit}
+.mthumb{height:150px;background:#0d1b26;overflow:hidden}
+.mthumb img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
+.mbody{padding:13px 15px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mname{font-weight:660;font-size:15px}
+.mtag{margin:0;color:var(--muted);font-size:12.5px}
+.mres{margin:0;font-size:13px}
+.mmeta{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+/* 徽章 */
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.55;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.fail{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-dark)}
+.badge.muted{background:#eef1f4;color:var(--muted)}
+.pill{display:inline-block;background:#eef2f6;color:#41556a;border-radius:5px;padding:1px 7px;font-size:12px}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.tbl th{background:#f6f8fa;text-align:left;font-weight:650;color:#33465a;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+.tbl td{border-bottom:1px solid #edf1f5;padding:8px 10px;vertical-align:top;overflow-wrap:break-word}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr:hover td{background:#fafcfe}
+.tbl code{font-size:12px}
+.tbl-wrap{overflow-x:auto}
+.ok-t{color:var(--ok);font-weight:600}
+.bad-t{color:var(--bad);font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+.muted{color:var(--muted)}
+.nw{white-space:nowrap}
+/* 方法与结论 */
+ol.method{margin:6px 0 4px;padding-left:22px}
+ol.method li{margin-bottom:7px}
+.callout{border-left:4px solid var(--accent);background:#f5f9fc;border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0;font-size:13.5px}
+.callout.ok{border-color:var(--ok);background:#f1f9f4}
+.callout.warn{border-color:#c98a12;background:#fdf7ea}
+.callout b{font-weight:650}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+/* 截图 */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:16px;margin-top:6px}
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.shot .im{background:#0b141c;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto}
+.shot .zoom{position:absolute;right:8px;bottom:8px;background:rgba(9,20,30,.72);color:#dbe9f4;font-size:11.5px;padding:2px 7px;border-radius:5px;pointer-events:none}
+.shot figcaption{padding:10px 13px 12px;font-size:13px}
+.shot .cap-t{font-weight:600;margin-bottom:3px}
+.shot .cap-m{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.shot .cap-m code{font-size:11.5px}
+/* 修复/待改进卡片 */
+.fix{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin-bottom:12px}
+.fix.pending{border-left-color:#c98a12}
+.fix-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fix-head h3{margin:0;font-size:15px;font-weight:650}
+.fix-head code{font-size:12px}
+.kv{display:grid;grid-template-columns:82px 1fr;gap:5px 12px;margin:10px 0 0;font-size:13.2px}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd code{font-size:12px}
+/* 目录 */
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{background:#f0f4f8;border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#2f4558}
+.toc a:hover{background:var(--accent-soft);text-decoration:none}
+/* details */
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfd}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:#2f4558}
+details[open] summary{margin-bottom:8px}
+/* 页脚 */
+footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align:center}
+/* Lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(6,12,18,.93);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;box-shadow:0 10px 50px rgba(0,0,0,.6);background:#000}
+#lightbox .lb-cap{color:#d7e4ee;margin-top:12px;font-size:13px;max-width:90vw;text-align:center}
+#lightbox .lb-close{position:absolute;top:14px;right:22px;color:#c9d8e4;font-size:28px;cursor:pointer;line-height:1}
+@media (max-width:720px){
+  .shots{grid-template-columns:1fr}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .section{padding:16px}
+}
+@media print{
+  .topbar{position:static}
+  .shot img{max-height:70vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a class="active" href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>评测指标与口径</h1>
+  <p>把「逐点判对多少」拆成可复算的分项指标：二值 P/R/F1 与 AUROC/PR 曲线、多类混淆矩阵与每类 P/R/F1、体素聚类 + 贪心 IoU 的实例级指标、两算法逐 GT 实例的六分类交叉核对（借鉴 FiftyOne 的分项评测视图）。</p>
+  <div class="chips"><span class="badge info">逐点二值 6 组</span><span class="badge info">多类混淆矩阵 1 组</span><span class="badge info">实例级 6 组</span><span class="badge ok">六分类交叉核对通过</span></div>
+  <div class="meta"><span>评测数据 <b>reports/eval.json</b></span><span>生成时间 <b>2026-12-23T22:50:34</b></span><span>口径脚本 <b>tools/reportgen/eval_metrics.py</b></span></div>
+</div>
+
+<section class="section">
+  <h2>评测口径</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>口径项</th><th>取值</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>正类判定</td><td><code>label &gt; 0</code></td><td>逐点预测 <code>pred_*.csv</code> 的 score 与 GT 标签按同一规则二值化（背景 = 0）</td></tr>
+      <tr><td>实例聚类体素</td><td class="num">4 mm</td><td>同类别正类点按体素 26 邻域连通分量聚类（并查集）</td></tr>
+      <tr><td>实例最小点数</td><td class="num">3</td><td>点数少于此值的聚类块丢弃，不计入预测实例</td></tr>
+      <tr><td>实例匹配 IoU 阈值</td><td class="num">0.1</td><td>贪心按 IoU 降序一对一匹配，同类别且 IoU ≥ 阈值记 TP</td></tr>
+      <tr><td>六分类幅度阈值</td><td class="num">0.02</td><td>两者均命中时，IoU 差超过该值记为 A 明显更优 / B 明显更优</td></tr>
+    </tbody></table></div>
+  <ol class="method">
+    <li><b>逐点二值：</b>TP / FP / FN / TN 直接计数得 Precision、Recall、F1；另按预测分数排序计算 AUROC 与 PR-AUC（AP，曲线按召回率升序采样）。</li>
+    <li><b>多类：</b>仅输出类别号的算法可计算 3×3 混淆矩阵（背景 / 凹坑 / 划痕）；类别体系不一致的算法（如 PointNet++ 输出 0/3/4）只做二值口径，表内已注明。</li>
+    <li><b>实例级：</b>GT 实例来自 <code>samples/industrial/ground_truth.json</code> 的缺陷连通域，预测实例来自预测点聚类；逐一贪心匹配后统计 TP / FP / FN、Precision / Recall / F1 与平均匹配 IoU。</li>
+    <li><b>六分类：</b>同一数据集上两算法对每个 GT 实例「是否覆盖」的交叉核对（掩码级 IoU ≥ 阈值即命中），四类之和 = GT 实例数时 <code>cross_check_ok</code> 为真。</li>
+  </ol>
+</section>
+
+<section class="section">
+  <h2>逐点二值评测（6 组）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th>数据集 / 预测文件</th><th class="num">点数</th><th class="num">GT 正类 / 预测正类</th>
+      <th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th class="num">TN</th>
+      <th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">AUROC</th><th class="num">PR-AUC</th></tr></thead>
+    <tbody><tr><td>曲面残差基元基线<br><code>defect.surface-residual</code></td><td>flange_pipe<br><span class='muted' style='font-size:11.5px'>pred_surface_residual.csv</span></td><td class='num'>37,180</td><td class='num'>117 / 180</td><td class='num'>87</td><td class='num'>93</td><td class='num'>30</td><td class='num'>36,970</td><td class='num'>0.483</td><td class='num'>0.744</td><td class='num ok-t'>0.586</td><td class='num'>0.8704</td><td class='num'>0.3453</td></tr><tr><td>PointNet++（绑 GT）<div class="muted" style="font-size:11.5px;font-weight:400">输出类别号 0/3/4 与 GT 0/1/2 非同一类别体系，只做二值口径</div><br><code>defect.pointnet2-seg</code></td><td>flange_pipe<br><span class='muted' style='font-size:11.5px'>pred_pointnet2_gt.csv</span></td><td class='num'>37,180</td><td class='num'>117 / 31,537</td><td class='num'>117</td><td class='num'>31,420</td><td class='num'>0</td><td class='num'>5,643</td><td class='num'>0.004</td><td class='num'>1</td><td class='num '>0.007</td><td class='num'>0.5038</td><td class='num'>0.0032</td></tr><tr><td>3D 无监督异常<br><code>defect.anomaly-3d</code></td><td>flange_pipe<br><span class='muted' style='font-size:11.5px'>pred_anomaly3d.csv</span></td><td class='num'>37,180</td><td class='num'>117 / 743</td><td class='num'>0</td><td class='num'>743</td><td class='num'>117</td><td class='num'>36,320</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num'>0.6945</td><td class='num'>0.0056</td></tr><tr><td>法向异常<br><code>defect.normal-anomaly</code></td><td>flange_pipe<br><span class='muted' style='font-size:11.5px'>pred_normal_anomaly.csv</span></td><td class='num'>37,180</td><td class='num'>117 / 7,641</td><td class='num'>0</td><td class='num'>7,641</td><td class='num'>117</td><td class='num'>29,422</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num'>0.7029</td><td class='num'>0.0051</td></tr><tr><td>3D 实例分割<br><code>defect.instance-seg</code></td><td>flange_pipe<br><span class='muted' style='font-size:11.5px'>pred_instance.csv</span></td><td class='num'>37,180</td><td class='num'>117 / 167</td><td class='num'>0</td><td class='num'>167</td><td class='num'>117</td><td class='num'>36,896</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num'>0.6945</td><td class='num'>0.0056</td></tr><tr><td>多模态缺陷检测<br><code>defect.multimodal-seg</code></td><td>weld_scan<br><span class='muted' style='font-size:11.5px'>pred_multimodal.csv</span></td><td class='num'>19,200</td><td class='num'>74 / 4,570</td><td class='num'>66</td><td class='num'>4,504</td><td class='num'>8</td><td class='num'>14,622</td><td class='num'>0.014</td><td class='num'>0.892</td><td class='num '>0.028</td><td class='num'>0.8481</td><td class='num'>0.0195</td></tr></tbody>
+  </table></div>
+  <div class="callout"><b>观察：</b>逐点 F1 最高为 <b>曲面残差基元基线</b>（F1 0.586、P 0.483、R 0.744、AUROC 0.8704）；排序能力 AUROC 最高为 <b>曲面残差基元基线</b>（0.8704，AP 0.3453）。 其余异常 / 实例 / 多模态算法在当前权重或基线下 F1 很低：它们的分数主要用来「排序」，AUROC 明显高于 F1 说明存在可用阈值区间，但默认阈值未校准。</div>
+</section>
+
+<section class="section">
+  <h2>多类混淆矩阵与每类指标（1 组）</h2>
+  <h3>曲面残差基元基线 <span class='muted' style='font-weight:400;font-size:12.5px'>defect.surface-residual · flange_pipe</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>真值 \ 预测</th><th class="num">预测 背景</th><th class="num">预测 凹坑</th><th class="num">预测 划痕</th></tr></thead><tbody><tr><th>真值 背景</th><td class="num ok-t">36,970</td><td class="num bad-t">79</td><td class="num bad-t">14</td></tr><tr><th>真值 凹坑</th><td class="num bad-t">21</td><td class="num ok-t">64</td><td class="num bad-t">7</td></tr><tr><th>真值 划痕</th><td class="num bad-t">9</td><td class="num bad-t">10</td><td class="num ok-t">6</td></tr></tbody></table></div><div class='tbl-wrap' style='margin-top:10px'><table class='tbl'><thead><tr><th>类别</th><th class='num'>支持数（GT 点数）</th><th class='num'>TP</th><th class='num'>FP</th><th class='num'>FN</th><th class='num'>Precision</th><th class='num'>Recall</th><th class='num'>F1</th></tr></thead><tbody><tr><td><b>背景</b> <span class='muted'>（类别 0）</span></td><td class='num'>37,063</td><td class='num'>36,970</td><td class='num'>30</td><td class='num'>93</td><td class='num'>0.999</td><td class='num'>0.997</td><td class='num ok-t'>0.998</td></tr><tr><td><b>凹坑</b> <span class='muted'>（类别 1）</span></td><td class='num'>92</td><td class='num'>64</td><td class='num'>89</td><td class='num'>28</td><td class='num'>0.418</td><td class='num'>0.696</td><td class='num ok-t'>0.522</td></tr><tr><td><b>划痕</b> <span class='muted'>（类别 2）</span></td><td class='num'>25</td><td class='num'>6</td><td class='num'>21</td><td class='num'>19</td><td class='num'>0.222</td><td class='num'>0.24</td><td class='num '>0.231</td></tr></tbody></table></div>
+  <div class="callout"><b>口径：</b>矩阵行 = GT 标签、列 = 预测标签；对角为分类正确（绿），非对角非零为混淆（红）；每类 Precision / Recall / F1 由矩阵按「一类对其余」直接推出。当前仅曲面残差基元基线同时输出类别号。</div>
+</section>
+
+<section class="section">
+  <h2>PR 曲线与排序能力</h2>
+  <p class="lead">横轴召回率、纵轴精确率；虚线为该数据集正类占比（随机基线）。曲线越靠右上越好，AP 为曲线下面积。</p>
+  <div class="grid g3"><div class="stat"><div class="k">曲面残差基元基线</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.5" x2="288" y2="169.5" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,170.0 40.0,12.0 42.1,150.2 50.6,104.2 59.1,81.1 67.6,67.3 73.9,64.7 78.2,68.4 80.3,86.6 80.3,76.2 84.5,87.0 86.6,97.6 86.6,91.0 88.8,100.1 90.9,102.3 93.0,104.2 99.4,104.9 99.4,100.9 101.5,106.4 107.8,103.5 112.1,106.0 112.1,102.8 118.4,103.6 120.5,104.7 124.8,104.2 126.9,105.2 131.1,104.7 137.5,102.7 143.9,100.9 148.1,100.5 156.6,97.6 160.8,99.6 160.8,97.4 165.1,99.4 169.3,99.1 173.5,98.9 177.8,98.7 184.1,97.4 190.5,96.2 192.6,97.1 199.0,95.9 203.2,95.8 207.5,95.7 213.8,94.7 220.2,93.7 224.4,93.6" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.345 · AUROC 0.8704 · 正类率 0.31%（117/37,180 点，虚线）</div></div><div class="stat"><div class="k">PointNet++（绑 GT）</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.5" x2="288" y2="169.5" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,12.0 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.003 · AUROC 0.5038 · 正类率 0.31%（117/37,180 点，虚线）</div></div><div class="stat"><div class="k">3D 无监督异常</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.5" x2="288" y2="169.5" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,170.0 40.0,12.0 46.4,169.7 63.3,169.4 71.8,169.4 90.9,169.2 116.3,169.0 137.5,168.9 160.8,168.8 171.4,168.8 188.4,168.8 192.6,168.9 199.0,168.9 207.5,169.0 209.6,169.0 218.1,169.0 220.2,169.1 226.5,169.1 230.8,169.2 230.8,169.1 232.9,169.2 239.2,169.2 243.5,169.3 254.1,169.3 256.2,169.3 258.3,169.3 260.4,169.4 260.4,169.3 260.4,169.3 264.7,169.4 266.8,169.4 268.9,169.4 273.2,169.4 275.3,169.4 275.3,169.4 277.4,169.5 277.4,169.5 279.5,169.5 279.5,169.5 283.8,169.5 288.0,169.5 288.0,169.5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.006 · AUROC 0.6945 · 正类率 0.31%（117/37,180 点，虚线）</div></div><div class="stat"><div class="k">法向异常</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.5" x2="288" y2="169.5" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,170.0 40.0,12.0 48.5,169.9 101.5,169.6 175.7,169.1 266.8,168.6 277.4,168.6 283.8,168.8 283.8,168.7 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.5 288.0,169.4 288.0,169.4 288.0,169.4 288.0,169.4 288.0,169.4 288.0,169.4 288.0,169.3 288.0,169.3 288.0,169.3 288.0,169.3 288.0,169.2 288.0,169.2 288.0,169.2 288.0,169.1 288.0,169.1 288.0,169.1 288.0,169.0 288.0,169.0 288.0,168.9 288.0,168.8" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.005 · AUROC 0.7029 · 正类率 0.31%（117/37,180 点，虚线）</div></div><div class="stat"><div class="k">3D 实例分割</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.5" x2="288" y2="169.5" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,170.0 40.0,12.0 46.4,169.7 63.3,169.4 71.8,169.4 90.9,169.2 116.3,169.0 137.5,168.9 160.8,168.8 171.4,168.8 188.4,168.8 192.6,168.9 199.0,168.9 207.5,169.0 209.6,169.0 218.1,169.0 220.2,169.1 226.5,169.1 230.8,169.2 230.8,169.1 232.9,169.2 239.2,169.2 243.5,169.3 254.1,169.3 256.2,169.3 258.3,169.3 260.4,169.4 260.4,169.3 260.4,169.3 264.7,169.4 266.8,169.4 268.9,169.4 273.2,169.4 275.3,169.4 275.3,169.4 277.4,169.5 277.4,169.5 279.5,169.5 279.5,169.5 283.8,169.5 288.0,169.5 288.0,169.5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.006 · AUROC 0.6945 · 正类率 0.31%（117/37,180 点，虚线）</div></div><div class="stat"><div class="k">多模态缺陷检测</div><svg viewBox="0 0 300 200" width="100%" role="img" aria-label="PR 曲线"><line x1="40.0" y1="12" x2="40.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="170.0" x2="288" y2="170.0" stroke="var(--line)" stroke-width="1"/><text x="40.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0</text><text x="35" y="173.0" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="164.0" y1="12" x2="164.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="91.0" x2="288" y2="91.0" stroke="var(--line)" stroke-width="1"/><text x="164.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">0.5</text><text x="35" y="94.0" font-size="9" fill="var(--muted)" text-anchor="end">0.5</text><line x1="288.0" y1="12" x2="288.0" y2="170" stroke="var(--line)" stroke-width="1"/><line x1="40" y1="12.0" x2="288" y2="12.0" stroke="var(--line)" stroke-width="1"/><text x="288.0" y="184" font-size="9" fill="var(--muted)" text-anchor="middle">1</text><text x="35" y="15.0" font-size="9" fill="var(--muted)" text-anchor="end">1</text><line x1="40" y1="170" x2="288" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="12" x2="40" y2="170" stroke="#9fb3c4" stroke-width="1"/><line x1="40" y1="169.4" x2="288" y2="169.4" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/><polyline points="40.0,12.0 46.7,169.3 110.4,166.4 170.7,165.6 197.5,166.0 221.0,166.3 234.4,166.7 237.7,167.1 241.1,167.5 247.8,167.9 247.8,167.7 251.1,168.4 251.1,168.2 251.1,168.1 257.8,168.8 257.8,168.7 257.8,168.6 257.8,168.6 257.8,168.4 261.2,168.9 261.2,168.8 267.9,169.0 267.9,168.9 271.2,169.0 274.6,169.1 274.6,169.1 274.6,169.1 274.6,169.0 277.9,169.3 277.9,169.3 277.9,169.3 277.9,169.3 277.9,169.2 277.9,169.2 277.9,169.2 284.6,169.4 284.6,169.3 284.6,169.3 288.0,169.4 288.0,169.4 288.0,169.4 288.0,169.4" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><text x="164.0" y="197" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text><text x="11" y="91.0" font-size="9.5" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 11 91.0)">精确率 Precision</text></svg><div class="s">AP 0.019 · AUROC 0.8481 · 正类率 0.39%（74/19,200 点，虚线）</div></div></div>
+</section>
+
+<section class="section">
+  <h2>实例级指标（6 组）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th class="num">GT 实例</th><th class="num">预测实例</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th>
+      <th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">平均匹配 IoU</th></tr></thead>
+    <tbody><tr><td>曲面残差基元基线<br><code>surface_residual</code></td><td class='num'>2</td><td class='num'>12</td><td class='num'>2</td><td class='num'>10</td><td class='num'>0</td><td class='num'>0.167</td><td class='num'>1</td><td class='num ok-t'>0.286</td><td class='num ok-t'>0.468</td></tr><tr><td>PointNet++（绑 GT）<br><code>pointnet2_gt</code></td><td class='num'>2</td><td class='num'>8</td><td class='num'>0</td><td class='num'>8</td><td class='num'>2</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num muted'>—</td></tr><tr><td>3D 无监督异常<br><code>anomaly3d</code></td><td class='num'>2</td><td class='num'>58</td><td class='num'>0</td><td class='num'>58</td><td class='num'>2</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num muted'>—</td></tr><tr><td>法向异常<br><code>normal_anomaly</code></td><td class='num'>2</td><td class='num'>18</td><td class='num'>0</td><td class='num'>18</td><td class='num'>2</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num muted'>—</td></tr><tr><td>3D 实例分割<br><code>instance</code></td><td class='num'>2</td><td class='num'>12</td><td class='num'>0</td><td class='num'>12</td><td class='num'>2</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num muted'>—</td></tr><tr><td>多模态缺陷检测<br><code>multimodal</code></td><td class='num'>2</td><td class='num'>2</td><td class='num'>0</td><td class='num'>2</td><td class='num'>2</td><td class='num'>0</td><td class='num'>0</td><td class='num muted'>—</td><td class='num muted'>—</td></tr></tbody>
+  </table></div>
+  <div class="callout"><b>观察：</b>体素边长 4 mm、最小点数 3、匹配 IoU 阈值 0.1。当前有 <b>曲面残差基元基线</b> 命中 GT 实例（TP 2 / GT 2），但预测实例数明显多于 GT（误检块多），其余算法全部漏检；实例级后处理（聚类尺度 / 最小点数 / 类别约束）是下一轮可优化点。</div>
+</section>
+
+<section class="section">
+  <h2>六分类对比：曲面残差基元基线 vs PointNet++（绑 GT）</h2>
+  <div class="chips">
+    <span class="badge ok">两者均命中 0</span>
+    <span class="badge warn">A 命中 / B 漏检 1</span>
+    <span class="badge warn">A 漏检 / B 命中 0</span>
+    <span class="badge fail">两者均未命中 1</span>
+    <span class="badge info">GT 实例 2</span>
+    <span class="badge ok">四类之和 = GT 实例数</span>
+  </div>
+  <div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
+    <thead><tr><th>GT 实例</th><th>标签</th><th class="num">点数</th>
+      <th class="num">IoU（曲面残差基元基线）</th><th class="num">IoU（PointNet++（绑 GT））</th><th>归类</th></tr></thead>
+    <tbody><tr><td><code>gt-01</code></td><td>凹坑</td><td class='num'>92</td><td class='num'>0.3532</td><td class='num'>0.0029</td><td class='warn-t'>A 命中 / B 漏检</td></tr><tr><td><code>gt-02</code></td><td>划痕</td><td class='num'>25</td><td class='num'>0.0847</td><td class='num'>0.0008</td><td class='bad-t'>两者均未命中</td></tr></tbody>
+  </table></div>
+  <div class="callout"><b>口径区分：</b>六分类用「算法正类掩码 vs 单个 GT 实例」的 IoU 判定是否覆盖到该缺陷区域（掩码级）；上面的实例级表用「聚类块 vs GT 实例」贪心匹配（块级）。两者结论可能不同：掩码能盖住缺陷不代表算法给出了独立实例块。</div>
+</section>
+
+<section class="section">
+  <h2>实例级导出（instances.jsonl）</h2>
+  <p class="lead">每组算法导出一份 <code>reports/raw/instances_&lt;key&gt;.jsonl</code>，schema <code>pcdv.instances/1</code>，每行一个实例：<code>{instance_id, pred_id, iou, match(tp|fp|fn), label, source(gt|pred|human)}</code>；与 <code>RunStore::writeInstances</code> 同字段，可供外部脚本或后续人工标注联动读取。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法 key</th><th>导出文件</th><th class="num">行数</th></tr></thead>
+    <tbody><tr><td><code>surface_residual</code></td><td><code>reports/raw/instances_surface_residual.jsonl</code></td><td class='num'>12</td></tr><tr><td><code>pointnet2_gt</code></td><td><code>reports/raw/instances_pointnet2_gt.jsonl</code></td><td class='num'>10</td></tr><tr><td><code>anomaly3d</code></td><td><code>reports/raw/instances_anomaly3d.jsonl</code></td><td class='num'>60</td></tr><tr><td><code>normal_anomaly</code></td><td><code>reports/raw/instances_normal_anomaly.jsonl</code></td><td class='num'>20</td></tr><tr><td><code>instance</code></td><td><code>reports/raw/instances_instance.jsonl</code></td><td class='num'>14</td></tr><tr><td><code>multimodal</code></td><td><code>reports/raw/instances_multimodal.jsonl</code></td><td class='num'>4</td></tr></tbody>
+  </table></div>
+  <details><summary>示例：instances_surface_residual.jsonl 前 4 行</summary><pre><code>{&quot;schema&quot;:&quot;pcdv.instances/1&quot;,&quot;instance_id&quot;:&quot;gt-01&quot;,&quot;pred_id&quot;:&quot;pred-01&quot;,&quot;iou&quot;:0.6957,&quot;match&quot;:&quot;tp&quot;,&quot;label&quot;:&quot;凹坑&quot;,&quot;source&quot;:&quot;gt&quot;}
+{&quot;schema&quot;:&quot;pcdv.instances/1&quot;,&quot;instance_id&quot;:&quot;gt-02&quot;,&quot;pred_id&quot;:&quot;pred-06&quot;,&quot;iou&quot;:0.24,&quot;match&quot;:&quot;tp&quot;,&quot;label&quot;:&quot;划痕&quot;,&quot;source&quot;:&quot;gt&quot;}
+{&quot;schema&quot;:&quot;pcdv.instances/1&quot;,&quot;instance_id&quot;:&quot;pred-02&quot;,&quot;pred_id&quot;:null,&quot;iou&quot;:0.0,&quot;match&quot;:&quot;fp&quot;,&quot;label&quot;:&quot;凹坑&quot;,&quot;source&quot;:&quot;pred&quot;}
+{&quot;schema&quot;:&quot;pcdv.instances/1&quot;,&quot;instance_id&quot;:&quot;pred-03&quot;,&quot;pred_id&quot;:null,&quot;iou&quot;:0.0,&quot;match&quot;:&quot;fp&quot;,&quot;label&quot;:&quot;凹坑&quot;,&quot;source&quot;:&quot;pred&quot;}</code></pre></details>
+</section>
+
+</main>
+<footer class="pagefoot">
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
+  本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
+</footer>
+<div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
+<script>
+(function(){
+  var lb = document.getElementById('lightbox');
+  if(!lb) return;
+  var lbImg = lb.querySelector('img');
+  var lbCap = lb.querySelector('.lb-cap');
+  function close(){ lb.classList.remove('open'); lbImg.src=''; document.body.style.overflow=''; }
+  document.addEventListener('click', function(e){
+    var im = e.target.closest('.shot .im img');
+    if(im){
+      lbImg.src = im.getAttribute('src');
+      lbCap.textContent = im.getAttribute('alt') || '';
+      lb.classList.add('open');
+      document.body.style.overflow='hidden';
+      return;
+    }
+    if(e.target.closest('#lightbox')) close();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>

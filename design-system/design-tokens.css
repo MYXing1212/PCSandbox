@@ -154,6 +154,13 @@
   --panel-border-width      : 2px;
   --touch-target            : 44px;
 
+  --run-history-panel-height: 320px;
+  --agent-panel-height      : 320px;
+  --compare-dialog-width    : 720px;
+  --compare-dialog-height   : 480px;
+  --command-palette-width   : 560px;
+  --command-palette-max-rows: 8;
+
   /* ============ Motion ============ */
   --motion-fast         : 150ms;
   --motion-base         : 200ms;

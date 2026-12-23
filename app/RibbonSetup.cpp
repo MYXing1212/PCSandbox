@@ -97,6 +97,51 @@ QAction* RibbonSetup::action(const QString& key) const {
     return m_actions.value(key, nullptr);
 }
 
+QList<RibbonSetup::PaletteEntry> RibbonSetup::paletteEntries() const {
+    static const QList<QPair<QString, QString>> kPrefixes{
+        {QStringLiteral("file."), QStringLiteral("文件")},
+        {QStringLiteral("record."), QStringLiteral("记录")},
+        {QStringLiteral("view."), QStringLiteral("视图")},
+        {QStringLiteral("layout."), QStringLiteral("视图")},
+        {QStringLiteral("theme."), QStringLiteral("视图")},
+        {QStringLiteral("denoise."), QStringLiteral("点云去噪")},
+        {QStringLiteral("register."), QStringLiteral("点云配准")},
+        {QStringLiteral("defect."), QStringLiteral("缺陷检测")},
+        {QStringLiteral("measure."), QStringLiteral("点云测量")},
+        {QStringLiteral("params."), QStringLiteral("算法")},
+        {QStringLiteral("eval."), QStringLiteral("算法")},
+        {QStringLiteral("compare."), QStringLiteral("算法")},
+        {QStringLiteral("gt."), QStringLiteral("算法")},
+        {QStringLiteral("exec."), QStringLiteral("算法")},
+        {QStringLiteral("abort."), QStringLiteral("算法")},
+        {QStringLiteral("data."), QStringLiteral("算法")},
+        {QStringLiteral("overlay."), QStringLiteral("算法")},
+        {QStringLiteral("transform."), QStringLiteral("算法")},
+        {QStringLiteral("eval."), QStringLiteral("算法")},
+    };
+    QList<PaletteEntry> out;
+    for (auto it = m_actions.constBegin(); it != m_actions.constEnd(); ++it) {
+        QAction* a = it.value();
+        if (!a) continue;
+        QString title = a->text();
+        title.remove(QLatin1Char('&'));
+        if (title.trimmed().isEmpty()) continue;
+        PaletteEntry e;
+        e.key = it.key();
+        e.title = title;
+        e.icon = a->icon();
+        e.category = QStringLiteral("其他");
+        for (const auto& p : kPrefixes) {
+            if (e.key.startsWith(p.first)) {
+                e.category = p.second;
+                break;
+            }
+        }
+        out.append(e);
+    }
+    return out;
+}
+
 QString RibbonSetup::keyForAction(const QAction* action) const {
     for (auto it = m_actions.constBegin(); it != m_actions.constEnd(); ++it) {
         if (it.value() == action) return it.key();
@@ -147,6 +192,15 @@ void RibbonSetup::buildFileTab() {
     m_commandEdit->setPlaceholderText(QStringLiteral("输入指令，如：俯视 / 去噪推理 / 测量推理 / 缺陷高亮 / 导出指标"));
     m_commandEdit->setToolTip(QStringLiteral("自然语言/短指令交互：回车执行，如 俯视、等轴测、单视口、回流训练样本、中止"));
     assistantPanel->addWidget(m_commandEdit, SARibbonPanelItem::Large);
+
+    // 记录（v1.3 迭代 2）：运行历史 Dock 与运行对比入口；不新增 Ribbon 页签，只用既有图标。
+    auto* recordPanel = file->addPanel(QStringLiteral("记录"));
+    recordPanel->addLargeAction(addAction(QStringLiteral("record.history"),
+        QStringLiteral("运行历史"), QStringLiteral("history"), big,
+        QStringLiteral("打开运行历史（Ctrl+H）：一行一条 run，可筛选、排序、选两条对比")));
+    recordPanel->addLargeAction(addAction(QStringLiteral("record.compare"),
+        QStringLiteral("运行对比"), QStringLiteral("chart-no-axes-combined"), big,
+        QStringLiteral("在运行历史中选中两条记录后查看差异（结果一致（严格/抽样）/不同）")));
 }
 
 /** 视图/布局/主题 action 集中注册，供视口悬浮层、快捷键、FilePageController 触发。 */

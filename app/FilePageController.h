@@ -37,6 +37,8 @@ public:
     void importPaths(const QStringList& paths);
     /** 深度图导入（png/tif/tiff，后台线程解码 + sidecar 标定）。 */
     void importDepthPath(const QString& path);
+    /** 本次 UI 会话批次号（写入指标 CSV 的 run_id 列；run.json.session_id 与其同值）。 */
+    QString sessionId() const { return m_sessionId; }
 
 public slots:
     void importPointCloud();

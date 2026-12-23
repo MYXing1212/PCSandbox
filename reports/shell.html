@@ -147,14 +147,14 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <body>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
-  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a class="active" href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a class="active" href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero">
   <h1>外壳与交互</h1>
   <p>推理后端状态、指令栏自然语言指令、Console 日志面板</p>
-  <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 6/6 PASS</span><span class="badge info">截图 2/2 校验通过</span></div>
-  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+  <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 10/10 PASS</span><span class="badge info">截图 5/5 校验通过</span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-23 22:50:34</b></span></div>
 </div>
 <section class="section">
   <h2>测试方法</h2>
@@ -176,11 +176,11 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 </section>
 
 <section class="section">
-  <h2>用例执行结果（6 项）</h2>
+  <h2>用例执行结果（10 项）</h2>
   <div class="tbl-wrap"><table class="tbl">
 <thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
-<tbody><tr><td class='num'>1</td><td><code>backends</code></td><td>推理后端就绪状态（4 后端统一状态源）</td><td><span class="badge ok">PASS</span></td><td>4 个后端，就绪 1 个</td></tr><tr><td class='num'>2</td><td><code>backend.selector_hint</code></td><td>推理后端下拉框提示未就绪状态与原因</td><td><span class="badge ok">PASS</span></td><td>tooltip=「当前后端：ONNX Runtime（就绪 · CPU）」；未就绪 3 项，原因 3 项，灰化 3 项</td></tr><tr><td class='num'>3</td><td><code>design.tokens</code></td><td>设计 Token 单一事实源：运行时 JSON = design-system 镜像；CSS 变量镜像逐字节一致；关键 Token 运行时命中</td><td><span class="badge ok">PASS</span></td><td>JSON 镜像一致=是（18746 字节）；CSS 镜像一致=是（8301 字节）；运行时关键 Token 命中 8/8</td></tr><tr><td class='num'>4</td><td><code>design.icon_style</code></td><td>Lucide 单一图标库：全部 viewBox 24 / fill=none / stroke=currentColor / stroke-width=2，扩展图标纯描边（axis-3d 等高线化）</td><td><span class="badge ok">PASS</span></td><td>官方 42 个 + 扩展 4 个；不合规 0 个；Icons::get(&quot;axis-3d&quot;) 可用=是</td></tr><tr><td class='num'>5</td><td><code>command.nl_top</code></td><td>指令栏自然语言指令「俯视」</td><td><span class="badge ok">PASS</span></td><td>指令「俯视」回车后 yaw 35.0→0.0°、pitch 25.0→89.0°</td></tr><tr><td class='num'>6</td><td><code>console.expand</code></td><td>Console 日志面板展开</td><td><span class="badge ok">PASS</span></td><td>面板可见，显示导入/推理日志</td></tr></tbody></table></div>
-  <div class="callout ok"><b>结论：</b>6/6 用例通过：指令“俯视”把 yaw 35.0°→0.0°、pitch 25.0°→89.0°；Console 面板展开后可见导入/推理日志；后端状态与就绪原因统一可查；后端下拉框当前项 tooltip 与未就绪项灰化/原因提示通过断言（<a href="bugs-uiux.html#BUG-17">BUG-17</a>）。</div>
+<tbody><tr><td class='num'>1</td><td><code>backends</code></td><td>推理后端就绪状态（4 后端统一状态源）</td><td><span class="badge ok">PASS</span></td><td>4 个后端，就绪 1 个</td></tr><tr><td class='num'>2</td><td><code>backend.selector_hint</code></td><td>推理后端下拉框提示未就绪状态与原因</td><td><span class="badge ok">PASS</span></td><td>tooltip=「当前后端：ONNX Runtime（就绪 · CPU）」；未就绪 3 项，原因 3 项，灰化 3 项</td></tr><tr><td class='num'>3</td><td><code>design.tokens</code></td><td>设计 Token 单一事实源：运行时 JSON = design-system 镜像；CSS 变量镜像逐字节一致；关键 Token 运行时命中</td><td><span class="badge ok">PASS</span></td><td>JSON 镜像一致=是（19676 字节）；CSS 镜像一致=是（8725 字节）；运行时关键 Token 命中 8/8</td></tr><tr><td class='num'>4</td><td><code>design.icon_style</code></td><td>Lucide 单一图标库：全部 viewBox 24 / fill=none / stroke=currentColor / stroke-width=2，扩展图标纯描边（axis-3d 等高线化）</td><td><span class="badge ok">PASS</span></td><td>官方 42 个 + 扩展 4 个；不合规 0 个；Icons::get(&quot;axis-3d&quot;) 可用=是</td></tr><tr><td class='num'>5</td><td><code>command.nl_top</code></td><td>指令栏自然语言指令「俯视」</td><td><span class="badge ok">PASS</span></td><td>指令「俯视」回车后 yaw 35.0→0.0°、pitch 25.0→89.0°</td></tr><tr><td class='num'>6</td><td><code>console.expand</code></td><td>Console 日志面板展开</td><td><span class="badge ok">PASS</span></td><td>面板可见，显示导入/推理日志</td></tr><tr><td class='num'>7</td><td><code>history.open</code></td><td>运行历史 Dock：独立底部 Dock 按需展开，7 列一行一 run，结论词表锁定</td><td><span class="badge ok">PASS</span></td><td>行数=125 列数=7 列头结论=结论 列 id=col_verdict 非法结论词=0 禁用 objectName=0</td></tr><tr><td class='num'>8</td><td><code>history.compare</code></td><td>运行对比：选两条 run 给出三态徽标 + Δ 指标表（elapsed_ms 标参考）</td><td><span class="badge ok">PASS</span></td><td>徽标=「结果一致（严格）」 Δ 行数=6 elapsed_ms 参考行=是 摘要=对比 6 项指标 · 徽标依据 canonicalDigest（剔除 _ms / device / run_id）</td></tr><tr><td class='num'>9</td><td><code>palette.open</code></td><td>命令面板（Ctrl+K）：打开并列出 Ribbon 已注册命令</td><td><span class="badge ok">PASS</span></td><td>可见面板=是 条目数=59</td></tr><tr><td class='num'>10</td><td><code>palette.filter</code></td><td>命令面板输入即过滤（「俯视」→ view.top，「运行历史」→ record.history）</td><td><span class="badge ok">PASS</span></td><td>俯视→view.top；运行历史→record.history</td></tr></tbody></table></div>
+  <div class="callout ok"><b>结论：</b>10/10 用例通过：指令“俯视”把 yaw 35.0°→0.0°、pitch 25.0°→89.0°；Console 面板展开后可见导入/推理日志；后端状态与就绪原因统一可查；后端下拉框当前项 tooltip 与未就绪项灰化/原因提示通过断言（<a href="bugs-uiux.html#BUG-17">BUG-17</a>）。</div>
 </section>
 
 <section class="section">
@@ -199,13 +199,34 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
     <div class="cap-m"><code>reports/raw/shell_02_console.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
     
   </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/history_01_list.png" alt="运行历史 Dock：一行一条 run（时间/算法/后端/输入/状态/结论/主指标）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">运行历史 Dock：一行一条 run（时间/算法/后端/输入/状态/结论/主指标）</div>
+    <div class="cap-m"><code>reports/raw/history_01_list.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/history_02_compare.png" alt="运行对比：结果一致徽标 + Δ 指标表（elapsed_ms 行标参考）" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">运行对比：结果一致徽标 + Δ 指标表（elapsed_ms 行标参考）</div>
+    <div class="cap-m"><code>reports/raw/history_02_compare.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
+</figure><figure class="shot">
+  <div class="im"><img src="raw/history_03_palette.png" alt="命令面板：输入即过滤，Enter 执行 / Esc 关闭" loading="lazy"><span class="zoom">点击放大</span></div>
+  <figcaption>
+    <div class="cap-t">命令面板：输入即过滤，Enter 执行 / Esc 关闭</div>
+    <div class="cap-m"><code>reports/raw/history_03_palette.png</code> · 2400×1440 · <span class="badge ok">截图校验通过</span></div>
+    
+  </figcaption>
 </figure></div>
 </section>
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
-  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>

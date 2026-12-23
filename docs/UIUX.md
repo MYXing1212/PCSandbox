@@ -254,6 +254,9 @@ C-extension（点云渲染专属，ColorMap 见 §6）
 | 渲染控制 | 着色模式（法线/高度/强度/分类/标量场）、ColorMap 选择（viridis/turbo/coolwarm/灰度）、点大小滑条、LOD 开关与级别 | 调色板 |
 | 视口布局 | 单视口/双视口（对比）/四视口、相机链接开关 | 分屏 |
 | 主题 | 视口背景档位（默认/中性） | 圆形色板 |
+| 记录 | **运行历史**（`history`）、**运行对比**（`chart-no-axes-combined`）两个 large action：打开**独立底部 Dock**「运行历史」（默认隐藏，**不与 Console 合并页签**）/ 非模态「运行对比」对话框。**不新增 Ribbon 页签**（新增页签会打乱 `switchTab(index)`、数字键 1–5 与探针页签序） | 历史 / 对比 |
+
+> 文件页签 Panel 数 4 → 5，仍在「每页签 Panel ≤6」的 Ribbon 规则内；两个新 action 均为普通 large action（非 accent 主按钮），文件页签仍只有 0 个 accent 实色主按钮（执行主按钮只存在于三个算法页签）。图标只复用既有 Lucide 文件，不新增 SVG。
 
 ### 6.2 点云去噪页签
 
@@ -313,6 +316,38 @@ C-extension（点云渲染专属，ColorMap 见 §6）
 - **GT 对照**：存在 GT 标注时，L1 结论层明确标注"与 GT 比对"来源；无 GT 时标注"无 GT，仅自评估"，避免用户误读指标可信度。
 - **状态覆盖**：Loading=骨架指标块 + 进度；Empty="尚无推理结果，点击执行"引导；Error=失败原因 + 重试；Populated=上表三层；Edge=超长文件名截断、超多缺陷类目折叠"其他"。
 - **报告导出**：L1 层右上角「导出报告」按钮（次按钮，非 accent），导出 PDF/CSV，含三层全部内容与视口截图。
+
+#### 6.5.0 结论词与判定提示（2026-12-23 锁定的文案口径）
+
+- **run 级结论词只有三个**：`合格` / `不合格` / `已出结果`（`pass` / `fail` / `unknown`）。**`已出结果` 必须带原因**，三类原因文案：
+  1. `无 GT 通道（未绑定参考标签）`
+  2. `缺少判定指标：<点出缺的轴与指标名>（尚未配置 <缺的 key>）`——例：`缺少判定指标：aabb_y_dev、aabb_z_dev（尚未配置 nominal_y / nominal_z）`；**不得写成笼统的「指标缺失」**
+  3. `未配置验收规则（仅报告）`
+- **执行状态与结论分开**：`已失败` / `已中止` 属执行状态，**不得充当结论**，也不得把 `unknown` 写成「失败」。
+- **结论徽标 tooltip 必须写全**（家族 + 参与判定的指标与阈值 + 阈值来源）：
+  - `结论判定：defect 家族 · 必达 precision ≥ 0.80、recall ≥ 0.85、f1 ≥ 0.80 · 来源：默认阈值`
+  - `结论判定：register 家族 · 必达 rmse ≤ 5.0 mm · 来源：默认阈值（尺度相关，量级不同请用预设覆盖）`
+  - `结论判定：measure.dimensions · 按 AABB 公差带判定（无固定阈值数值）· 来源：公差带`
+  - 有预设覆盖时：`来源：预设覆盖（rmse ≤ 0.5 mm）+ 默认（precision ≥ 0.80）`
+  - 该 tooltip 是 register 默认阈值兜底的可解释性入口，缺失会被误当算法缺陷报障。
+- **measure 家族**：`measure.dimensions` 未配置名义尺寸/公差时只写「未配置名义尺寸与公差，仅出测量值」，**不得出现合格/不合格徽标**；`measure.primitive-seg` 本 MVP 无验收规则，只出测量值（扁平度 / 基元计数等），同样**不得出现合格/不合格徽标**。
+- **与「结果一致」徽标的分工**：一致徽标 tooltip 只讲抽样口径（固定文案，见 §9.1）；结论徽标 tooltip 讲判定依据与阈值来源，两者不混用。
+- **运行历史表的「结论」列同源**：列头 id `col_verdict`，词表锁死 `合格 / 不合格 / 已出结果`（不得出现「通过 / 达标 / PASS」）；`status != succeeded` 的行结论列显示 `—`；不在「状态」列里拼 `完成 · 合格`（两维度要能分别过滤）。列序：时间 / 算法 / 后端 / 输入 / 状态 / 结论 / 主指标（`col_time/col_algo/col_backend/col_input/col_status/col_verdict/col_metric`）。
+
+#### 6.5.1 「评测明细」卡片位（新增，仅当结果含评测对象时出现）
+
+结果 `metrics_json` 含评测对象（逐类别的混淆矩阵 / 逐类 P/R/F1 / 阈值-召回曲线）时，在 L2 指标层之下、L3 证据层之上追加一张独立卡片 **「评测明细」**；不含评测对象的结果（去噪、配准这类无类目的任务）**不出现该卡片，也不留空占位**。
+
+| 区块 | 内容 | 视觉规范 |
+|---|---|---|
+| 混淆矩阵 | 行 = GT 类、列 = 预测类；类名顺序取评测对象自带的类别顺序（UI 不自造类别）；单元格为计数 | 表头行 `bSlot.treeHeaderBg`，单元格 `font-mono` 12px 右对齐；对角（预测正确）= `success` 文字，非对角非零 = `danger` 文字，0 值显示 `·`（`meta`）；**不给单元格铺底色、不加色边框**（规避彩色块 AI 味）。首行首列固定（类名过长按 8 字省略 + tooltip） |
+| 每类 P/R/F1 | 三行式：类名 / P / R / F1（值 mono 12px，≥2 位小数；无该类样本时显示 `—`） | 数值右对齐；列标题 P/R/F1 用 `text-xs` `muted`；仅数值染色（低于阈值的项 `danger`） |
+| PR 曲线 | 单条折线 + 网格 + 坐标轴刻度（召回率为横轴、精确率为纵轴） | **单色 `accent` 折线**（1.5px，无渐变、无填充面积、无发光）+ `borderSoft` 网格 + 轴标签 `text-xs` `meta`；由 QPainter 自绘 QWidget（objectName `evalPrCurve`），随卡片宽度自适应重绘 |
+
+- **只读**：卡片内不做阈值二次编辑、不做类别重命名（要改阈值走参数表单）。卡片标题行右侧只放一个次级按钮「查看完整矩阵」。
+- **类目 >4 时**：卡片内矩阵只给「行=GT 类 / 列=预测类 / 共 N 类（N×N）」摘要 + 「查看完整矩阵」按钮 → 打开**非模态对话框**（复用「运行对比」对话框的表格样式与字号），矩阵可横纵滚动。**不在 320px 右栏硬塞 N×N 表**。
+- **状态**：Loading = 骨架区（卡片头 + 两行占位条）；Error = 卡片内一行原因 + 「重试」；Empty = 卡片不出现；Edge = 类目 >4 折叠为摘要 + 对话框；数值缺失/非法（NaN）显示 `—` 并在 tooltip 说明来源字段。
+- **文件与 token**：`app/EvalDetailCard.{h,cpp}`（新，含 `EvalPrCurve` 自绘控件）、`app/EvalMatrixDialog.{h,cpp}`（类目 >4 时用）；颜色全部走既有 Token（`accent` / `success` / `danger` / `meta` / `muted` / `borderSoft` / `bSlot.treeHeaderBg`），不新增色值；`--uitest` 19 项断言不新增，验收由 `--probe` 的 `eval.*` 步骤承担（稳定 objectName：`evalDetailCard`、`evalMatrix`、`evalPrCurve`、`evalFullMatrixButton`）。
 
 **MVP 简化（本轮变更）**：每方向收敛为 **1 个 SOTA**（去噪 = DMR-Denoise；配准 = GeoTransformer；检测 = PointNet++ 有监督语义分割），去掉原「多算法并列对比矩阵」——L1 结论层只呈现单 SOTA 相对 GT / 基线的判定；L2 指标数量收敛到 3-4 个核心指标（去噪 = Chamfer/P2P MSE；配准 = RMSE/重叠率；检测 = 每类缺陷召回率/误检率，有 GT 时附 AUROC）；L3 证据层固定为「SOTA 前 / 后」双视口对比 + 热力图（检测方向为逐点缺陷类别着色），不再有算法切换行。后端信息（4 选 1）作为 L1 结论层的一行元数据显示（如 `后端 ONNX Runtime GPU · 设备 GPU`），保证评估可复现。
 
@@ -428,8 +463,13 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 | 缺陷页签 | 缺陷高亮 / 类别 / 计数 / 合格判定 | `scan-search` / `tags` / `hash` / `circle-check` / `circle-x` | 20 |
 | 全局 | 运行/完成/警告/错误状态 / 折叠 / 中止 | `loader`(loading) / `circle-check` / `triangle-alert` / `circle-x` / `chevron-down` / `octagon-x` | 16 |
 | 推理后端（§6.6） | 后端下拉 / LibTorch / ONNX Runtime / TensorRT / Open3D / 就绪点 | `cpu` / `brain-circuit`(扩展) / `boxes` / `gauge`(扩展) / `box` / `circle-check`(复用状态点) | 16 |
+| 运行历史 / 对比 / 命令面板 / Agent 面板（2026-12-23 新增，**零新增 SVG**，只复用既有资产） | 运行历史入口与页签 / 运行对比与趋势 / 命令面板与实例列表 / 执行与进行中 / 通过（TP）/ 失败（FP·拦截）/ 漏检（FN）与中止 | `history` / `chart-no-axes-combined` / `list-tree` / `play` / `circle-check` / `circle-x` / `octagon-x` | 16（列表项、步骤行）/ 20（按钮内、页签标签） |
+| 对比视图的「结果一致」徽标三态 | 结果一致（严格）/ 结果一致（抽样）/ 不同 | `circle-check` / `history` / `circle-x`（**必须配文字**：`结果一致（严格）` `结果一致（抽样）` `不同`） | 16 |
 
 **P0-1 落地**：上述全部为 Lucide 描边 SVG，`stroke=currentColor`，QSS `color` 控制变色；无任一 emoji；尺寸严格 16（行内/树）/20（按钮内）/24（独立）/32（Ribbon 大按钮，按 24 网格等比放大 stroke）。
+
+> **2026-12-23 增量口径（本轮新增 UI 的图标纪律）**：运行历史 / 对比 / 命令面板 / Agent 面板只允许复用上表既有图标名（`history`、`chart-no-axes-combined`、`list-tree`、`play`、`circle-check`、`circle-x`、`octagon-x`），**不新增 SVG**——探针 `design.icon_style` 断言图标库恰好 official=42 + extended=4，任何新增都会让该步 FAIL。折叠/展开指示一律用**文字**（`展开` / `收起`）或既有 `chevron-down`，不引入箭头新图标。
+> **「结果一致」徽标三态**（历史 / 对比视图 / 报告 runs 页共用）：`结果一致（严格）``circle-check` / `结果一致（抽样）``history` / `不同``circle-x`，必须带文字（不得只靠颜色）。tooltip 固定文案：「抽样一致不保证未采样区间相同；需要对 ≤2M 点云全量哈希才能严格一致」。**文案禁用「等价」**（工业语境会被读成"质量相当/可互换"）；**禁止**把 sampled 表述为「可复现保证」，也禁止写作「完全一致」。
 
 ---
 
@@ -488,5 +528,11 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 | 2026-12-03 | 缺陷 SOTA 最终回退 PointNet++（用户最终裁决，覆盖上两条检测算法行） | 检测 PointCore（仓库 LICENSE 404、无授权不可商用） | **检测改回 PointNet++ 有监督语义分割（自有实现，无第三方 license 风险）**；参数恢复类别数/置信度阈值；指标改每类召回率/误检率 + 有 GT 附 AUROC；移除「LICENSE 缺失 / 中性表述禁令」字样；图标语义恢复「缺陷高亮/类别/计数」。去噪 DMR-Denoise、配准 GeoTransformer、四后端契约均不变 | §6.4、§6.5、§9.1 |
 | 2026-12-03 | 算法注册 id 显示名映射（架构 v2.0 同步） | UIUX 未列注册 id | §6 补「显示名 ↔ 注册 id」映射：`denoise.dmrdenoise` / `register.geotrans-icp` / `defect.pointnet2-seg`（架构已确认），经典基线 id 待架构 `pcdv_list_algorithms()` 确定后补、UI 不预设 | §6（Ribbon 规则后）、§13 |
 | 2026-12-03 | 补齐三个经典基线 algo_id（架构 v2.0 §11.1） | §6 映射表仅 3 个 SOTA id，经典基线标注「待补」 | 补入 `denoise.sor` / `register.icp` / `defect.normal-anomaly`，全量六个 id 与架构 §11.1 一一对应；显示名与 §6.2/6.3/6.4 对齐；保留「以 `pcdv_list_algorithms()` 返回为准」说明 | §6（Ribbon 规则后）、§13 |
+| 2026-12-23 | 文件页签新增第 5 个 Panel「记录」（迭代 2 落点） | 文件页签 4 个 Panel（导入 / 导出 / 深度图显示 / 智能助手），无历史与对比入口 | 新增「记录」Panel：large action「运行历史」（`history`）打开底部运行历史 Dock、「运行对比」（`chart-no-axes-combined`）打开非模态对比对话框；**不新增 Ribbon 页签**，Panel 数 5 ≤ 6 合规；两个 action 非 accent 主按钮 | §6.1、§6.5 |
+| 2026-12-23 | 结果面板新增「评测明细」卡片位（迭代 3 落点） | §6.5 只有 L1 结论 / L2 指标 / L3 证据三层，无逐类评测可视化 | 新增 §6.5.1：`metrics_json` 含评测对象时在 L2 与 L3 之间追加「评测明细」卡片——混淆矩阵（对角 success / 非对角 danger，只染数值不铺底）+ 每类 P/R/F1 表 + PR 曲线（**单色 accent 折线** + `borderSoft` 网格）；类目 >4 折叠为摘要 + 非模态完整矩阵对话框；只读、不新增色值、不新增图标 | §6.5、§6.5.1 |
+| 2026-12-23 | 结果面板层级与数值口径（迭代 2 落点） | L1 结论卡内混排 70–80 字口径说明；指标 key 与阈值拼成 `chamfer / 50 ≤`；值统一 22px mono + `'g',6`，320px 右栏数值被裁 | L1 结论 / L2 关键指标（≤3，阈值独立第三列，值 22px）/ L3 全量明细（折叠，值 16px）/ L4 口径与来源（折叠，默认收起）；值精度 `'g',4`，`elapsed_ms` 取整不再拼单位；长 key 省略号 + tooltip。**run 级结论词保持 `合格 / 不合格 / 已出结果`（unknown 附一行原因），不写「失败」**（失败/中止是执行状态，不是 verdict） | §6.5 |
+| 2026-12-23 | 新增运行历史 / 对比 / 命令面板 / Agent 面板的图标语义口径 | §9.1 图标语义清单未含这些入口 | 本轮新增 UI **零新增 SVG**（探针断言图标库恰好 official=42 / extended=4），只复用既有 7 个语义名：`history`（运行历史）、`chart-no-axes-combined`（运行对比 / 趋势）、`list-tree`（命令面板 / 实例列表）、`play`（执行 / 进行中）、`circle-check`（通过）、`circle-x`（失败 / 误报）、`octagon-x`（漏检 / 中止）；对比视图的**「结果一致」徽标三态**：结果一致（严格）= `circle-check`、结果一致（抽样）= `history`、不同 = `circle-x`，tooltip 固定「抽样一致不保证未采样区间相同；需要对 ≤2M 点云全量哈希才能严格一致」（文案不用「等价」） | §9.1、§6.1、§6.5 |
+
+| 2026-12-23 | 运行历史 Dock 与表结构定稿（架构拍板） | 曾考虑 `tabifyDockWidget(consoleDock, runHistoryDock)` 合并页签；历史表 6 列无 run 级结论 | 运行历史为**独立底部 Dock、默认隐藏**（不与 Console 合并；Console objectName/折叠高度/`Ctrl+\`` 行为零改动）；历史表 **7 列**：时间/算法/后端/输入/状态/**结论**/主指标，列 id 固定 `col_*`，结论列词表与 §6.5.0 同源（`合格/不合格/已出结果`，`status != succeeded` 显示 `—`）；新增 6 个布局 token（`layout.runHistoryPanelHeight / agentPanelHeight / compareDialogWidth / compareDialogHeight / commandPaletteWidth / commandPaletteMaxRows`，最后一个为**计数**不是 px），四处镜像同改；`runHistoryDock`/`agentDock` 子树禁用 `floatTool`/`segmented` 作 objectName | §6.1、§6.5.0、§13 |
 
 **下游同步状态（已闭环）**：后端枚举与 `backend_status()` 接口已由架构在 ARCHITECTURE.md v1.2 §5.2/§5.5 + ADR-020 确认落地；Lucide 扩展图标 QRC 归属已在架构 §2.4 补齐。UIUX 本轮已按架构标识统一口径，Phase 1 一致性检查对齐完成，无遗留待确认项。

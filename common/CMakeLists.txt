@@ -15,6 +15,7 @@ add_library(pcdv_common STATIC
     KdTree.cpp
     NormalEstimator.cpp
     CommandIntent.cpp
+    Telemetry.cpp
 )
 
 target_include_directories(pcdv_common PUBLIC

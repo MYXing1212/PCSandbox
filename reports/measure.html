@@ -147,14 +147,14 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <body>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
-  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a class="active" href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a class="active" href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero">
   <h1>测量与基元分割</h1>
   <p>尺寸测量（OBB/AABB）、RANSAC 基元分割、报告与指标导出</p>
   <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 7/7 PASS</span><span class="badge info">截图 3/3 校验通过</span></div>
-  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-23 22:50:34</b></span></div>
 </div>
 <section class="section">
   <h2>测试方法</h2>
@@ -215,8 +215,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
       <td class="num">12</td>
       <td class="num">10</td>
       <td class="num">0</td>
-      <td class="num">71.6%</td><td class="num">786 ms</td>
-      <td class="num">914 ms</td><td><code>0:6,173 1:7,579 2:3,272 3:3,243 4:109 5:102 6:203 7:105 8:127 9:199 10:116 11:105 12:104 13:113 14:111 15:99</code></td><td><code>distance_threshold=0.05，iterations=200，max_cylinders=12，max_planes=3，min_inliers=50</code></td>
+      <td class="num">71.6%</td><td class="num">793 ms</td>
+      <td class="num">933 ms</td><td><code>0:6,173 1:7,579 2:3,272 3:3,243 4:109 5:102 6:203 7:105 8:127 9:199 10:116 11:105 12:104 13:113 14:111 15:99</code></td><td><code>distance_threshold=0.05，iterations=200，max_cylinders=12，max_planes=3，min_inliers=50</code></td>
     </tr></tbody>
   </table></div>
   <div class="tbl-wrap"><table class="tbl">
@@ -236,14 +236,14 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th>导出项</th><th>产物路径</th><th>内容 / 校验</th></tr></thead>
     <tbody>
-      <tr><td><code>measure.report</code></td><td><code>out/reports/measure_20261217_144707.json</code></td><td><span class="badge ok">PASS</span> 会话级汇总（<a href="bugs-uiux.html#BUG-18">BUG-18</a>）：<code>schema=pcdv.measure.report/2</code>、<code>input=sheet_bracket.ply</code>、<code>created_at=2026-12-17T06:47:07Z</code>、<code>results=2</code> 项（<code>measure.dimensions、measure.primitive-seg</code>）；兼容旧字段 <code>algorithm_id=measure.primitive-seg</code></td></tr>
-      <tr><td><code>export.metrics_csv</code></td><td><code>reports/raw/measure_metrics.csv</code></td><td><span class="badge ok">PASS</span> 生成 reports/raw/measure_metrics.csv（10512 字节，共 21 行；表头含 run_id，本批次 run_id=probe-20261217T064546Z 共 1 行）；表头含 <code>run_id</code>（<a href="bugs-uiux.html#BUG-20">BUG-20</a>，原 UX-10）：本批次 <code>run_id=probe-20261217T064546Z</code> 共 1 行，历史行（空 run_id）保留，CSV 共 21 行</td></tr>
+      <tr><td><code>measure.report</code></td><td><code>out/reports/measure_20261223_225024.json</code></td><td><span class="badge ok">PASS</span> 会话级汇总（<a href="bugs-uiux.html#BUG-18">BUG-18</a>）：<code>schema=pcdv.measure.report/2</code>、<code>input=sheet_bracket.ply</code>、<code>created_at=2026-12-23T14:50:24Z</code>、<code>results=2</code> 项（<code>measure.dimensions、measure.primitive-seg</code>）；兼容旧字段 <code>algorithm_id=measure.primitive-seg</code></td></tr>
+      <tr><td><code>export.metrics_csv</code></td><td><code>reports/raw/measure_metrics.csv</code></td><td><span class="badge ok">PASS</span> 生成 reports/raw/measure_metrics.csv（13737 字节，共 26 行；表头含 run_id，本批次 run_id=probe-20261223T144903Z 共 1 行）；表头含 <code>run_id</code>（<a href="bugs-uiux.html#BUG-20">BUG-20</a>，原 UX-10）：本批次 <code>run_id=probe-20261223T144903Z</code> 共 1 行，历史行（空 run_id）保留，CSV 共 26 行</td></tr>
     </tbody>
   </table></div>
   <h3 style="margin:18px 0 8px">导出报告 results 数组（按算法保留该输入下的最新结果）</h3>
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th>algorithm_id</th><th>结果实体</th><th>关键指标</th></tr></thead>
-    <tbody><tr><td><code>measure.dimensions</code></td><td>sheet_bracket.ply · measure.dimensions</td><td>extent_x=161.132 mm；extent_y=99.416 mm；extent_z=43.538 mm；aabb_x=160.143 mm；aabb_y=92.166 mm；aabb_z=37.191 mm；thickness=43.538 mm；flatness=0.022 ratio；aabb_x_dev=0.143 mm；aabb_y_dev=0.166 mm；aabb_z_dev=0.191 mm；elapsed_ms=0 ms</td></tr><tr><td><code>measure.primitive-seg</code></td><td>sheet_bracket.ply · measure.primitive-seg</td><td>planes=3 count；cylinders=12 count；holes=10 count；spheres=0 count；inlier_ratio=0.716 ratio；elapsed_ms=786 ms</td></tr></tbody>
+    <tbody><tr><td><code>measure.dimensions</code></td><td>sheet_bracket.ply · measure.dimensions</td><td>extent_x=161.132 mm；extent_y=99.416 mm；extent_z=43.538 mm；aabb_x=160.143 mm；aabb_y=92.166 mm；aabb_z=37.191 mm；thickness=43.538 mm；flatness=0.022 ratio；aabb_x_dev=0.143 mm；aabb_y_dev=0.166 mm；aabb_z_dev=0.191 mm；elapsed_ms=0 ms</td></tr><tr><td><code>measure.primitive-seg</code></td><td>sheet_bracket.ply · measure.primitive-seg</td><td>planes=3 count；cylinders=12 count；holes=10 count；spheres=0 count；inlier_ratio=0.716 ratio；elapsed_ms=793 ms</td></tr></tbody>
   </table></div>
 </section>
 
@@ -251,7 +251,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>用例执行结果（7 项）</h2>
   <div class="tbl-wrap"><table class="tbl">
 <thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
-<tbody><tr><td class='num'>1</td><td><code>measure.tolerance_fail</code></td><td>公差判定（超差演示）：nominal_x=150 mm 模拟超差</td><td><span class="badge ok">PASS</span></td><td>参数表单命中=5/5；aabb_x_dev=10.143 mm, pass=false；结论徽标=不合格；超差项标红=是</td></tr><tr><td class='num'>2</td><td><code>algo.dimensions</code></td><td>尺寸测量（OBB/AABB + 名义公差判定）· 钣金支架</td><td><span class="badge ok">PASS</span></td><td>耗时 124 ms · 结果 21760 点</td></tr><tr><td class='num'>3</td><td><code>measure.tolerance_pass</code></td><td>公差判定（合格）+ AABB/OBB 口径说明</td><td><span class="badge ok">PASS</span></td><td>名义 160×92×37 ±0.5：aabb_x_dev=0.143 mm(合格)；aabb_y_dev=0.166 mm(合格)；aabb_z_dev=0.191 mm(合格)；结论徽标=合格；口径说明=可见</td></tr><tr><td class='num'>4</td><td><code>algo.primitive_seg</code></td><td>基元分割（RANSAC 平面 + 圆柱/圆孔 + 最小二乘球面）· 钣金支架</td><td><span class="badge ok">PASS</span></td><td>耗时 914 ms · 结果 21760 点 · 类0=6173 类1=7579 类2=3272 类3=3243 类4=109 类5=102 类6=203 类7=105 类8=127 类9=199 类10=116 类11=105 类12=104 类13=113 类14=111 类15=99</td></tr><tr><td class='num'>5</td><td><code>measure.hole_features</code></td><td>基元分割区分孔特征并与孔位测量联动（UX-11）</td><td><span class="badge ok">PASS</span></td><td>圆柱面 12 个，其中孔/内孔特征 10 个（孔半径 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 3.99 / 4.00 / 4.00 / 4.00 mm）；平面 3；面板孔特征说明=可见</td></tr><tr><td class='num'>6</td><td><code>report.export</code></td><td>测量报告导出（measure.report → JSON 会话级汇总）</td><td><span class="badge ok">PASS</span></td><td>生成 out/reports/measure_20261217_144707.json：会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at</td></tr><tr><td class='num'>7</td><td><code>export.metrics_csv</code></td><td>指标 CSV 导出（追加行 + run_id 批次标识）</td><td><span class="badge ok">PASS</span></td><td>生成 reports/raw/measure_metrics.csv（10512 字节，共 21 行；表头含 run_id，本批次 run_id=probe-20261217T064546Z 共 1 行）</td></tr></tbody></table></div>
+<tbody><tr><td class='num'>1</td><td><code>measure.tolerance_fail</code></td><td>公差判定（超差演示）：nominal_x=150 mm 模拟超差</td><td><span class="badge ok">PASS</span></td><td>参数表单命中=5/5；aabb_x_dev=10.143 mm, pass=false；结论徽标=不合格；超差项标红=是</td></tr><tr><td class='num'>2</td><td><code>algo.dimensions</code></td><td>尺寸测量（OBB/AABB + 名义公差判定）· 钣金支架</td><td><span class="badge ok">PASS</span></td><td>耗时 117 ms · 结果 21760 点</td></tr><tr><td class='num'>3</td><td><code>measure.tolerance_pass</code></td><td>公差判定（合格）+ AABB/OBB 口径说明</td><td><span class="badge ok">PASS</span></td><td>名义 160×92×37 ±0.5：aabb_x_dev=0.143 mm(合格)；aabb_y_dev=0.166 mm(合格)；aabb_z_dev=0.191 mm(合格)；结论徽标=合格；口径说明=可见</td></tr><tr><td class='num'>4</td><td><code>algo.primitive_seg</code></td><td>基元分割（RANSAC 平面 + 圆柱/圆孔 + 最小二乘球面）· 钣金支架</td><td><span class="badge ok">PASS</span></td><td>耗时 933 ms · 结果 21760 点 · 类0=6173 类1=7579 类2=3272 类3=3243 类4=109 类5=102 类6=203 类7=105 类8=127 类9=199 类10=116 类11=105 类12=104 类13=113 类14=111 类15=99</td></tr><tr><td class='num'>5</td><td><code>measure.hole_features</code></td><td>基元分割区分孔特征并与孔位测量联动（UX-11）</td><td><span class="badge ok">PASS</span></td><td>圆柱面 12 个，其中孔/内孔特征 10 个（孔半径 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 4.00 / 3.99 / 4.00 / 4.00 / 4.00 mm）；平面 3；面板孔特征说明=可见</td></tr><tr><td class='num'>6</td><td><code>report.export</code></td><td>测量报告导出（measure.report → JSON 会话级汇总）</td><td><span class="badge ok">PASS</span></td><td>生成 out/reports/measure_20261223_225024.json：会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at</td></tr><tr><td class='num'>7</td><td><code>export.metrics_csv</code></td><td>指标 CSV 导出（追加行 + run_id 批次标识）</td><td><span class="badge ok">PASS</span></td><td>生成 reports/raw/measure_metrics.csv（13737 字节，共 26 行；表头含 run_id，本批次 run_id=probe-20261223T144903Z 共 1 行）</td></tr></tbody></table></div>
   <div class="callout ok"><b>结论：</b>7/7 用例通过：AABB 与 GT 包围盒吻合（≤0.19 mm）；名义 160×92×37 ±0.5 mm 公差判定两路径通过（nominal_x=150 超差演示 aabb_x_dev=+10.143 mm 判“不合格”并标红，恢复 160 后三轴偏差 ≤0.191 mm 全部合格），面板固定展示 AABB/OBB 口径说明（<a href="bugs-uiux.html#BUG-21">BUG-21</a>）；基元分割检出 3 个平面、内点率 64.3%；measure.report 导出会话级汇总 2 个算法结果（dimensions + primitive-seg，含输入文件名与时间戳），指标 CSV 正常落盘。</div>
 </section>
 
@@ -283,8 +283,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
-  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>

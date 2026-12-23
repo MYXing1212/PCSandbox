@@ -11,6 +11,7 @@
 
 #include "../algo_sdk/ProviderRegistry.h"
 #include "../common/Log.h"
+#include "../common/Telemetry.h"
 #include "../inference/ModelRegistry.h"
 
 #include <QApplication>
@@ -46,6 +47,8 @@ int main(int argc, char* argv[]) {
 
     const QString root = QCoreApplication::applicationDirPath();
     pcdv::Log::init((root + QStringLiteral("/../logs")).toStdString());
+    // 埋点目录与 run 存储同级（<exe>/../telemetry，避免从别处启动时与 out/runs 分家）。
+    pcdv::Telemetry::init((root + QStringLiteral("/../telemetry")).toStdString());
     const QString plugins = root + QStringLiteral("/plugins");
     pcdv::ProviderRegistry::instance().scanPlugins(plugins);
 

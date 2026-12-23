@@ -147,14 +147,14 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <body>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
-  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a class="active" href="bugs-uiux.html">缺陷与改进</a></nav>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a class="active" href="bugs-uiux.html">缺陷与改进</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero">
   <h1>缺陷修复与 UIUX 改进记录</h1>
   <p>测试过程中发现的 bug 与体验问题即时记录、即时修复；已修复项给出前后对比与回归证据，未完成项列出影响、建议与证据，供后续迭代逐项关闭。</p>
-  <div class="chips"><span class="badge ok">累计已修复 24 项</span><span class="badge warn">待改进 2 项</span><span class="badge muted">待确认 0 项</span><span class="badge info">回归基线：56/56 用例 + 46/46 单测</span></div>
-  <div class="meta"><span>记录时间 <b>2026-12-17 14:56:26</b></span><span>探针结果 <b>2026-12-17T14:47:10</b></span></div>
+  <div class="chips"><span class="badge ok">累计已修复 24 项</span><span class="badge warn">待改进 2 项</span><span class="badge muted">待确认 0 项</span><span class="badge info">回归基线：60/60 用例 + 71/71 单测</span></div>
+  <div class="meta"><span>记录时间 <b>2026-12-23 22:50:34</b></span><span>探针结果 <b>2026-12-23T22:50:31</b></span></div>
 </div>
 
 <section class="section">
@@ -230,7 +230,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
     <dt>根因</dt><dd>右侧 QStackedWidget 直接作为停靠面板控件，页面最小高度把 1600×960 窗口（DPR 1.5）撑大；探针另用 console->setFixedHeight(230) 加剧布局变化。</dd>
     <dt>修复</dt><dd>右侧栏套 QScrollArea（widgetResizable、无横滚），探针改用主窗口 toggleConsole(true) 展开 Console。</dd>
     <dt>涉及文件</dt><dd><code>app/MainWindow.h</code> <code>app/MainWindow.cpp</code> <code>app/ReportProbe.cpp</code></dd>
-    <dt>验证证据</dt><dd>全部 28 张截图尺寸统一为 2400×1440，报告生成器对每张 PNG 头尺寸做一致性校验。</dd>
+    <dt>验证证据</dt><dd>全部 31 张截图尺寸统一为 2400×1440，报告生成器对每张 PNG 头尺寸做一致性校验。</dd>
   </dl>
 </article><article class="fix" id="BUG-09">
   <div class="fix-head"><span class="badge ok">已修复</span><code>BUG-09</code><span class="pill">数据接入</span><h3>文件页签选中实体后视口无反应（不显示、不 fit）</h3></div>
@@ -402,8 +402,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <section class="section">
   <h2>三、回归守卫与复测入口</h2>
   <ul>
-    <li><b>功能探针：</b><code>./out/bin/pcdv.exe --probe=reports/raw --probe-data=samples/industrial</code> → 当前 56/56 PASS，28 张截图统一 2400×1440。</li>
-    <li><b>单元测试：</b><code>./out/bin/pcdv_tests.exe</code> → 46/46 PASS（含 Se3 旋转误差投影、<code>isRigidTransform4x4</code> 相关校验）。</li>
+    <li><b>功能探针：</b><code>./out/bin/pcdv.exe --probe=reports/raw --probe-data=samples/industrial</code> → 当前 60/60 PASS，31 张截图统一 2400×1440。</li>
+    <li><b>单元测试：</b><code>./out/bin/pcdv_tests.exe</code> → 71/71 PASS（含 Se3 旋转误差投影、<code>isRigidTransform4x4</code> 相关校验；v1.3 迭代 1 新增 EvalVerdict 判定、RunStore 工单与 digest、Manifest 校验）。</li>
     <li><b>针对性守卫：</b><code>register.gt_guard</code>（无真 GT 时不得出现 rre/rte）、<code>layout.quad</code> / <code>layout.single</code>（校验布局枚举而非视口数量）。</li>
     <li><b>报告重建：</b>任何修复重新跑探针后执行 <code>python tools/reportgen/build_reports.py</code>，本页与各模块报告、<code>iterations.json</code> 一并更新。</li>
   </ul>
@@ -411,8 +411,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
-  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>

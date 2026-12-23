@@ -1,0 +1,541 @@
+{
+  "schema": "pcdv.algorithms/1",
+  "note": "算法任务级清单（借鉴 CVAT 自动标注函数契约 / FiftyOne Operator 可发现插件）：只补 DLL 参数 schema 不提供的任务级字段（风险、算力、可用后端、输入槽位、验收指标族）。参数 schema 仍以 DLL pcdv_param_schema() 为唯一来源，CLI/UI/MCP/Agent 共用本清单。acceptance 只放规则不放数值阈值（阈值唯一来源是 model.json 的 metrics_def 与 DLL 回吐的 metrics_json，判定消费 MetricsContainer::pass 三态）；measure.primitive-seg 仅报告不参与验收（恒 no_acceptance）。",
+  "updated": "2026-12-23",
+  "hash": {
+    "algorithm": "sha256",
+    "full_point_limit": 2000000,
+    "note": "inputs[].hash 全量上限；超过按固定步长抽样（+计点+包围盒），CLI --full-hash 可强制全量"
+  },
+  "algorithms": [
+    {
+      "id": "denoise.dmrdenoise",
+      "name": "DMR-Denoise 点云去噪",
+      "kind": "denoise",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "denoise.sor",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "DMR-Denoise 模型（ONNX，1024 点 patch，上层分块），模型/后端不可用时回退确定性基线"
+    },
+    {
+      "id": "denoise.score-denoise",
+      "name": "ScoreDenoise 点云去噪",
+      "kind": "denoise",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "denoise.ror",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "ScoreDenoise / PointCleanNet 风格去噪（无权重回退 ROR）"
+    },
+    {
+      "id": "denoise.upsample",
+      "name": "点云上采样/补全",
+      "kind": "denoise",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "点云上采样/补全（无权重回退几何细分，factor=2/4）"
+    },
+    {
+      "id": "denoise.sor",
+      "name": "SOR 统计离群点移除",
+      "kind": "denoise",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "统计离群点移除基线（kNN 平均距离阈值，std_mul 默认 2.0）"
+    },
+    {
+      "id": "denoise.ror",
+      "name": "ROR 半径离群点移除",
+      "kind": "denoise",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "半径离群点移除基线（半径邻域点数阈值，radius_mul 默认 2.0）"
+    },
+    {
+      "id": "register.geotrans-icp",
+      "name": "GeoTransformer + ICP 配准",
+      "kind": "register",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud",
+        "target"
+      ],
+      "needs_secondary": true,
+      "fallback": "register.icp",
+      "acceptance": {
+        "family": "register",
+        "required": [
+          "rmse"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "深度配准网络（PointNet 6DoF 回归）+ ICP 精配"
+    },
+    {
+      "id": "register.icp",
+      "name": "ICP 配准基线",
+      "kind": "register",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud",
+        "target"
+      ],
+      "needs_secondary": true,
+      "fallback": "",
+      "acceptance": {
+        "family": "register",
+        "required": [
+          "rmse"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "point-to-point ICP 基线"
+    },
+    {
+      "id": "register.quality-eval",
+      "name": "配准质量评估",
+      "kind": "register",
+      "type": "classic",
+      "risk": "read",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud",
+        "target"
+      ],
+      "needs_secondary": true,
+      "fallback": "",
+      "acceptance": {
+        "family": "register",
+        "required": [
+          "rmse"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "重叠率、内点 RMSE、综合质量分 overlap·exp(-rmse/thr)"
+    },
+    {
+      "id": "defect.pointnet2-seg",
+      "name": "PointNet++ 语义分割",
+      "kind": "defect",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "defect.normal-anomaly",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "PointNet 逐点语义分割（6 类：OK / 凹坑 / 划痕 / 气泡 / 异物 / 边缘缺损）"
+    },
+    {
+      "id": "defect.ptv3-seg",
+      "name": "PointTransformer V3 风格分割",
+      "kind": "defect",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "defect.normal-anomaly",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "PointTransformer V3 风格分割（无权重回退法向异常）"
+    },
+    {
+      "id": "defect.anomaly-3d",
+      "name": "3D 无监督异常检测",
+      "kind": "defect",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "defect.normal-anomaly",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "3D 无监督异常检测（无权重回退局部平面残差 + 分位数阈值）"
+    },
+    {
+      "id": "defect.normal-anomaly",
+      "name": "法向异常检测基线",
+      "kind": "defect",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "局部曲率/法向异常基线"
+    },
+    {
+      "id": "defect.surface-residual",
+      "name": "曲面残差缺陷检测（基元基线）",
+      "kind": "defect",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud",
+        "gt"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "平面/圆柱/球基元拟合 + 有符号负残差 + 法向一致性连通簇；可绑定 GT 标签实体自报 P/R/F1/实例 IoU/AUROC"
+    },
+    {
+      "id": "defect.instance-seg",
+      "name": "3D 实例分割",
+      "kind": "defect",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "3D 实例分割（前景残差/标签 + 半径搜索 + 并查集连通分量）"
+    },
+    {
+      "id": "defect.multimodal-seg",
+      "name": "多模态缺陷检测",
+      "kind": "defect",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud",
+        "depth"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "点云曲率 + 深度图梯度融合（无深度图回退曲率基线）"
+    },
+    {
+      "id": "defect.text-prompt-seg",
+      "name": "文本提示分割",
+      "kind": "defect",
+      "type": "dl",
+      "risk": "write",
+      "cost": "gpu-light",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "defect",
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "文本关键词 → 目标类别 + 曲率阈值；空提示返回 INVALID_ARG"
+    },
+    {
+      "id": "measure.primitive-seg",
+      "name": "基元分割",
+      "kind": "measure",
+      "type": "classic",
+      "risk": "read",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "measure",
+        "required": [],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "RANSAC 平面 + 圆柱（含孔特征判定）+ 球基元分割，逐点基元标签与残差"
+    },
+    {
+      "id": "measure.dimensions",
+      "name": "尺寸测量",
+      "kind": "measure",
+      "type": "classic",
+      "risk": "read",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "measure",
+        "required": [
+          "aabb_x_dev",
+          "aabb_y_dev",
+          "aabb_z_dev"
+        ],
+        "pass_flag_keys": [
+          "aabb_x_dev",
+          "aabb_y_dev",
+          "aabb_z_dev"
+        ],
+        "unknown_policy": "unknown"
+      },
+      "description": "PCA 主轴定向包围盒、AABB 三向尺寸、厚度、平面度；配置名义尺寸/公差后输出偏差与 pass 判定"
+    }
+  ]
+}

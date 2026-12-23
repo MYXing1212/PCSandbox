@@ -3,7 +3,9 @@
 #include "../algo_sdk/ProviderRegistry.h"
 #include "../common/CommandIntent.h"
 #include "../common/Log.h"
+#include "CommandPalette.h"
 #include "ConsoleWidget.h"
+#include "RunHistoryPanel.h"
 #include "DBTreeWidget.h"
 #include "Icons.h"
 #include "MetricsPanel.h"
@@ -24,6 +26,7 @@
 #include <QDropEvent>
 #include <QFileInfo>
 #include <QFrame>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLineEdit>
 #include <QMimeData>
@@ -193,6 +196,16 @@ void MainWindow::setupDockLayout() {
     m_consoleDock->setFixedHeight(static_cast<int>(t.number(QStringLiteral("console-collapsed-height"))));
     m_consoleExpanded = false;
 
+    // 运行历史 Dock（v1.3 迭代 2）：独立底部 Dock、默认隐藏（不与 Console 合并页签，不碰其折叠逻辑）。
+    m_runHistoryPanel = new RunHistoryPanel(this);
+    m_runHistoryDock = new QDockWidget(QStringLiteral("运行记录  ·  Ctrl+H"), this);
+    m_runHistoryDock->setObjectName(QStringLiteral("runHistoryDock"));
+    m_runHistoryDock->setWidget(m_runHistoryPanel);
+    addDockWidget(Qt::BottomDockWidgetArea, m_runHistoryDock);
+    const double histH = t.number(QStringLiteral("run-history-panel-height"));
+    m_runHistoryDock->setFixedHeight(static_cast<int>(histH > 0 ? histH : 320));
+    m_runHistoryDock->hide();
+
     connect(tree, &DBTreeWidget::entitySelected, this, &MainWindow::onEntitySelected);
     m_propertiesDock->findChild<PropertiesPanel*>()->setVisible(true);
 }
@@ -263,6 +276,19 @@ void MainWindow::setupControllers() {
     auto* runner = new AlgoJobRunner(m_document, this);
     m_fileController = new FilePageController(m_ribbon, m_document, m_views, m_status,
                                               &m_renderObjects, this);
+    // run.json.session_id 与 CSV run_id 列同值（会话级批次号）。
+    runner->setSessionId(m_fileController->sessionId());
+    if (QAction* a = m_ribbon->action(QStringLiteral("record.history"))) {
+        connect(a, &QAction::triggered, this, [this]() {
+            showRunHistory(!m_runHistoryDock->isVisible());
+        });
+    }
+    if (QAction* a = m_ribbon->action(QStringLiteral("record.compare"))) {
+        connect(a, &QAction::triggered, this, [this]() {
+            showRunHistory(true);
+            if (m_runHistoryPanel) m_runHistoryPanel->compareLatestPair();
+        });
+    }
     m_denoiseController = new DenoisePageController(m_ribbon, m_document, m_views, runner,
                                                     metrics, form, m_status, &m_renderObjects, this);
     m_registerController = new RegisterPageController(m_ribbon, m_document, m_views, runner,
@@ -403,6 +429,46 @@ void MainWindow::setupShortcuts() {
     auto* consoleToggle = new QShortcut(QKeySequence(QStringLiteral("Ctrl+`")), this);
     connect(consoleToggle, &QShortcut::activated, this,
             [this]() { toggleConsole(!m_consoleExpanded); });
+
+    // 命令面板（Ctrl+K / Ctrl+Shift+P）与运行历史（Ctrl+H）。
+    m_commandPalette = new CommandPalette(m_ribbon, this);
+    auto* paletteShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+K")), this);
+    connect(paletteShortcut, &QShortcut::activated, this, &MainWindow::openCommandPalette);
+    auto* paletteShortcut2 = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")), this);
+    connect(paletteShortcut2, &QShortcut::activated, this, &MainWindow::openCommandPalette);
+    auto* historyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+H")), this);
+    connect(historyShortcut, &QShortcut::activated, this, [this]() {
+        showRunHistory(!m_runHistoryDock->isVisible());
+    });
+    // QLineEdit 默认把 Ctrl+K 当 kill-line：指令框上装过滤器拦截后交给命令面板。
+    if (QLineEdit* edit = m_ribbon ? m_ribbon->commandEdit() : nullptr) edit->installEventFilter(this);
+}
+
+void MainWindow::showRunHistory(bool show) {
+    if (!m_runHistoryDock) return;
+    if (show) {
+        if (m_runHistoryPanel) m_runHistoryPanel->refresh();
+        m_runHistoryDock->show();
+        m_runHistoryDock->raise();
+    } else {
+        m_runHistoryDock->hide();
+    }
+}
+
+void MainWindow::openCommandPalette() {
+    if (!m_commandPalette) return;
+    m_commandPalette->openPalette();
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::KeyPress) {
+        auto* ke = static_cast<QKeyEvent*>(event);
+        if (ke->key() == Qt::Key_K && (ke->modifiers() & Qt::ControlModifier)) {
+            openCommandPalette();
+            return true;
+        }
+    }
+    return SARibbonMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::onTabChanged(int index) {

@@ -168,6 +168,7 @@ add_subdirectory(inference)       # 推理后端抽象
 add_subdirectory(io)              # 点云/深度图 IO
 if(PCDV_HAVE_QT)
     add_subdirectory(renderer)    # OpenGL 渲染引擎
+    add_subdirectory(pipeline)    # 执行复用层（AlgoInvoke + RunStore，仅 Qt6::Core）
 endif()
 # 训练管道 P1：默认关闭；EXISTS 守卫保证 training/ 尚未落地时 configure 不硬失败。
 if(PCDV_BUILD_TRAINING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/training/cpp/CMakeLists.txt")
@@ -182,6 +183,7 @@ if(PCDV_BUILD_ALGO_DLLS)
 endif()
 if(PCDV_HAVE_QT AND PCDV_BUILD_APP)
     add_subdirectory(app)         # 主程序
+    add_subdirectory(cli)         # 无界面命令行 pcdv_cli.exe（批处理/MCP/Agent 共用）
 endif()
 if(PCDV_BUILD_TESTS)
     enable_testing()

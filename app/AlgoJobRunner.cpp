@@ -1,15 +1,35 @@
 #include "AlgoJobRunner.h"
 
-#include "../algo_sdk/ProviderRegistry.h"
 #include "../common/Log.h"
+#include "../pipeline/AlgoInvoke.h"
+#include "../pipeline/CloudHash.h"
+#include "../pipeline/EvalVerdict.h"
+#include "../pipeline/Manifest.h"
+#include "../pipeline/RunStore.h"
 
-#include <QMetaObject>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMetaObject>
 
-#include <cstring>
+#include <chrono>
 
 namespace pcdv::app {
+
+namespace {
+
+/** 读取运行时 manifest（<exe>/../models/algorithms.manifest.json，与 out/models 同步副本一致）。 */
+QJsonObject loadManifest() {
+    QJsonObject m;
+    const QString path = QDir::cleanPath(QCoreApplication::applicationDirPath() +
+                                         QStringLiteral("/../models/algorithms.manifest.json"));
+    if (!pcdv::Manifest::load(path, m)) return {};
+    return m;
+}
+
+}  // namespace
 
 AlgoJobRunner::AlgoJobRunner(SceneDocument* document, QObject* parent)
     : QObject(parent), m_document(document) {}
@@ -43,8 +63,10 @@ bool AlgoJobRunner::start(const QString& algoId, const QString& inputId,
     // 深度图实体（多模态输入）：保持 shared_ptr 生命周期覆盖整个工作线程。
     std::shared_ptr<pcdv::DepthImage> dep =
         (depthEntity && depthEntity->depth) ? depthEntity->depth : nullptr;
-    m_worker = std::thread([this, algoId, in, sec, dep, params, backend]() {
-        runJob(algoId, in, sec, dep, params, backend);
+    const QString inputName = input->name;
+    const QString secondaryName = secondary ? secondary->name : QString();
+    m_worker = std::thread([this, algoId, inputName, secondaryName, in, sec, dep, params, backend]() {
+        runJob(algoId, inputName, secondaryName, in, sec, dep, params, backend);
     });
     return true;
 }
@@ -54,110 +76,99 @@ void AlgoJobRunner::cancel() {
     m_token.cancel();
 }
 
-void AlgoJobRunner::progressThunk(void* user, double ratio, const char* stage) {
-    auto* self = static_cast<AlgoJobRunner*>(user);
-    if (!self || !self->m_running.load(std::memory_order_acquire)) return;
-    const int percent = static_cast<int>(ratio * 100.0);
-    const QString text = stage ? QString::fromUtf8(stage) : QString();
-    QMetaObject::invokeMethod(self, [self, percent, text]() {
-        emit self->progress(percent, text);
-    }, Qt::QueuedConnection);
-}
-
-void AlgoJobRunner::runJob(QString algoId, std::shared_ptr<pcdv::PointCloud> input,
+void AlgoJobRunner::runJob(QString algoId, QString inputName, QString secondaryName,
+                           std::shared_ptr<pcdv::PointCloud> input,
                            std::shared_ptr<pcdv::PointCloud> secondary,
                            std::shared_ptr<pcdv::DepthImage> depth,
                            QJsonObject params, QString backend) {
-    const auto provider = pcdv::ProviderRegistry::instance().providerFor(algoId);
-    if (!provider || !provider->isLoaded()) {
-        onFinished(false, QStringLiteral("算法 Provider 未加载：") + algoId);
-        return;
+    const auto t0 = std::chrono::steady_clock::now();
+
+    // 运行记录（迭代 1，PRD v1.3 §7.1）：成功/失败/中止都留痕，写失败不得影响推理结果展示。
+    const QJsonObject manifest = loadManifest();
+    const int fullLimit = pcdv::Manifest::fullPointLimit(manifest);
+    pcdv::RunRecord rec;
+    rec.runId = pcdv::RunStore::makeRunId();
+    rec.sessionId = m_sessionId.isEmpty() ? pcdv::RunStore::makeSessionId(QStringLiteral("ui"))
+                                          : m_sessionId;
+    rec.createdAt = QDateTime::currentDateTime().toString(Qt::ISODate);
+    rec.source = QStringLiteral("ui");
+    rec.algoId = algoId;
+    rec.backend = backend;
+    rec.paramsExpanded = params;
+    if (input) {
+        const pcdv::CloudHashResult h = pcdv::hashCloud(*input, fullLimit);
+        pcdv::RunInput in;
+        in.role = QStringLiteral("primary");
+        in.name = inputName;
+        in.points = h.points;
+        in.hash = h.hash;
+        in.hashMode = h.mode;
+        rec.inputs.append(in);
+    }
+    if (secondary) {
+        const pcdv::CloudHashResult h = pcdv::hashCloud(*secondary, fullLimit);
+        pcdv::RunInput in;
+        in.role = QStringLiteral("secondary");
+        in.name = secondaryName;
+        in.points = h.points;
+        in.hash = h.hash;
+        in.hashMode = h.mode;
+        rec.inputs.append(in);
     }
 
-    const QByteArray paramsJson = QJsonDocument(params).toJson(QJsonDocument::Compact);
-    const QByteArray hint = QJsonDocument(QJsonObject{
-        {QStringLiteral("backend"), backend},
-        {QStringLiteral("device"), QStringLiteral("auto")}
-    }).toJson(QJsonDocument::Compact);
-    const QByteArray idBytes = algoId.toUtf8();
-    const QByteArray jobDir = QByteArrayLiteral("out/jobs");
-    const QByteArray modelDir = QByteArrayLiteral("models");
-
-    PcdvAlgoRequest req{};
-    req.abi_version = PCDV_ALGO_ABI_VERSION;
-    req.algorithm_id = idBytes.constData();
-    req.params_json = paramsJson.constData();
-    req.device = PCDV_DEVICE_AUTO;
-    req.input = input->toPcdvPointBuffer();
-    if (secondary) req.secondary = secondary->toPcdvPointBuffer();
-    if (depth && depth->width() > 0 && depth->height() > 0) {
-        req.depth.depth = depth->pixels().data();
-        req.depth.w = depth->width();
-        req.depth.h = depth->height();
-        req.depth.scale = depth->scale();
-        req.depth.offset = depth->offset();
-    }
-    req.ctx.progress_user = this;
-    req.ctx.progress = &AlgoJobRunner::progressThunk;
-    req.ctx.cancel_flag = m_token.flagPtr();
-    req.ctx.job_dir = jobDir.constData();
-    req.ctx.model_dir = modelDir.constData();
-    req.ctx.device_hint_json = hint.constData();
-
-    PcdvAlgoOutput out{};
-    const PcdvStatus status = provider->execute(&req, &out);
-    if (status != PCDV_OK) {
-        provider->freeOutput(&out);
-        const QString message = status == PCDV_ERR_ABORTED
-                                    ? QStringLiteral("已中止")
-                                    : QStringLiteral("算法返回状态 %1").arg(static_cast<int>(status));
-        onFinished(false, message);
-        return;
-    }
+    pcdv::AlgoInvokeInput inv;
+    inv.algoId = algoId.toStdString();
+    inv.backend = backend.toStdString();
+    inv.input = input;
+    inv.secondary = secondary;
+    inv.depth = depth;
+    inv.paramsJson = QJsonDocument(params).toJson(QJsonDocument::Compact).toStdString();
+    inv.cancel = &m_token;
+    inv.progress = [this](double ratio, const char* stage) {
+        if (!m_running.load(std::memory_order_acquire)) return;
+        const int percent = static_cast<int>(ratio * 100.0);
+        const QString text = stage ? QString::fromUtf8(stage) : QString();
+        QMetaObject::invokeMethod(this, [this, percent, text]() {
+            emit progress(percent, text);
+        }, Qt::QueuedConnection);
+    };
 
     pcdv::AlgorithmResult result;
-    result.setAlgorithmId(algoId.toStdString());
-    if (out.out_xyz && out.out_count) {
-        auto& cloud = result.outCloud();
-        cloud.resize(out.out_count);
-        std::memcpy(cloud.xyz().data(), out.out_xyz,
-                    static_cast<size_t>(out.out_count) * 3 * sizeof(float));
-        if (out.out_scalar) {
-            const int idx = cloud.appendScalarField("result", out.out_count);
-            std::memcpy(cloud.field(idx)->data(), out.out_scalar,
-                        static_cast<size_t>(out.out_count) * sizeof(float));
-            // 算法输出的逐点分数/残差/曲率必须设为激活标量场，否则视口 ScalarLut 与导出取不到它
-            cloud.activeScalarIdx = idx;
-        }
-        if (out.out_labels) {
-            cloud.ensureLabels();
-            std::memcpy(cloud.labels().data(), out.out_labels,
-                        static_cast<size_t>(out.out_count));
-        }
+    std::string message;
+    const bool ok = pcdv::invokeAlgorithm(inv, result, message);
+    const auto t1 = std::chrono::steady_clock::now();
+    rec.durationMs = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
+
+    if (!ok) {
+        const QString msg = QString::fromUtf8(message.c_str());
+        rec.status = msg.contains(QStringLiteral("中止")) ? QStringLiteral("aborted")
+                                                          : QStringLiteral("failed");
+        rec.error = msg;
+        QString runErr;
+        if (!pcdv::RunStore::append(rec, &runErr)) Log::warn("RunStore", runErr.toStdString());
+        onFinished(false, msg);
+        return;
     }
-    if (out.metrics_json) {
-        std::string metrics = out.metrics_json;
-        // Provider 回退基线（log_text 含“回退”）是降级事件：把 fallback=true 与原因写进
-        // 指标 JSON，让结果面板、报告导出与后续离线分析都能识别，而不是只留在日志里。
-        if (out.log_text && std::string(out.log_text).find("回退") != std::string::npos) {
-            QJsonDocument jd = QJsonDocument::fromJson(QByteArray::fromStdString(metrics));
-            if (jd.isObject()) {
-                QJsonObject obj = jd.object();
-                obj.insert(QStringLiteral("fallback"), true);
-                obj.insert(QStringLiteral("fallback_reason"), QString::fromUtf8(out.log_text));
-                metrics = QJsonDocument(obj).toJson(QJsonDocument::Compact).toStdString();
-            }
-        }
-        result.setMetricsJson(metrics);
-    }
-    if (out.log_text) result.setLogText(out.log_text);
-    pcdv::Mat4f T = pcdv::Mat4f::Identity();
-    for (int r = 0; r < 4; ++r) {
-        for (int c = 0; c < 4; ++c) T(r, c) = out.transform[4 * r + c];
-    }
-    result.setTransform(T);
     m_result = std::move(result);
-    provider->freeOutput(&out);
+    rec.status = QStringLiteral("succeeded");
+    rec.metricsJson = QString::fromStdString(m_result.metricsJson());
+
+    // 判定快照：消费 MetricsContainer::pass 三态（与 pcdv_cli 同一实现）。
+    pcdv::EvalVerdictInput ev;
+    ev.acceptance = pcdv::Manifest::acceptanceFor(manifest, algoId);
+    ev.metrics = m_result.metrics();
+    bool dataHasGt = false;
+    {
+        const QJsonDocument md = QJsonDocument::fromJson(QByteArray::fromStdString(m_result.metricsJson()));
+        if (md.isObject())
+            dataHasGt = md.object().value(QStringLiteral("data")).toObject()
+                            .value(QStringLiteral("has_gt")).toBool(false);
+    }
+    ev.hasGt = (secondary != nullptr) || dataHasGt;
+    rec.verdict = pcdv::evalVerdict(ev).toJson();
+
+    QString runErr;
+    if (!pcdv::RunStore::append(rec, &runErr)) Log::warn("RunStore", runErr.toStdString());
     onFinished(true, QStringLiteral("推理完成"));
 }
 

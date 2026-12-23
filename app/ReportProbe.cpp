@@ -2,6 +2,8 @@
 
 #include "AlgoJobRunner.h"
 #include "BackendSelector.h"
+#include "CommandPalette.h"
+#include "RunHistoryPanel.h"
 #include "BackendStatusSource.h"
 #include "DefectPageController.h"
 #include "DenoisePageController.h"
@@ -55,6 +57,7 @@
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
+#include <QTreeWidget>
 #include <SARibbonBar.h>
 
 #include <algorithm>
@@ -1629,6 +1632,125 @@ int Probe::run() {
              ok ? QStringLiteral("面板可见，显示导入/推理日志") : QStringLiteral("consoleDock 不可见"));
         shot(QStringLiteral("shell_02_console.png"),
              QStringLiteral("Console 面板展开：本次探针运行的完整日志"));
+    }
+
+    // ====================================================================
+    //  迭代 2（v1.3）：运行历史 Dock + 运行对比 + 命令面板（仅追加步骤，不改既有 id/截图名）
+    // ====================================================================
+    {
+        RunHistoryPanel* panel = m_window->runHistoryPanel();
+        QDockWidget* dock = m_window->findChild<QDockWidget*>(QStringLiteral("runHistoryDock"));
+        m_window->showRunHistory(true);
+        pump(500);
+        bool ok = dock && panel && dock->isVisible() && panel->columnCount() == 7 &&
+                  panel->rowCount() >= 2;
+        QStringList badWords;
+        if (panel) {
+            for (int i = 0; i < panel->rowCount(); ++i) {
+                const QString w = panel->verdictWord(i);
+                if (w != QStringLiteral("合格") && w != QStringLiteral("不合格") &&
+                    w != QStringLiteral("已出结果") && w != QStringLiteral("—"))
+                    badWords << w;
+            }
+        }
+        const bool colsOk = panel && panel->columnId(0) == QStringLiteral("col_time") &&
+                            panel->columnId(5) == QStringLiteral("col_verdict") &&
+                            panel->columnId(6) == QStringLiteral("col_metric") &&
+                            panel->columnHeader(5) == QStringLiteral("结论");
+        int banned = 0;
+        if (dock) {
+            for (QObject* c : dock->findChildren<QObject*>()) {
+                const QString n = c->objectName();
+                if (n == QStringLiteral("floatTool") || n == QStringLiteral("segmented")) ++banned;
+            }
+        }
+        ok = ok && badWords.isEmpty() && colsOk && banned == 0;
+        step(QStringLiteral("history.open"),
+             QStringLiteral("运行历史 Dock：独立底部 Dock 按需展开，7 列一行一 run，结论词表锁定"),
+             ok,
+             QStringLiteral("行数=%1 列数=%2 列头结论=%3 列 id=%4 非法结论词=%5 禁用 objectName=%6")
+                 .arg(panel ? panel->rowCount() : -1)
+                 .arg(panel ? panel->columnCount() : -1)
+                 .arg(panel ? panel->columnHeader(5) : QString())
+                 .arg(panel ? panel->columnId(5) : QString())
+                 .arg(badWords.size())
+                 .arg(banned),
+             QJsonObject{{QStringLiteral("rows"), panel ? panel->rowCount() : -1},
+                         {QStringLiteral("columns"), panel ? panel->columnCount() : -1},
+                         {QStringLiteral("dock_independent"),
+                          dock && dock->objectName() == QStringLiteral("runHistoryDock")}});
+        shot(QStringLiteral("history_01_list.png"),
+             QStringLiteral("运行历史 Dock：一行一条 run（时间/算法/后端/输入/状态/结论/主指标）"));
+        // 截图后恢复 Canvas 状态，确保后续（无新增）收尾不受影响
+    }
+    {
+        RunHistoryPanel* panel = m_window->runHistoryPanel();
+        const bool compared = panel && panel->compareLatestPair();
+        pump(350);
+        const QString badge = panel ? panel->badgeText() : QString();
+        const bool badgeOk = badge == QStringLiteral("结果一致（严格）") ||
+                             badge == QStringLiteral("结果一致（抽样）") ||
+                             badge == QStringLiteral("不同");
+        const int drows = panel ? panel->deltaRows() : 0;
+        bool elapsedRef = false;
+        if (panel) {
+            QTreeWidget* dt = panel->findChild<QTreeWidget*>(QStringLiteral("compareDeltaTable"));
+            if (dt) {
+                for (int i = 0; i < dt->topLevelItemCount(); ++i) {
+                    QTreeWidgetItem* it = dt->topLevelItem(i);
+                    if (it->text(0) == QStringLiteral("elapsed_ms") &&
+                        it->text(3).contains(QStringLiteral("参考")))
+                        elapsedRef = true;
+                }
+            }
+        }
+        const bool ok = compared && badgeOk && drows > 0 && elapsedRef;
+        step(QStringLiteral("history.compare"),
+             QStringLiteral("运行对比：选两条 run 给出三态徽标 + Δ 指标表（elapsed_ms 标参考）"),
+             ok,
+             QStringLiteral("徽标=「%1」 Δ 行数=%2 elapsed_ms 参考行=%3 摘要=%4")
+                 .arg(badge).arg(drows)
+                 .arg(elapsedRef ? QStringLiteral("是") : QStringLiteral("否"))
+                 .arg(panel ? panel->summaryText() : QString()),
+             QJsonObject{{QStringLiteral("badge"), badge},
+                         {QStringLiteral("delta_rows"), drows},
+                         {QStringLiteral("warn"), panel ? panel->warnText() : QString()}});
+        shot(QStringLiteral("history_02_compare.png"),
+             QStringLiteral("运行对比：结果一致徽标 + Δ 指标表（elapsed_ms 行标参考）"));
+    }
+    {
+        m_window->openCommandPalette();
+        pump(350);
+        CommandPalette* pal = m_window->commandPalette();
+        const bool openOk = pal && pal->isVisible() && pal->visibleCount() >= 20;
+        step(QStringLiteral("palette.open"),
+             QStringLiteral("命令面板（Ctrl+K）：打开并列出 Ribbon 已注册命令"),
+             openOk,
+             QStringLiteral("可见面板=%1 条目数=%2")
+                 .arg(pal && pal->isVisible() ? QStringLiteral("是") : QStringLiteral("否"))
+                 .arg(pal ? pal->visibleCount() : -1));
+        bool filterOk = false, historyEntry = false;
+        QString key1, key2;
+        if (pal) {
+            pal->setQuery(QStringLiteral("俯视"));
+            pump(180);
+            key1 = pal->currentKey();
+            filterOk = pal->visibleCount() >= 1 && key1 == QStringLiteral("view.top");
+            pal->setQuery(QStringLiteral("运行历史"));
+            pump(180);
+            key2 = pal->currentKey();
+            historyEntry = key2 == QStringLiteral("record.history");
+        }
+        step(QStringLiteral("palette.filter"),
+             QStringLiteral("命令面板输入即过滤（「俯视」→ view.top，「运行历史」→ record.history）"),
+             filterOk && historyEntry,
+             QStringLiteral("俯视→%1；运行历史→%2").arg(key1, key2));
+        shot(QStringLiteral("history_03_palette.png"),
+             QStringLiteral("命令面板：输入即过滤，Enter 执行 / Esc 关闭"));
+        if (pal) pal->closePalette();
+        pump(200);
+        m_window->showRunHistory(false);
+        pump(150);
     }
 
     // ====================================================================

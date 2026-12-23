@@ -21,6 +21,8 @@ add_executable(pcdv_app WIN32
     ConsoleWidget.cpp
     StatusBarWidget.cpp
     RibbonSetup.cpp
+    CommandPalette.cpp
+    RunHistoryPanel.cpp
     ViewportControlsWidget.cpp
     UiSelfCheck.cpp
     DocShots.cpp
@@ -48,6 +50,7 @@ target_include_directories(pcdv_app PRIVATE
 target_link_libraries(pcdv_app PRIVATE
     pcdv_renderer
     pcdv_common
+    pcdv_pipeline
     pcdv_algo_loader
     pcdv_inference
     pcdv_io

@@ -9,6 +9,8 @@
 #include "BackendSelector.h"
 
 #include <QHash>
+#include <QIcon>
+#include <QList>
 #include <QObject>
 #include <QStringList>
 
@@ -48,6 +50,15 @@ public:
     QList<BackendSelector*> backendSelectors() const { return m_backendSelectors; }
     /** 文件页签「智能助手」自然语言指令输入框（MainWindow 接线到 CommandIntent）。 */
     QLineEdit* commandEdit() const { return m_commandEdit; }
+    /** 命令面板条目：Ribbon 已注册的全部动作（键 / 标题 / 归属 / 图标），输入即过滤。 */
+    struct PaletteEntry {
+        QString key;
+        QString title;
+        QString category;
+        QIcon icon;
+    };
+    QList<PaletteEntry> paletteEntries() const;
+
     /** Provider 加载后刷新算法下拉；保留当前选择。 */
     void refreshAlgorithms();
     /**

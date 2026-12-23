@@ -147,31 +147,31 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <body>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
-  <nav class="nav"><a class="active" href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+  <nav class="nav"><a class="active" href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero">
   <h1>鉴云 CloudSentry · 功能模块测试报告</h1>
-  <p>基于进程内探针驱动真实 UI 与算法链路，对 7 个功能模块执行 56 个场景用例；数据全部为程序化生成的工业检测样件（法兰管件、钣金折弯支架、焊缝扫描与深度图），对照精确 GT 标签核验结果，并附 28 张整屏截图证据。</p>
+  <p>基于进程内探针驱动真实 UI 与算法链路，对 7 个功能模块执行 60 个场景用例；数据全部为程序化生成的工业检测样件（法兰管件、钣金折弯支架、焊缝扫描与深度图），对照精确 GT 标签核验结果，并附 31 张整屏截图证据。</p>
   <div class="chips">
-    <span class="badge ok">用例 56/56 PASS</span>
-    <span class="badge ok">截图校验 28/28</span>
+    <span class="badge ok">用例 60/60 PASS</span>
+    <span class="badge ok">截图校验 31/31</span>
     <span class="badge ok">已修复缺陷 24 项</span>
     <span class="badge warn">待改进 2 项</span>
   </div>
   <div class="meta">
     <span>探针结果 <b>reports/raw/probe_result.json</b></span>
     <span>运行环境 <b>Qt 6.5.3 · 窗口 1600x960 @DPR 1.5</b></span>
-    <span>代码版本 <b>d09a57f</b>（有未提交修改）</span>
-    <span>报告生成 <b>2026-12-17 14:56:26</b></span>
+    <span>代码版本 <b>3668cd7</b>（有未提交修改）</span>
+    <span>报告生成 <b>2026-12-23 22:50:34</b></span>
   </div>
 </div>
 
 <section class="section">
   <h2>总览指标</h2>
   <div class="grid g4">
-    <div class="stat"><div class="k">探针用例通过</div><div class="v">56 / 56</div><div class="s">7 个模块 · 0 失败</div></div>
-    <div class="stat"><div class="k">截图证据</div><div class="v">28 / 28</div><div class="s">全部 2400×1440，PNG 头尺寸已校验</div></div>
+    <div class="stat"><div class="k">探针用例通过</div><div class="v">60 / 60</div><div class="s">7 个模块 · 0 失败</div></div>
+    <div class="stat"><div class="k">截图证据</div><div class="v">31 / 31</div><div class="s">全部 2400×1440，PNG 头尺寸已校验</div></div>
     <div class="stat"><div class="k">算法 GT 精度（配准）</div><div class="v">0.037° / 0.0004 mm</div><div class="s">RRE / RTE · rmse 0.0516 mm</div></div>
     <div class="stat"><div class="k">推理后端就绪</div><div class="v">1 / 4</div><div class="s">仅 ONNX Runtime（CPU）</div></div>
   </div>
@@ -230,10 +230,10 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 </a><a class="mcard" href="shell.html">
   <div class="mthumb"><img src="raw/shell_01_command.png" alt="外壳与交互" loading="lazy"></div>
   <div class="mbody">
-    <div class="mtop"><span class="mname">外壳与交互</span><span class="badge ok">6/6 PASS</span></div>
+    <div class="mtop"><span class="mname">外壳与交互</span><span class="badge ok">10/10 PASS</span></div>
     <p class="mtag">推理后端状态、指令栏自然语言指令、Console 日志面板</p>
     <p class="mres">指令“俯视”与 Console 面板正常；4 个推理后端仅 ORT(CPU) 就绪；后端下拉框未就绪项灰化并附原因 tooltip。</p>
-    <div class="mmeta">6 个用例 · 2 张截图</div>
+    <div class="mmeta">10 个用例 · 5 张截图</div>
   </div>
 </a></div>
 </section>
@@ -241,9 +241,9 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <section class="section">
   <h2>关键发现</h2>
   <ol class="method">
-    <li><b>用例：</b>56/56 通过（7 模块，28 张截图尺寸校验全部一致）；单元测试 46/46 PASS。</li>
+    <li><b>用例：</b>60/60 通过（7 模块，31 张截图尺寸校验全部一致）；单元测试 71/71 PASS。</li>
     <li><b>配准（修复后恢复精度）：</b>GeoTransformer+ICP 与 ICP 对 GT 的 RRE 分别为 0.0331°、0.0375°，RTE 0.0004 mm；rmse 0.0516 mm 远低于 5 mm 阈值；quality_score=0.9897。修复前 ICP 曾完全发散（rmse 1580.66 mm）。</li>
-    <li><b>渲染：</b>修复 LUT 纹理上传/绑定、无标量结果着色、布局按钮禁用后，标量场 turbo、法线、法线线段、四视口与去噪结果均正常显示；28 张截图统一 2400×1440。</li>
+    <li><b>渲染：</b>修复 LUT 纹理上传/绑定、无标量结果着色、布局按钮禁用后，标量场 turbo、法线、法线线段、四视口与去噪结果均正常显示；31 张截图统一 2400×1440。</li>
     <li><b>缺陷检测质量（分层：曲面残差基线达标，其余不达标）：</b>本轮上线<b>运行期 GT 通道</b>（BUG-22，缺陷/去噪可绑定 GT 标签实体，算法自报 P/R/F1/实例 IoU/AUROC）并新增<b>曲面残差基元基线</b>（defect.surface-residual）：二值 P=0.483 R=0.744 <b>F1=0.586</b>、实例 IoU=0.521、AUROC=0.783，凹坑 Recall=0.696、划痕 Recall=0.240（提升划痕召回是下一步重点）。其余算法仍不达标：PointNet++ 把 83.1% 点判为同一类（Precision 0.37%）；法向量异常 / 3D 异常 / 实例分割对 117 个 GT 缺陷点召回 0；多模态回退基线召回 89.2% 但精确率仅 1.44%（UX-01/06）；2 个回退算法已写入 <code>fallback=true</code> 并在面板显示“基线回退”徽标（BUG-16）。</li>
     <li><b>测量：</b>AABB 与 GT 包围盒偏差 ≤0.19 mm（≤0.52%）；OBB 在薄板折弯件上偏大 0.7%–17.7%，面板已固定展示 AABB/OBB 口径说明并新增名义尺寸/上下偏差公差判定（<code>aabb_*_dev</code>，超差标红、结论“不合格”；BUG-21）；<b>基元分割修复圆柱法向污染（BUG-23）后检出 12 圆柱 / 10 孔特征</b>（孔半径 3.99–4.00 mm，GT 4.0），内点率 64.3%→71.6%，孔特征面板说明可见并与孔位测量联动；measure.report 已改为会话级汇总（BUG-18）；指标 CSV 追加 <code>run_id</code> 批次列并自动升级旧表头（BUG-20）。</li>
     <li><b>去噪（逐点 GT）：</b>SOR 默认 std_mul 由 1.0 调为 2.0 后剔除 187 点，命中 180/180 个飞点（精确率 96.3%）；ROR 默认 radius_mul 由 1.5 调为 2.0 后剔除 185 点（命中 180/180 个飞点，精确率 97.3%，BUG-19）；DMR 为点位回归、点数不变。</li>
@@ -256,12 +256,12 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>测试方法与复现步骤</h2>
   <ol class="method">
     <li><b>测试数据生成：</b><code>python tools/synth/make_industrial_samples.py</code> 生成 <code>samples/industrial/</code> 下的工业样件与 <code>gt/</code> 逐点标签，几何与缺陷由程序构造，GT 精确已知（种子 20261217，单位 mm）。</li>
-    <li><b>进程内探针：</b><code>app/ReportProbe.cpp</code> 经真实 UI 链路（Ribbon 动作 / 控件触发、<code>FilePageController</code>、<code>AlgorithmPageController</code> + <code>AlgoJobRunner::finished</code>、<code>QMetaObject::invokeMethod</code>）依次执行 7 个模块 56 个用例，断言 UI 状态与算法输出，落盘 <code>reports/raw/probe_result.json</code> 与 28 张整屏截图。</li>
+    <li><b>进程内探针：</b><code>app/ReportProbe.cpp</code> 经真实 UI 链路（Ribbon 动作 / 控件触发、<code>FilePageController</code>、<code>AlgorithmPageController</code> + <code>AlgoJobRunner::finished</code>、<code>QMetaObject::invokeMethod</code>）依次执行 7 个模块 60 个用例，断言 UI 状态与算法输出，落盘 <code>reports/raw/probe_result.json</code> 与 31 张整屏截图。</li>
     <li><b>报告生成：</b><code>tools/reportgen/build_reports.py</code>（纯标准库）读取探针 JSON、预测 CSV 与 GT 标签，离线计算二值缺陷指标、配准 RRE/RTE、测量偏差，校验截图 PNG 头尺寸后生成本静态站点，并把本次运行写入 <code>reports/iterations.json</code>。</li>
   </ol>
   <pre><code>export PATH=&quot;/d/SoftwareData/Qt6_5_3/6.5.3/msvc2019_64/bin:/e/Hexagon/TubeInspectSimu/3rdparty/OpenCV:$PATH&quot;
 sh scripts/build.sh --clean        # 修改 .h 后需全量构建
-./out/bin/pcdv_tests.exe           # 单元测试 46/46 PASS
+./out/bin/pcdv_tests.exe           # 单元测试 71/71 PASS
 ./out/bin/pcdv.exe --probe=reports/raw --probe-data=samples/industrial
 python tools/reportgen/build_reports.py</code></pre>
   <p class="muted">运行 pcdv.exe 需先确保 PATH 含 Qt 6.5.3 msvc2019_64in 与 OpenCV 运行库，否则进程以退出码 127 结束。</p>
@@ -288,15 +288,15 @@ python tools/reportgen/build_reports.py</code></pre>
   <h2>迭代记录</h2>
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th class="num">#</th><th>报告生成时间</th><th>探针结果时间</th><th>探针结果</th><th class="num">截图数</th><th>代码版本</th><th>说明</th></tr></thead>
-    <tbody><tr><td class='num'>1</td><td>2026-12-17 10:22:26</td><td>2026-12-17T10:17:51</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>建立报告基线：工业样件 7 模块 40 用例；完成 ICP/GT 校验/LUT/布局/滚动区等修复后首次出报告</td></tr><tr><td class='num'>2</td><td>2026-12-17 10:47:53</td><td>2026-12-17T10:47:13</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>第2轮：去噪逐点GT评估落地；SOR默认std_mul 1.0→2.0，误删正常点1132→7，飞点召回保持100%；新增ROR精确率待改进UX-13</td></tr><tr><td class='num'>3</td><td>2026-12-17 10:56:49</td><td>2026-12-17T10:56:27</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>第3轮：缺陷结果云标量场未激活(BUG-15)修复，异常分可在视口/CSV核验；新增阈值敏感性分析，证实经典曲率/残差基线对浅坑划痕无区分力，更新UX-06并记录二次曲面实验回退</td></tr><tr><td class='num'>4</td><td>2026-12-17 11:02:26</td><td>2026-12-17T11:00:45</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第4轮：基线回退状态写入指标JSON并新增面板“基线回退”徽标/原因说明与截图(BUG-16)；后端下拉框当前项tooltip、未就绪项灰化斜体+原因提示(BUG-17，原UX-03/UX-04)；探针扩展至42用例24截图</td></tr><tr><td class='num'>5</td><td>2026-12-17 11:05:28</td><td>2026-12-17T11:05:03</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第5轮：measure.report 改为会话级汇总报告(BUG-18，原UX-09)：schema=pcdv.measure.report/2，results 同时含 dimensions 与 primitive-seg、input 文件名与 created_at，保留旧兼容字段；探针 report.export 解析 JSON 并断言汇总内容</td></tr><tr><td class='num'>6</td><td>2026-12-17 11:09:07</td><td>2026-12-17T11:08:41</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第6轮：去噪 ROR 默认 radius_mul 1.5→2.0(BUG-19，原UX-13)：误删正常点137→5、精确率56.8%→97.3%、飞点召回100%；指标 CSV 新增 run_id 批次列并自动升级旧表头(BUG-20，原UX-10)，探针断言表头与本批次行</td></tr><tr><td class='num'>7</td><td>2026-12-17 11:23:15</td><td>2026-12-17T11:23:05</td><td>44/44 PASS</td><td class='num'>25</td><td><code>d09a57f*</code></td><td>第7轮：measure.dimensions 新增名义尺寸/上下偏差参数与 aabb_*_dev 公差判定(BUG-21，原UX-08)：nominal_x=150 超差演示判“不合格”且标红、恢复160×92×37±0.5 三轴合格，面板新增 AABB/OBB 口径说明；探针扩展至44用例/25截图，全部PASS</td></tr><tr><td class='num'>8</td><td>2026-12-17 14:56:26</td><td>2026-12-17T14:47:10</td><td>56/56 PASS</td><td class='num'>28</td><td><code>d09a57f*</code></td><td>探针结果更新，重新生成全部模块报告</td></tr></tbody>
+    <tbody><tr><td class='num'>1</td><td>2026-12-17 10:22:26</td><td>2026-12-17T10:17:51</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>建立报告基线：工业样件 7 模块 40 用例；完成 ICP/GT 校验/LUT/布局/滚动区等修复后首次出报告</td></tr><tr><td class='num'>2</td><td>2026-12-17 10:47:53</td><td>2026-12-17T10:47:13</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>第2轮：去噪逐点GT评估落地；SOR默认std_mul 1.0→2.0，误删正常点1132→7，飞点召回保持100%；新增ROR精确率待改进UX-13</td></tr><tr><td class='num'>3</td><td>2026-12-17 10:56:49</td><td>2026-12-17T10:56:27</td><td>40/40 PASS</td><td class='num'>23</td><td><code>d09a57f*</code></td><td>第3轮：缺陷结果云标量场未激活(BUG-15)修复，异常分可在视口/CSV核验；新增阈值敏感性分析，证实经典曲率/残差基线对浅坑划痕无区分力，更新UX-06并记录二次曲面实验回退</td></tr><tr><td class='num'>4</td><td>2026-12-17 11:02:26</td><td>2026-12-17T11:00:45</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第4轮：基线回退状态写入指标JSON并新增面板“基线回退”徽标/原因说明与截图(BUG-16)；后端下拉框当前项tooltip、未就绪项灰化斜体+原因提示(BUG-17，原UX-03/UX-04)；探针扩展至42用例24截图</td></tr><tr><td class='num'>5</td><td>2026-12-17 11:05:28</td><td>2026-12-17T11:05:03</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第5轮：measure.report 改为会话级汇总报告(BUG-18，原UX-09)：schema=pcdv.measure.report/2，results 同时含 dimensions 与 primitive-seg、input 文件名与 created_at，保留旧兼容字段；探针 report.export 解析 JSON 并断言汇总内容</td></tr><tr><td class='num'>6</td><td>2026-12-17 11:09:07</td><td>2026-12-17T11:08:41</td><td>42/42 PASS</td><td class='num'>24</td><td><code>d09a57f*</code></td><td>第6轮：去噪 ROR 默认 radius_mul 1.5→2.0(BUG-19，原UX-13)：误删正常点137→5、精确率56.8%→97.3%、飞点召回100%；指标 CSV 新增 run_id 批次列并自动升级旧表头(BUG-20，原UX-10)，探针断言表头与本批次行</td></tr><tr><td class='num'>7</td><td>2026-12-17 11:23:15</td><td>2026-12-17T11:23:05</td><td>44/44 PASS</td><td class='num'>25</td><td><code>d09a57f*</code></td><td>第7轮：measure.dimensions 新增名义尺寸/上下偏差参数与 aabb_*_dev 公差判定(BUG-21，原UX-08)：nominal_x=150 超差演示判“不合格”且标红、恢复160×92×37±0.5 三轴合格，面板新增 AABB/OBB 口径说明；探针扩展至44用例/25截图，全部PASS</td></tr><tr><td class='num'>8</td><td>2026-12-17 14:56:26</td><td>2026-12-17T14:47:10</td><td>56/56 PASS</td><td class='num'>28</td><td><code>d09a57f*</code></td><td>探针结果更新，重新生成全部模块报告</td></tr><tr><td class='num'>9</td><td>2026-12-23 22:19:48</td><td>2026-12-23T22:19:12</td><td>56/56 PASS</td><td class='num'>28</td><td><code>3668cd7*</code></td><td>探针结果更新，重新生成全部模块报告</td></tr><tr><td class='num'>10</td><td>2026-12-23 22:26:09</td><td>2026-12-23T22:25:52</td><td>60/60 PASS</td><td class='num'>31</td><td><code>3668cd7*</code></td><td>探针结果更新，重新生成全部模块报告</td></tr><tr><td class='num'>11</td><td>2026-12-23 22:33:20</td><td>2026-12-23T22:33:16</td><td>60/60 PASS</td><td class='num'>31</td><td><code>3668cd7*</code></td><td>v1.3 迭代 3：评测指标页（逐点/多类/PR/实例/六分类）与运行记录页（run.json + canonicalDigest 三态）接入报告</td></tr><tr><td class='num'>12</td><td>2026-12-23 22:50:34</td><td>2026-12-23T22:50:31</td><td>60/60 PASS</td><td class='num'>31</td><td><code>3668cd7*</code></td><td>v1.3 迭代 5：确定性 Agent（Plan/Act + 审批 + 检查点恢复 + --json 摘要）、skills 领域技能（defect-eval/param-sweep/failure-review）、docs/agent.md 与 73 项 Agent 自检</td></tr></tbody>
   </table></div>
   <p class="muted">每次探针结果（<code>generated_at</code> 或通过数）变化后重新生成报告，会自动在 <code>reports/iterations.json</code> 追加一行；重复生成不会产生重复记录。</p>
 </section>
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
-  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>

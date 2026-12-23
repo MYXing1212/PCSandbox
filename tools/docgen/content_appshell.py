@@ -184,6 +184,13 @@ def build():
         "<strong>Schema 驱动表单</strong>：<code>AlgorithmParamForm</code> 根据 DLL 的 <code>pcdv_param_schema</code> 动态生成控件，算法参数升级无需改 UI 代码。",
         "<strong>离线自然语言指令</strong>：<code>CommandIntent</code>（Qt-free）用关键词规则把「单视口 / 俯视 / 缺陷计数 / 导出指标」等短句映射为 ribbonKey；无法识别时只在状态栏给出示例提示。",
         "<strong>单一主题源</strong>：<code>ThemeTokens</code> 读取 <code>app/design_tokens.json</code>，<code>ThemeManager</code> 生成 QSS 与图标路径，深色主题与语义色（状态灯、就绪/警告/错误）集中管理。",
+        "<strong>记录入口（文件页签第 5 个 Panel）</strong>：只加两个 large action（<code>record.history</code> → <code>history</code>、<code>record.compare</code> → <code>chart-no-axes-combined</code>），<strong>不新增 Ribbon 页签</strong>（新增页签会打乱 <code>switchTab</code>、数字键 1–5 与探针页签序）；文件页签 Panel 数 4 → 5，仍在「每页签 Panel ≤6」规则内。",
+        "<strong>运行历史 Dock</strong>：<code>RunHistoryPanel</code> 一行一 run（时间 / 算法 / 后端 / 输入 / 状态 / 结论 / 主指标），可排序可筛选（列头 id <code>col_time/col_algo/col_backend/col_input/col_status/col_verdict/col_metric</code>；结论列词表锁死 <code>合格 / 不合格 / 已出结果</code>，<code>status != succeeded</code> 显示 <code>—</code>）；数据源 <code>RunHistoryStore</code> 从 <code>metrics_json</code> 反解字段并追加到 <code>out/runs/run_history.jsonl</code>（失败与中止同样落记录）。<strong>独立底部 Dock、默认隐藏，不与 Console 合并页签</strong>（Console 的 objectName / 折叠高度 / <code>Ctrl+`</code> 行为零改动）。",
+        "<strong>运行对比对话框</strong>：非模态 <code>CompareDialog</code>，A/B 身份条 + 指标 Δ 表（<strong>Δ 只染数值</strong>，改善/退化/未变/参考四态）+ 摘要；任一侧 <code>已出结果</code>、输入不同、跨算法时给警示行，不臆造可比性；顶部「结果一致」徽标三态（严格 / 抽样 / 不同，抽样 tooltip 写明不保证未采样区间）。",
+        "<strong>命令面板</strong>：<code>Ctrl+K</code> / <code>Ctrl+Shift+P</code> 打开 <code>CommandPalette</code>，数据源就是 <code>RibbonSetup::actionEntries()</code>（<code>m_actions</code>）＋ 5 条页签伪命令 ＋ 路径识别；<code>Tab</code> 切「编排」把输入交给 Agent；未命中给空态而不是静默失败。图标统一既有 <code>list-tree</code>，不新增 SVG。",
+        "<strong>Agent Dock（批处理编排者）</strong>：<code>AgentPanel</code> 顶部状态标签 + 模式（Plan / Act）+ 当前 run_id，中部步进列表（序号 / 工具 / 状态 / 摘要）与选中步只读 JSON，底部四个按钮「运行 / 批准 / 拒绝 / 中止」；<strong>Plan 只挂只读能力</strong>（列算法 / 查 run / 读指标 / 读报告），Act 才写文件级产物（预设、样本目录、报告目录）并经 <code>pcdv_cli</code> 回放，写前逐项审批、产物落盘可审计。不做运行中视口接管。",
+        "<strong>结论词与判定提示</strong>：run 级结论只有 <code>合格 / 不合格 / 已出结果</code>（<code>已出结果</code> 必带原因：无 GT 通道 / 缺少判定指标（点出轴）/ 未配置验收规则）；结论徽标 tooltip 写全「家族 + 指标与阈值 + 阈值来源」；<code>measure</code> 家族不显示合格/不合格徽标。执行状态（已失败 / 已中止）与结论分开，不混写。",
+        "<strong>评测明细卡</strong>：<code>EvalDetailCard</code> 仅在结果含评测对象时出现（否则整卡不出现、不留空占位）：混淆矩阵（对角 success / 非对角 danger，只染数值）+ 每类 P/R/F1 + PR 曲线（<strong>单色 accent 折线</strong> + 网格，无渐变）；类目 &gt;4 折叠为摘要 +「查看完整矩阵」非模态对话框。只读。",
     ]))
     b.append(E.h2(2, "组件与文件"))
     b.append(E.table(
@@ -201,6 +208,11 @@ def build():
             ["<code>app/BackendSelector.* / BackendStatusSource.* / GpuStatusMonitor.*</code>", "Ribbon 后端下拉、就绪灯数据源与 GPU 1Hz 轮询"],
             ["<code>app/ThemeManager.* / ThemeTokens.* / Icons.* / design_tokens.json</code>", "主题令牌、QSS、图标与字体声明"],
             ["<code>common/CommandIntent.*</code>", "自然语言 / 短指令 → 动作键（Qt-free，便于单测）"],
+            ["<code>app/RunHistoryStore.*</code>", "run 记录事实源：从 <code>metrics_json</code> 反解字段，内存 50 条 / <code>out/runs/run_history.jsonl</code> 200 行上限；字段与 run manifest 对齐，manifest 落地后仅换适配层"],
+            ["<code>app/RunHistoryPanel.*</code> / <code>app/CompareDialog.*</code>", "运行历史 Dock（一行一 run，可排序筛选）与非模态运行对比对话框（A/B 身份条 + 指标 Δ 表 + 结果一致徽标 + 警示行）"],
+            ["<code>app/CommandPalette.*</code>", "<code>Ctrl+K</code> 命令面板：动作 / 页签 / 路径统一搜索，<code>Tab</code> 切「编排」把输入交给 Agent"],
+            ["<code>app/AgentPanel.*</code>", "Agent Dock（批处理编排者）：状态标签 + 模式（Plan/Act）+ 步进列表 + 只读步 JSON + 运行/批准/拒绝/中止"],
+            ["<code>app/EvalDetailCard.*</code> / <code>app/EvalMatrixDialog.*</code>", "评测明细卡（混淆矩阵 / 每类 P-R-F1 / PR 曲线，含评测对象才出现）与类目 &gt;4 的完整矩阵对话框"],
             ["<code>app/UiSelfCheck.* / DocShots.*</code>", "<code>--uitest</code> 进程内命中验收与 <code>--docshots=</code> 文档截图采集"],
         ],
     ))
@@ -262,7 +274,7 @@ def build():
     ))
     g.append(E.h2(2, "五个 Ribbon 页签"))
     g.append(E.ul([
-        "<strong>文件（快捷键 1）</strong>：导入点云 / 导入深度图 / 导出点云 / 导出指标 CSV / 最近文件，以及「智能助手」自然语言输入框。导入后右侧切回属性面板。",
+        "<strong>文件（快捷键 1）</strong>：导入点云 / 导入深度图 / 导出点云 / 导出指标 CSV / 最近文件、「智能助手」自然语言输入框，以及「记录」Panel 的 运行历史 / 运行对比 两个入口。导入后右侧切回属性面板。",
         "<strong>点云去噪（2）</strong>：算法下拉（DMR、Score、上采样、SOR、ROR）、schema 参数、推理后端、开始执行 / 中止。",
         "<strong>点云配准（3）</strong>：算法下拉（GeoTransformer-ICP、ICP、质量评估）、参数、「指定目标 / 指定源」、执行、导出变换 JSON、叠加显示。",
         "<strong>缺陷检测（4）</strong>：算法下拉（7 种）、参数、执行、缺陷高亮、类别列表、缺陷计数、回流训练样本。",
@@ -306,12 +318,22 @@ def build():
         "<strong>状态栏</strong>：左侧就绪灯与任务进度；中间显示模式提示（例如自然语言无法识别时的示例提示）；右侧依次为光标世界坐标、场景统计（顶点 / 三角面 / 实体数）、当前推理后端与设备、显存占用、FPS。",
         "<strong>状态栏停靠顺序</strong>：部分字段在窗口较窄时会自动隐藏，拉宽窗口或最大化即可全部显示。",
     ]))
+    g.append(E.h3("运行历史、运行对比与命令面板"))
+    g.append(E.ul([
+        "<strong>运行历史</strong>：「文件 → 记录 → 运行历史」打开底部 Dock（默认隐藏）。一行一次 run：时间 / 算法 / 后端 / 输入 / 状态 / 结论 / 主指标；结论列只有 <code>合格</code> / <code>不合格</code> / <code>已出结果</code> 三词（与右栏徽标同源），执行失败或中止的行结论列显示 <code>—</code>。点表头可排序，上方可按算法与后端筛选、勾「仅当前输入」把对比限定在同一份点云上。失败与中止的运行同样落记录（状态列写明），便于回答「为什么这次结论和上次不一样」。",
+        "<strong>运行对比</strong>：在历史里勾两条（A 先勾、B 后勾）或点指标面板的「与上次对比」。对话框左侧 A、右侧 B，中间指标 Δ 只给数值染色：改善 / 退化 / 未变 / 参考（报告值如耗时属于参考，不判好坏）。若一侧结论是「已出结果」、两侧输入不同或跨算法，表顶会给出警示行——这时 Δ 只作参考，不要当成定论。顶部「结果一致」徽标区分 严格 / 抽样 / 不同：抽样一致<strong>不保证</strong>未采样区间相同。",
+        "<strong>命令面板</strong>：<code>Ctrl+Shift+P</code> 或 <code>Ctrl+K</code> 打开，直接输命令名（如「俯视」）、算法 id 或文件路径。<code>Tab</code> 切到「编排」把当前输入交给 Agent。命令面板只是第三入口，原有 Ribbon 按钮与快捷键都还在。",
+        "<strong>结论怎么读</strong>：结论只有 合格 / 不合格 / 已出结果 三种；「已出结果」一定带原因（无 GT 通道 / 缺少判定指标 / 未配置验收规则）。测量类在未配置名义尺寸与公差、或基元分割未配验收规则时，只给测量值、不给合格判定，这是预期行为。鼠标停在结论徽标上可看到判定依据（家族 + 指标阈值 + 阈值来源）。",
+        "<strong>Agent（批处理编排）</strong>：默认不在界面上，由命令面板「编排」模式唤起。它做的事是<strong>生成方案 → 等你批准 → 写文件级产物（预设 / 样本目录 / 报告目录）并用 <code>pcdv_cli</code> 回放</strong>；Plan 模式只读（列算法、查 run、读指标、读报告），不写任何文件。写操作前会逐项列出文件与参数变更，需点「批准」才落盘，产物与审计记录都写在 <code>out/</code> 下。它不会替你拖动视口或改当前选中。",
+    ]))
     g.append(E.h2(6, "常见问题"))
     g.append(E.callout("界面问题排查", E.ul([
         "<strong>拖入文件或「--open=」没反应？</strong> 检查文件格式是否受支持（PCD / PLY / XYZ / CSV 点云；PNG / TIFF / RAW 深度图），Console 会给出解析失败原因。",
         "<strong>点了执行但按钮/指标没变化？</strong> 先确认左侧已选中输入实体，且未处于执行中（同一时间只允许一个任务，运行中再点会被拒绝并提示）。",
         "<strong>自然语言没反应？</strong> 看状态栏是否出现「示例：…」提示——这表示未匹配到任何意图键；换用上表示例短句，或直接点击 Ribbon 按钮。",
-        "<strong>Esc 没中止？</strong> Esc 只作用于当前算法页签的执行中任务；若当前在文件页签不会触发中止。",
+        "<strong>Esc 没中止？</strong> Esc 只作用于当前算法页签的执行中任务；若当前在文件页签不会触发中止。命令面板打开时 Esc 先关面板，不触发中止。",
+        "<strong>结论显示「已出结果」而不是「合格/不合格」？</strong> 说明这次没有判定依据：看结论旁的原因行——无 GT 通道、缺少判定指标（例如尚未配置 <code>nominal_x/y/z</code>）、或未配置验收规则。补齐参数或绑定 GT 后重跑即可获得判定。",
+        "<strong>运行对比里的 Δ 标了「参考」？</strong> 一侧是报告值（如耗时）、一侧结论是「已出结果」、或两侧输入/算法不同，此时差值不构成判据，界面只展示数值差。",
         "<strong>界面部分文字发虚或配色不符预期？</strong> 主题由 <code>app/design_tokens.json</code> 生成，确认 <code>out/bin</code> 旁资源与构建一致；重新执行完整构建（<code>scripts/build.sh --clean</code>）可排除资源版本不一致。",
     ]), "warn"))
     pages.append((f"modules/{SLUG}/guide.html", E.module_page(

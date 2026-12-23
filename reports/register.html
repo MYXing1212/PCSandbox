@@ -147,14 +147,14 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 <body>
 <header class="topbar"><div class="wrap">
   <a class="brand" href="index.html">鉴云 CloudSentry<small>功能测试报告</small></a>
-  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a class="active" href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
+  <nav class="nav"><a href="index.html">总览</a><a href="data-io.html">数据接入</a><a href="viewport.html">视口渲染</a><a href="denoise.html">去噪</a><a class="active" href="register.html">配准</a><a href="defect.html">缺陷检测</a><a href="measure.html">测量</a><a href="shell.html">外壳交互</a><a href="eval.html">评测指标</a><a href="runs.html">运行记录</a><a href="bugs-uiux.html">缺陷与改进</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero">
   <h1>点云配准</h1>
   <p>GeoTransformer+ICP / ICP / quality-eval，对照 GT 变换核验 RRE / RTE</p>
   <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 4/4 PASS</span><span class="badge info">截图 4/4 校验通过</span></div>
-  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-17 14:56:26</b></span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-23 22:50:34</b></span></div>
 </div>
 <section class="section">
   <h2>测试方法</h2>
@@ -184,7 +184,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>配准结果与 GT 精度核验</h2>
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th>算法</th><th>后端</th><th class="num">rmse (mm)</th><th class="num">overlap</th><th class="num">quality_score</th><th class="num">inlier_rmse (mm)</th><th class="num">RRE (°)</th><th class="num">RTE (mm)</th><th class="num">算法耗时</th><th class="num">端到端</th><th>判定</th></tr></thead>
-    <tbody><tr><td>GeoTransformer + ICP<br><code>register.geotrans-icp</code></td><td>ort</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0331</td><td class='num'>0.0004</td><td class='num'>390</td><td class='num'>528</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>ICP（经典基线）<br><code>register.icp</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>158</td><td class='num'>308</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>配准质量评估 quality-eval<br><code>register.quality-eval</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>0.9897</td><td class='num'>0.0516</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>162</td><td class='num'>311</td><td><span class="badge ok">rmse 合格</span></td></tr></tbody>
+    <tbody><tr><td>GeoTransformer + ICP<br><code>register.geotrans-icp</code></td><td>ort</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0331</td><td class='num'>0.0004</td><td class='num'>402</td><td class='num'>535</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>ICP（经典基线）<br><code>register.icp</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>—</td><td class='num'>—</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>161</td><td class='num'>283</td><td><span class="badge ok">rmse 合格</span></td></tr><tr><td>配准质量评估 quality-eval<br><code>register.quality-eval</code></td><td>classic</td><td class='num'>0.0516</td><td class='num'>1</td><td class='num'>0.9897</td><td class='num'>0.0516</td><td class='num'>0.0375</td><td class='num'>0.0004</td><td class='num'>165</td><td class='num'>292</td><td><span class="badge ok">rmse 合格</span></td></tr></tbody>
   </table></div>
   <p class="muted">rmse 阈值：5 mm（指标面板 pass 判定）。RRE / RTE 为报告生成器对照 GT 变换离线计算，非算法自报。</p>
   <div class="callout ok"><b>结论：</b>4/4 用例通过。两条配准链路在含噪、含 18% 遮挡的钣金支架上均恢复到亚 0.1° / 亚 0.001 mm：GeoTransformer+ICP RRE=0.0331°、RTE=0.0004 mm；ICP RRE=0.0375°、RTE=0.0004 mm；rmse 0.0516 mm 远低于 5 mm 阈值；quality-eval 给出 quality_score=0.9897。</div>
@@ -199,7 +199,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>用例执行结果（4 项）</h2>
   <div class="tbl-wrap"><table class="tbl">
 <thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
-<tbody><tr><td class='num'>1</td><td><code>algo.geotrans_icp</code></td><td>GeoTransformer 深度配准 + ICP 精配</td><td><span class="badge ok">PASS</span></td><td>耗时 528 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）</td></tr><tr><td class='num'>2</td><td><code>algo.icp</code></td><td>ICP 精配（经典基线，单位变换起配）</td><td><span class="badge ok">PASS</span></td><td>耗时 308 ms · 结果 9793 点</td></tr><tr><td class='num'>3</td><td><code>register.gt_guard</code></td><td>目标云 intensity 标量场不被误判为 GT 变换（无 rre/rte 伪指标）</td><td><span class="badge ok">PASS</span></td><td>指标仅 rmse/overlap/elapsed_ms，无伪 RRE/RTE</td></tr><tr><td class='num'>4</td><td><code>algo.quality_eval</code></td><td>配准质量评估（quality-eval）</td><td><span class="badge ok">PASS</span></td><td>耗时 311 ms · 结果 9793 点</td></tr></tbody></table></div>
+<tbody><tr><td class='num'>1</td><td><code>algo.geotrans_icp</code></td><td>GeoTransformer 深度配准 + ICP 精配</td><td><span class="badge ok">PASS</span></td><td>耗时 535 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）</td></tr><tr><td class='num'>2</td><td><code>algo.icp</code></td><td>ICP 精配（经典基线，单位变换起配）</td><td><span class="badge ok">PASS</span></td><td>耗时 283 ms · 结果 9793 点</td></tr><tr><td class='num'>3</td><td><code>register.gt_guard</code></td><td>目标云 intensity 标量场不被误判为 GT 变换（无 rre/rte 伪指标）</td><td><span class="badge ok">PASS</span></td><td>指标仅 rmse/overlap/elapsed_ms，无伪 RRE/RTE</td></tr><tr><td class='num'>4</td><td><code>algo.quality_eval</code></td><td>配准质量评估（quality-eval）</td><td><span class="badge ok">PASS</span></td><td>耗时 292 ms · 结果 9793 点</td></tr></tbody></table></div>
 </section>
 
 <section class="section">
@@ -237,8 +237,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-17 14:56:26 · 探针结果 2026-12-17T14:47:10 ·
-  代码版本 <code>d09a57f（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
+  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>

@@ -664,6 +664,36 @@
       "value": "44px",
       "type": "dimension",
       "description": "最小点击区域（WCAG 2.5.5，桌面按钮可达性下限）"
+    },
+    "runHistoryPanelHeight": {
+      "value": "320px",
+      "type": "dimension",
+      "description": "运行历史 Dock（独立底部 Dock，默认隐藏）展开高度"
+    },
+    "agentPanelHeight": {
+      "value": "320px",
+      "type": "dimension",
+      "description": "Agent Dock 展开高度（迭代 5）"
+    },
+    "compareDialogWidth": {
+      "value": "720px",
+      "type": "dimension",
+      "description": "运行对比对话框宽度"
+    },
+    "compareDialogHeight": {
+      "value": "480px",
+      "type": "dimension",
+      "description": "运行对比对话框高度"
+    },
+    "commandPaletteWidth": {
+      "value": "560px",
+      "type": "dimension",
+      "description": "命令面板宽度（Ctrl+K）"
+    },
+    "commandPaletteMaxRows": {
+      "value": 8,
+      "type": "number",
+      "description": "命令面板最多可见行数（计数，不写 8px）"
     }
   },
   "motion": {

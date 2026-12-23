@@ -22,11 +22,12 @@ from __future__ import annotations
 
 import csv
 import datetime as _dt
+import hashlib
 import json
 import math
 import subprocess
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +59,8 @@ NAV = [
     ("defect.html", "缺陷检测"),
     ("measure.html", "测量"),
     ("shell.html", "外壳交互"),
+    ("eval.html", "评测指标"),
+    ("runs.html", "运行记录"),
     ("bugs-uiux.html", "缺陷与改进"),
 ]
 
@@ -245,6 +248,7 @@ def load_all():
     compute_defect_evals()
     compute_register_evals()
     compute_measure_evals()
+    load_eval_and_runs()
 
 
 def _quantile(vals, q):
@@ -1513,6 +1517,613 @@ def build_shell():
 
 
 # ----------------------------------------------------------------------------
+# 评测指标页与运行记录页（v1.3 迭代 3）
+# ----------------------------------------------------------------------------
+EVAL = {}
+EVAL_CMD = "python tools/reportgen/eval_metrics.py"
+RUNS = []
+RUNS_DIR = ROOT / "out" / "runs"
+
+_STRIP_KEYS = {"timestamp", "device", "device_text", "run_id", "session_id"}
+_UNKNOWN_REASON_TEXT = {
+    "no_gt": "家族需要 GT，本次未提供",
+    "no_acceptance": "家族无验收规则（如基元分割）",
+    "missing_metric": "metrics 缺少 required 键",
+    "no_threshold": "required 指标未配置阈值",
+    "non_finite": "指标值非有限数",
+}
+_SOURCE_LABEL = {"ui": "桌面端推理", "probe": "自检探针", "batch": "CLI 批处理", "mcp": "MCP 工具调用"}
+_CATEGORY_TEXT = {"hithit": "两者均命中", "hitmiss": "A 命中 / B 漏检",
+                  "misshit": "A 漏检 / B 命中", "missmiss": "两者均未命中"}
+
+
+def load_eval_and_runs():
+    """读取 reports/eval.json（缺失时尝试自动重算）与 out/runs 索引。"""
+    global EVAL, RUNS
+    EVAL = {}
+    p = OUT / "eval.json"
+    if not p.exists():
+        try:
+            subprocess.run([sys.executable, str(ROOT / "tools" / "reportgen" / "eval_metrics.py")],
+                           cwd=str(ROOT), check=True, capture_output=True)
+        except Exception:
+            pass
+    if p.exists():
+        try:
+            EVAL = read_json(p)
+        except Exception:
+            EVAL = {}
+
+    RUNS = []
+    idx = RUNS_DIR / "index.jsonl"
+    if not idx.exists():
+        return
+    for line in idx.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except Exception:
+            continue
+        rj = {}
+        rp = RUNS_DIR / str(row.get("run_id", "")) / "run.json"
+        if rp.exists():
+            try:
+                rj = read_json(rp)
+            except Exception:
+                rj = {}
+        row["_run"] = rj
+        RUNS.append(row)
+
+
+def _is_stripped_key(k) -> bool:
+    return isinstance(k, str) and (k.endswith("_ms") or k in _STRIP_KEYS)
+
+
+def _strip_volatile(v):
+    """剔除耗时/易变项：*_ms 键、timestamp/device/device_text/run_id/session_id。"""
+    if isinstance(v, dict):
+        return {k: _strip_volatile(x) for k, x in v.items() if not _is_stripped_key(k)}
+    if isinstance(v, list):
+        out = []
+        for el in v:
+            if isinstance(el, dict):
+                mk = el.get("key")
+                if isinstance(mk, str) and _is_stripped_key(mk):
+                    continue
+                out.append(_strip_volatile(el))
+            else:
+                out.append(_strip_volatile(el))
+        return out
+    return v
+
+
+def _qnormalize(v):
+    """贴近 QJsonDocument 的数字序列化：整数值的 float 写作整数。"""
+    if isinstance(v, dict):
+        return {k: _qnormalize(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_qnormalize(x) for x in v]
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return v
+
+
+def run_digest(row):
+    """按 RunStore::canonicalDigest 口径重算运行摘要，返回 (digest, strict)。"""
+    rj = row.get("_run") or {}
+    if not rj:
+        return "", False
+    inputs = rj.get("inputs") or []
+    strict = bool(inputs) and all(i.get("hash_mode") == "full" for i in inputs)
+    metrics = rj.get("metrics") if isinstance(rj.get("metrics"), dict) else {}
+    obj = {
+        "algo_id": rj.get("algo_id", ""),
+        "backend": rj.get("backend", ""),
+        "params_expanded": (rj.get("params") or {}).get("expanded") or {},
+        "inputs": [i.get("hash", "") for i in inputs],
+        "metrics": _strip_volatile(metrics),
+    }
+    payload = json.dumps(_qnormalize(obj), ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest(), strict
+
+
+def _verdict_badge(v):
+    if v == "pass":
+        return '<span class="badge ok">合格</span>'
+    if v == "fail":
+        return '<span class="badge fail">不合格</span>'
+    if v == "unknown":
+        return '<span class="badge warn">已出结果</span>'
+    return '<span class="badge muted">—</span>'
+
+
+def _main_metric(row):
+    flat = row.get("metrics_flat") or {}
+    if not isinstance(flat, dict) or not flat:
+        return "—"
+    rule = (((row.get("_run") or {}).get("verdict") or {}).get("rule") or {})
+    keys = list(rule.get("required") or [])
+    for k in keys + list(flat.keys()):
+        v = flat.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return f"{k}={fnum(v, 4)}"
+    return "—"
+
+
+def _pr_svg(item):
+    curve = item.get("curve") or []
+    W, H = 300, 200
+    L, R, T, B = 40, 12, 12, 30
+    pw, ph = W - L - R, H - T - B
+
+    def sx(r):
+        return L + max(0.0, min(1.0, float(r))) * pw
+
+    def sy(p):
+        return T + (1.0 - max(0.0, min(1.0, float(p)))) * ph
+
+    parts = []
+    for t in (0.0, 0.5, 1.0):
+        gx, gy = sx(t), sy(t)
+        parts.append(f'<line x1="{gx:.1f}" y1="{T}" x2="{gx:.1f}" y2="{T + ph}" stroke="var(--line)" stroke-width="1"/>')
+        parts.append(f'<line x1="{L}" y1="{gy:.1f}" x2="{L + pw}" y2="{gy:.1f}" stroke="var(--line)" stroke-width="1"/>')
+        parts.append(f'<text x="{gx:.1f}" y="{T + ph + 14}" font-size="9" fill="var(--muted)" text-anchor="middle">{t:g}</text>')
+        parts.append(f'<text x="{L - 5}" y="{gy + 3:.1f}" font-size="9" fill="var(--muted)" text-anchor="end">{t:g}</text>')
+    parts.append(f'<line x1="{L}" y1="{T + ph}" x2="{L + pw}" y2="{T + ph}" stroke="#9fb3c4" stroke-width="1"/>')
+    parts.append(f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T + ph}" stroke="#9fb3c4" stroke-width="1"/>')
+    pos, n = item.get("gt_positive") or 0, item.get("points") or 0
+    if n and pos:
+        yb = sy(pos / n)
+        parts.append(f'<line x1="{L}" y1="{yb:.1f}" x2="{L + pw}" y2="{yb:.1f}" stroke="#c98a12" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/>')
+    pts = " ".join(f"{sx(r):.1f},{sy(p):.1f}" for r, p in curve)
+    if pts:
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>')
+    parts.append(f'<text x="{L + pw / 2:.1f}" y="{H - 3}" font-size="9.5" fill="var(--muted)" text-anchor="middle">召回率 Recall</text>')
+    parts.append(f'<text x="11" y="{T + ph / 2:.1f}" font-size="9.5" fill="var(--muted)" text-anchor="middle" '
+                 f'transform="rotate(-90 11 {T + ph / 2:.1f})">精确率 Precision</text>')
+    return f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="PR 曲线">' + "".join(parts) + "</svg>"
+
+
+def _pr_card(item):
+    name = item.get("algo", item.get("key", ""))
+    pos, n = item.get("gt_positive") or 0, item.get("points") or 0
+    rate = (pos / n) if n else None
+    return (
+        f'<div class="stat"><div class="k">{esc(name)}</div>'
+        + _pr_svg(item)
+        + f'<div class="s">AP {fnum(item.get("pr_auc"), 3)} · AUROC {fnum(item.get("auroc"), 4)} · '
+          f'正类率 {pct(rate, 2)}（{fnum(pos)}/{fnum(n)} 点，虚线）</div></div>'
+    )
+
+
+def _confusion_table(m):
+    names = m.get("class_names") or [str(l) for l in (m.get("labels") or [])]
+    mat = m.get("matrix") or []
+    head = "".join(f'<th class="num">预测 {esc(n)}</th>' for n in names)
+    rows = []
+    for i, name in enumerate(names):
+        cells = []
+        for j in range(len(names)):
+            v = mat[i][j] if i < len(mat) and j < len(mat[i]) else 0
+            if i == j:
+                cls = "ok-t" if v else "muted"
+            else:
+                cls = "bad-t" if v else "muted"
+            cells.append(f'<td class="num {cls}">{fnum(v)}</td>')
+        rows.append(f'<tr><th>真值 {esc(name)}</th>{"".join(cells)}</tr>')
+    return (f'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>真值 \\ 预测</th>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
+
+
+def build_eval():
+    th = EVAL.get("thresholds", {}) or {}
+    binary = EVAL.get("binary", []) or []
+    multi = EVAL.get("multiclass", []) or []
+    inst = EVAL.get("instances", []) or []
+    cmp_ = EVAL.get("compare", {}) or {}
+    exported = EVAL.get("exported", {}) or {}
+
+    if not binary and not multi and not inst:
+        body = f"""<div class="hero"><h1>评测指标与口径</h1><p>尚未生成评测结果：请先运行 <code>{esc(EVAL_CMD)}</code> 再重跑报告。</p></div>
+<section class="section"><h2>如何生成</h2>
+<pre><code>{esc(EVAL_CMD)}
+python tools/reportgen/build_reports.py</code></pre>
+<div class="callout warn"><b>缺少评测数据：</b><code>reports/eval.json</code> 不存在或为空，逐点二值 / 混淆矩阵 / PR 曲线 / 实例级匹配均无法生成。</div></section>"""
+        return page("评测指标", "eval.html", body)
+
+    best = max((b for b in binary if isinstance(b.get("f1"), (int, float))),
+               key=lambda b: b.get("f1") or 0.0, default=None)
+    best_auc = max((b for b in binary if isinstance(b.get("auroc"), (int, float))),
+                   key=lambda b: b.get("auroc") or 0.0, default=None)
+    hit_algs = [i for i in inst if (i.get("tp") or 0) > 0]
+    cats = cmp_.get("categories", {}) or {}
+
+    hero_chips = (f'<span class="badge info">逐点二值 {len(binary)} 组</span>'
+                  f'<span class="badge info">多类混淆矩阵 {len(multi)} 组</span>'
+                  f'<span class="badge info">实例级 {len(inst)} 组</span>')
+    if cmp_:
+        hero_chips += badge(bool(cats.get("cross_check_ok")), "六分类交叉核对通过", "六分类计数不一致")
+
+    body = f"""<div class="hero">
+  <h1>评测指标与口径</h1>
+  <p>把「逐点判对多少」拆成可复算的分项指标：二值 P/R/F1 与 AUROC/PR 曲线、多类混淆矩阵与每类 P/R/F1、体素聚类 + 贪心 IoU 的实例级指标、两算法逐 GT 实例的六分类交叉核对（借鉴 FiftyOne 的分项评测视图）。</p>
+  <div class="chips">{hero_chips}</div>
+  <div class="meta"><span>评测数据 <b>reports/eval.json</b></span><span>生成时间 <b>{esc(str(EVAL.get("generated_at", "—")))}</b></span><span>口径脚本 <b>tools/reportgen/eval_metrics.py</b></span></div>
+</div>
+
+<section class="section">
+  <h2>评测口径</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>口径项</th><th>取值</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>正类判定</td><td><code>{esc(str(th.get("positive_rule", "—")))}</code></td><td>逐点预测 <code>pred_*.csv</code> 的 score 与 GT 标签按同一规则二值化（背景 = 0）</td></tr>
+      <tr><td>实例聚类体素</td><td class="num">{fnum(th.get("voxel_mm"))} mm</td><td>同类别正类点按体素 26 邻域连通分量聚类（并查集）</td></tr>
+      <tr><td>实例最小点数</td><td class="num">{fnum(th.get("min_points"))}</td><td>点数少于此值的聚类块丢弃，不计入预测实例</td></tr>
+      <tr><td>实例匹配 IoU 阈值</td><td class="num">{fnum(th.get("instance_iou"))}</td><td>贪心按 IoU 降序一对一匹配，同类别且 IoU ≥ 阈值记 TP</td></tr>
+      <tr><td>六分类幅度阈值</td><td class="num">{fnum(th.get("hithit_eps"))}</td><td>两者均命中时，IoU 差超过该值记为 A 明显更优 / B 明显更优</td></tr>
+    </tbody></table></div>
+  <ol class="method">
+    <li><b>逐点二值：</b>TP / FP / FN / TN 直接计数得 Precision、Recall、F1；另按预测分数排序计算 AUROC 与 PR-AUC（AP，曲线按召回率升序采样）。</li>
+    <li><b>多类：</b>仅输出类别号的算法可计算 3×3 混淆矩阵（背景 / 凹坑 / 划痕）；类别体系不一致的算法（如 PointNet++ 输出 0/3/4）只做二值口径，表内已注明。</li>
+    <li><b>实例级：</b>GT 实例来自 <code>samples/industrial/ground_truth.json</code> 的缺陷连通域，预测实例来自预测点聚类；逐一贪心匹配后统计 TP / FP / FN、Precision / Recall / F1 与平均匹配 IoU。</li>
+    <li><b>六分类：</b>同一数据集上两算法对每个 GT 实例「是否覆盖」的交叉核对（掩码级 IoU ≥ 阈值即命中），四类之和 = GT 实例数时 <code>cross_check_ok</code> 为真。</li>
+  </ol>
+</section>
+
+<section class="section">
+  <h2>逐点二值评测（{len(binary)} 组）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th>数据集 / 预测文件</th><th class="num">点数</th><th class="num">GT 正类 / 预测正类</th>
+      <th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th class="num">TN</th>
+      <th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">AUROC</th><th class="num">PR-AUC</th></tr></thead>
+    <tbody>{''.join(_binary_row(b) for b in binary)}</tbody>
+  </table></div>
+  <div class="callout"><b>观察：</b>{_best_note(best, best_auc)} 其余异常 / 实例 / 多模态算法在当前权重或基线下 F1 很低：它们的分数主要用来「排序」，AUROC 明显高于 F1 说明存在可用阈值区间，但默认阈值未校准。</div>
+</section>
+
+<section class="section">
+  <h2>多类混淆矩阵与每类指标（{len(multi)} 组）</h2>
+  {''.join(_multiclass_block(m) for m in multi) if multi else '<div class="callout warn">暂无多类输出算法（仅输出类别号的算法可计算混淆矩阵）。</div>'}
+  <div class="callout"><b>口径：</b>矩阵行 = GT 标签、列 = 预测标签；对角为分类正确（绿），非对角非零为混淆（红）；每类 Precision / Recall / F1 由矩阵按「一类对其余」直接推出。当前仅曲面残差基元基线同时输出类别号。</div>
+</section>
+
+<section class="section">
+  <h2>PR 曲线与排序能力</h2>
+  <p class="lead">横轴召回率、纵轴精确率；虚线为该数据集正类占比（随机基线）。曲线越靠右上越好，AP 为曲线下面积。</p>
+  <div class="grid g3">{''.join(_pr_card(b) for b in binary if b.get("curve"))}</div>
+</section>
+
+<section class="section">
+  <h2>实例级指标（{len(inst)} 组）</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法</th><th class="num">GT 实例</th><th class="num">预测实例</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th>
+      <th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">平均匹配 IoU</th></tr></thead>
+    <tbody>{''.join(_instance_row(i) for i in inst)}</tbody>
+  </table></div>
+  <div class="callout"><b>观察：</b>体素边长 {fnum(th.get("voxel_mm"))} mm、最小点数 {fnum(th.get("min_points"))}、匹配 IoU 阈值 {fnum(th.get("instance_iou"))}。{_instance_note(hit_algs, inst)}</div>
+</section>
+
+<section class="section">
+  <h2>六分类对比：{esc(cmp_.get("a_name", "A"))} vs {esc(cmp_.get("b_name", "B"))}</h2>
+  <div class="chips">
+    <span class="badge ok">两者均命中 {fnum(cats.get("hithit", 0))}</span>
+    <span class="badge warn">A 命中 / B 漏检 {fnum(cats.get("hitmiss", 0))}</span>
+    <span class="badge warn">A 漏检 / B 命中 {fnum(cats.get("misshit", 0))}</span>
+    <span class="badge fail">两者均未命中 {fnum(cats.get("missmiss", 0))}</span>
+    <span class="badge info">GT 实例 {fnum(cats.get("total", 0))}</span>
+    {badge(bool(cats.get("cross_check_ok")), "四类之和 = GT 实例数", "四类计数与 GT 不一致")}
+  </div>
+  <div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
+    <thead><tr><th>GT 实例</th><th>标签</th><th class="num">点数</th>
+      <th class="num">IoU（{esc(cmp_.get("a_name", "A"))}）</th><th class="num">IoU（{esc(cmp_.get("b_name", "B"))}）</th><th>归类</th></tr></thead>
+    <tbody>{''.join(_compare_row(r, cmp_) for r in (cmp_.get("rows") or []))}</tbody>
+  </table></div>
+  <div class="callout"><b>口径区分：</b>六分类用「算法正类掩码 vs 单个 GT 实例」的 IoU 判定是否覆盖到该缺陷区域（掩码级）；上面的实例级表用「聚类块 vs GT 实例」贪心匹配（块级）。两者结论可能不同：掩码能盖住缺陷不代表算法给出了独立实例块。</div>
+</section>
+
+<section class="section">
+  <h2>实例级导出（instances.jsonl）</h2>
+  <p class="lead">每组算法导出一份 <code>reports/raw/instances_&lt;key&gt;.jsonl</code>，schema <code>pcdv.instances/1</code>，每行一个实例：<code>{{instance_id, pred_id, iou, match(tp|fp|fn), label, source(gt|pred|human)}}</code>；与 <code>RunStore::writeInstances</code> 同字段，可供外部脚本或后续人工标注联动读取。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>算法 key</th><th>导出文件</th><th class="num">行数</th></tr></thead>
+    <tbody>{_exported_rows(exported)}</tbody>
+  </table></div>
+  {_exported_sample(exported)}
+</section>
+"""
+    return page("评测指标", "eval.html", body)
+
+
+def _binary_row(b):
+    f1 = b.get("f1")
+    f1_cls = "ok-t" if (isinstance(f1, (int, float)) and f1 >= 0.5) else ("muted" if not f1 else "")
+    name = esc(b.get("algo", b.get("key", "")))
+    note = b.get("note") or ""
+    if note:
+        name += f'<div class="muted" style="font-size:11.5px;font-weight:400">{esc(note)}</div>'
+    return (
+        f"<tr><td>{name}<br><code>{esc(b.get('algo_id', ''))}</code></td>"
+        f"<td>{esc(b.get('dataset', ''))}<br><span class='muted' style='font-size:11.5px'>{esc(b.get('pred_file', ''))}</span></td>"
+        f"<td class='num'>{fnum(b.get('points'))}</td>"
+        f"<td class='num'>{fnum(b.get('gt_positive'))} / {fnum(b.get('pred_positive'))}</td>"
+        f"<td class='num'>{fnum(b.get('tp'))}</td><td class='num'>{fnum(b.get('fp'))}</td>"
+        f"<td class='num'>{fnum(b.get('fn'))}</td><td class='num'>{fnum(b.get('tn'))}</td>"
+        f"<td class='num'>{fnum(b.get('precision'), 3)}</td><td class='num'>{fnum(b.get('recall'), 3)}</td>"
+        f"<td class='num {f1_cls}'>{fnum(f1, 3)}</td>"
+        f"<td class='num'>{fnum(b.get('auroc'), 4)}</td><td class='num'>{fnum(b.get('pr_auc'), 4)}</td></tr>"
+    )
+
+
+def _best_note(best, best_auc):
+    parts = []
+    if best:
+        parts.append(f"逐点 F1 最高为 <b>{esc(best.get('algo', best.get('key', '')))}</b>"
+                     f"（F1 {fnum(best.get('f1'), 3)}、P {fnum(best.get('precision'), 3)}、"
+                     f"R {fnum(best.get('recall'), 3)}、AUROC {fnum(best.get('auroc'), 4)}）")
+    if best_auc:
+        parts.append(f"排序能力 AUROC 最高为 <b>{esc(best_auc.get('algo', best_auc.get('key', '')))}</b>"
+                     f"（{fnum(best_auc.get('auroc'), 4)}，AP {fnum(best_auc.get('pr_auc'), 4)}）")
+    return "；".join(parts) + "。" if parts else ""
+
+
+def _multiclass_block(m):
+    rows = []
+    for pc in m.get("per_class", []):
+        f1 = pc.get("f1")
+        f1_cls = "ok-t" if (isinstance(f1, (int, float)) and f1 >= 0.5) else ("muted" if not f1 else "")
+        rows.append(
+            f"<tr><td><b>{esc(pc.get('name', ''))}</b> <span class='muted'>（类别 {pc.get('class_id')}）</span></td>"
+            f"<td class='num'>{fnum(pc.get('support'))}</td><td class='num'>{fnum(pc.get('tp'))}</td>"
+            f"<td class='num'>{fnum(pc.get('fp'))}</td><td class='num'>{fnum(pc.get('fn'))}</td>"
+            f"<td class='num'>{fnum(pc.get('precision'), 3)}</td><td class='num'>{fnum(pc.get('recall'), 3)}</td>"
+            f"<td class='num {f1_cls}'>{fnum(f1, 3)}</td></tr>"
+        )
+    return (
+        f"<h3>{esc(m.get('algo', ''))} "
+        f"<span class='muted' style='font-weight:400;font-size:12.5px'>{esc(m.get('algo_id', ''))} · {esc(m.get('dataset', ''))}</span></h3>"
+        + _confusion_table(m)
+        + f"<div class='tbl-wrap' style='margin-top:10px'><table class='tbl'>"
+          f"<thead><tr><th>类别</th><th class='num'>支持数（GT 点数）</th><th class='num'>TP</th><th class='num'>FP</th>"
+          f"<th class='num'>FN</th><th class='num'>Precision</th><th class='num'>Recall</th><th class='num'>F1</th></tr></thead>"
+          f"<tbody>{''.join(rows)}</tbody></table></div>"
+    )
+
+
+def _instance_row(it):
+    f1, miou = it.get("f1"), it.get("mean_iou")
+    f1_cls = "num ok-t" if (isinstance(f1, (int, float)) and f1 > 0) else "num muted"
+    miou_cls = "num ok-t" if (isinstance(miou, (int, float)) and miou >= 0.3) else ("num muted" if miou is None else "num")
+    return (
+        f"<tr><td>{esc(it.get('algo', it.get('key', '')))}<br><code>{esc(it.get('key', ''))}</code></td>"
+        f"<td class='num'>{fnum(it.get('gt_instances'))}</td><td class='num'>{fnum(it.get('pred_instances'))}</td>"
+        f"<td class='num'>{fnum(it.get('tp'))}</td><td class='num'>{fnum(it.get('fp'))}</td>"
+        f"<td class='num'>{fnum(it.get('fn'))}</td>"
+        f"<td class='num'>{fnum(it.get('precision'), 3)}</td><td class='num'>{fnum(it.get('recall'), 3)}</td>"
+        f"<td class='{f1_cls}'>{fnum(f1, 3)}</td><td class='{miou_cls}'>{fnum(miou, 3)}</td></tr>"
+    )
+
+
+def _instance_note(hit_algs, inst):
+    if not inst:
+        return "暂无实例级评测数据。"
+    gt_n = inst[0].get("gt_instances")
+    if not hit_algs:
+        return "当前没有任何算法匹配到 GT 实例：预测正类点虽存在，但聚类块与 GT 实例 IoU 均低于阈值，需调整聚类尺度或最小点数。"
+    names = "、".join(esc(i.get("algo", i.get("key", ""))) for i in hit_algs)
+    tp = sum(i.get("tp") or 0 for i in hit_algs)
+    return (f"当前有 <b>{names}</b> 命中 GT 实例（TP {fnum(tp)} / GT {fnum(gt_n)}），"
+            f"但预测实例数明显多于 GT（误检块多），其余算法全部漏检；实例级后处理（聚类尺度 / 最小点数 / 类别约束）是下一轮可优化点。")
+
+
+def _compare_row(r, cmp_):
+    cat = r.get("category", "")
+    cls = "ok-t" if cat == "hithit" else ("bad-t" if cat == "missmiss" else "warn-t")
+    return (
+        f"<tr><td><code>{esc(r.get('gt_instance', ''))}</code></td><td>{esc(r.get('label', ''))}</td>"
+        f"<td class='num'>{fnum(r.get('points'))}</td>"
+        f"<td class='num'>{fnum(r.get('iou_a'), 4)}</td><td class='num'>{fnum(r.get('iou_b'), 4)}</td>"
+        f"<td class='{cls}'>{esc(_CATEGORY_TEXT.get(cat, cat))}</td></tr>"
+    )
+
+
+def _exported_rows(exported):
+    rows = []
+    for key, path in exported.items():
+        fp = ROOT / path
+        cnt = 0
+        if fp.exists():
+            cnt = sum(1 for ln in fp.read_text(encoding="utf-8").splitlines() if ln.strip())
+        rows.append(f"<tr><td><code>{esc(key)}</code></td><td><code>{esc(path)}</code></td>"
+                    f"<td class='num'>{cnt}</td></tr>")
+    return "".join(rows)
+
+
+def _exported_sample(exported):
+    path = exported.get("surface_residual")
+    if not path:
+        return ""
+    fp = ROOT / path
+    if not fp.exists():
+        return ""
+    head = [ln for ln in fp.read_text(encoding="utf-8").splitlines() if ln.strip()][:4]
+    if not head:
+        return ""
+    return ("<details><summary>示例：instances_surface_residual.jsonl 前 4 行</summary>"
+            f"<pre><code>{esc(chr(10).join(head))}</code></pre></details>")
+
+
+def build_runs():
+    total = len(RUNS)
+    by_source = Counter(r.get("source") or "—" for r in RUNS)
+    by_status = Counter(r.get("status") or "—" for r in RUNS)
+    by_verdict = Counter((r.get("verdict") or "—") for r in RUNS)
+    reasons = Counter((r.get("unknown_reason") or "—") for r in RUNS if r.get("verdict") == "unknown")
+    n_pass = by_verdict.get("pass", 0)
+    n_fail = by_verdict.get("fail", 0)
+    n_unknown = by_verdict.get("unknown", 0)
+    n_sess = len({r.get("session_id") for r in RUNS if r.get("session_id")})
+    n_algo = len({r.get("algo_id") for r in RUNS if r.get("algo_id")})
+
+    if total == 0:
+        body = f"""<div class="hero"><h1>运行记录与可复现性</h1><p>尚未发现运行工单。</p></div>
+<section class="section"><h2>如何生成</h2>
+<pre><code>{esc(ENV_CMD)}
+./out/bin/pcdv_cli.exe run --algo register.geotrans-icp --input samples/industrial/register_bracket_src.xyz --secondary samples/industrial/register_bracket_ref.xyz --json
+./out/bin/pcdv_cli.exe runs --limit 10 --json</code></pre>
+<div class="callout warn"><b>缺少运行记录：</b><code>out/runs/index.jsonl</code> 不存在或为空；在桌面端执行一次推理或运行上面的 CLI 命令即可落盘。</div></section>"""
+        return page("运行记录", "runs.html", body)
+
+    # 重复运行分组（同算法 + 同后端 + 同展开参数 + 同输入哈希）
+    groups = defaultdict(list)
+    for r in RUNS:
+        rj = r.get("_run") or {}
+        if not rj or r.get("status") != "succeeded":
+            continue
+        pe = (rj.get("params") or {}).get("expanded") or {}
+        key = (rj.get("algo_id", ""), rj.get("backend", ""),
+               json.dumps(pe, sort_keys=True, ensure_ascii=False),
+               tuple(str(i.get("hash", "")) for i in (rj.get("inputs") or [])))
+        groups[key].append(r)
+    multi_runs = {k: v for k, v in groups.items() if len(v) >= 2}
+    n_strict = n_sampled = n_diff = 0
+    grows = []
+    for key, rows in sorted(multi_runs.items(), key=lambda kv: (-len(kv[1]), kv[0][0])):
+        pairs = [run_digest(r) for r in rows]
+        digests = [d for d, _ in pairs if d]
+        strict_all = all(s for _, s in pairs) and len(pairs) == len(rows)
+        if digests and len(set(digests)) == 1:
+            if strict_all:
+                badge_html = '<span class="badge ok">结果一致（严格）</span>'
+                n_strict += 1
+            else:
+                badge_html = '<span class="badge warn">结果一致（抽样）</span>'
+                n_sampled += 1
+        else:
+            badge_html = '<span class="badge fail">不同</span>'
+            n_diff += 1
+        rj0 = rows[0].get("_run") or {}
+        ins = rj0.get("inputs") or []
+        in_name = esc(ins[0].get("name", "")) if ins else "—"
+        if len(ins) > 1:
+            in_name += " + " + esc(ins[1].get("name", ""))
+        dig_txt = "、".join(f"<code>{esc(d[:12])}</code>" for d in sorted(set(digests))[:2]) or "—"
+        ids = "、".join(f"<code>{esc(str(r.get('run_id', ''))[-4:])}</code>" for r in rows[:3])
+        if len(rows) > 3:
+            ids += f" 等 {len(rows)} 条"
+        grows.append(
+            f"<tr><td>{esc(key[0])}</td><td>{esc(key[1])}</td><td>{in_name}</td>"
+            f"<td class='num'>{len(rows)}</td><td>{dig_txt}</td><td>{badge_html}</td>"
+            f"<td>{ids}</td></tr>"
+        )
+    if multi_runs:
+        g_note = (f"共 {len(multi_runs)} 组重复运行（同算法 + 同参数 + 同输入哈希）："
+                  f"结果一致（严格）<b>{n_strict}</b> 组、结果一致（抽样）<b>{n_sampled}</b> 组、不同 <b>{n_diff}</b> 组。")
+    else:
+        g_note = "当前尚无重复运行分组——对同一算法/参数/输入再跑一次，即可在此核对确定性。"
+
+    srows = []
+    for k in ("ui", "probe", "batch", "mcp"):
+        srows.append(f"<tr><td><code>{esc(k)}</code></td><td>{esc(_SOURCE_LABEL.get(k, '—'))}</td>"
+                     f"<td class='num'>{by_source.get(k, 0)}</td></tr>")
+    rrows = []
+    for k in ("no_gt", "no_acceptance", "missing_metric", "no_threshold", "non_finite"):
+        rrows.append(f"<tr><td><code>{esc(k)}</code></td><td>{esc(_UNKNOWN_REASON_TEXT.get(k, ''))}</td>"
+                     f"<td class='num'>{reasons.get(k, 0)}</td></tr>")
+
+    show = sorted(RUNS, key=lambda r: (r.get("created_at") or "", r.get("run_id") or ""), reverse=True)[:40]
+    run_rows = []
+    for r in show:
+        rj = r.get("_run") or {}
+        status = r.get("status") or "—"
+        if status == "failed":
+            err = rj.get("error") or "failed"
+            metric_cell = f'<span class="warn-t">{esc(err)}</span>'
+            metric_td = f"<td style='min-width:230px'>{metric_cell}</td>"
+        else:
+            metric_cell = esc(_main_metric(r))
+            metric_td = f"<td class='nw'>{metric_cell}</td>"
+        ts = str(r.get("created_at") or "").replace("T", " ")
+        run_rows.append(
+            f"<tr><td class='nw'>{esc(ts)}</td><td class='nw'><code>{esc(r.get('run_id', ''))}</code></td>"
+            f"<td>{esc(r.get('source') or '—')}</td><td class='nw'>{esc(r.get('algo_id') or '—')}</td>"
+            f"<td>{esc(r.get('backend') or '—')}</td><td class='nw'>{esc(r.get('input') or '—')}</td>"
+            f"<td class='nw'>{esc(status)}</td><td class='nw'>{_verdict_badge(r.get('verdict'))}</td>"
+            f"<td class='nw'>{esc(r.get('unknown_reason') or '—')}</td>{metric_td}"
+            f"<td class='num'>{fnum(r.get('duration_ms'))}</td></tr>"
+        )
+    shown_note = "" if len(RUNS) <= 40 else f"（共 {len(RUNS)} 条，按时间倒序展示最近 {len(show)} 条）"
+
+    body = f"""<div class="hero">
+  <h1>运行记录与可复现性</h1>
+  <p>每次推理落成一张工单（run.json：参数、输入哈希、指标、结论、耗时），再由 append-only 的 index.jsonl 汇总：可追溯、可统计、可按 canonicalDigest 复算对比。借鉴 Rerun 的「记录 — 回放」思路，落到算法验证场景。</p>
+  <div class="chips">
+    <span class="badge info">运行 {total} 条</span>
+    <span class="badge ok">成功 {by_status.get('succeeded', 0)}</span>
+    <span class="badge fail">失败 {by_status.get('failed', 0)}</span>
+    <span class="badge info">会话 {n_sess} 个</span>
+    <span class="badge info">算法覆盖 {n_algo} 个</span>
+  </div>
+  <div class="meta"><span>数据源 <b>out/runs/index.jsonl</b></span><span>工单目录 <b>out/runs/&lt;run_id&gt;/run.json</b></span><span>生成时间 <b>{REPORT_TIME}</b></span></div>
+</div>
+
+<section class="section">
+  <h2>记录模型与口径</h2>
+  <ol class="method">
+    <li><b>工单字段：</b><code>run.json</code>（schema <code>pcdv.run/1</code>）必含 <code>run_id</code>、<code>session_id</code>、<code>created_at</code>、<code>source</code>（ui / probe / batch / mcp）、<code>algo_id</code>、<code>backend</code>、<code>status</code>（succeeded / failed / aborted）、<code>duration_ms</code>、<code>params</code>、<code>inputs</code>（名称 / 点数 / hash / hash_mode）、<code>metrics</code>、<code>verdict</code>、<code>artifacts</code>、<code>error</code>。</li>
+    <li><b>索引与锁：</b><code>index.jsonl</code> 每行一条摘要（run_id + session_id + 状态 + 结论 + 主指标），追加写由 <code>out/runs/.lock</code> 串行化；本页读取索引并按 run_id 回补 run.json 明细。</li>
+    <li><b>结论口径：</b><code>evalVerdict</code> 消费 manifest 家族验收规则给三态——合格（required 指标全部在阈值内）、不合格（任一越界）、已出结果（无法判定，附 <code>unknown_reason</code>）；失败 / 中止记录不出结论（—），失败原因写在 <code>error</code>。</li>
+    <li><b>可复现对比：</b>取 <code>algo_id + backend + params.expanded + inputs[].hash + metrics</code>（剔除 <code>*_ms</code>、<code>timestamp</code>、<code>device</code>、<code>device_text</code>、<code>run_id</code>、<code>session_id</code>）的 SHA-256 得 canonicalDigest：摘要相等且输入均为全量哈希记「结果一致（严格）」，相等但含抽样哈希记「结果一致（抽样）」，不等记「不同」。</li>
+  </ol>
+  <pre><code>{esc(ENV_CMD)}
+./out/bin/pcdv_cli.exe run --algo register.geotrans-icp --input samples/industrial/register_bracket_src.xyz --secondary samples/industrial/register_bracket_ref.xyz --json
+./out/bin/pcdv_cli.exe runs --limit 10 --json</code></pre>
+</section>
+
+<section class="section">
+  <h2>分布统计</h2>
+  <div class="grid g4">
+    <div class="stat"><div class="k">运行总数</div><div class="v">{total}</div><div class="s">覆盖 {n_algo} 个算法 · {n_sess} 个会话</div></div>
+    <div class="stat"><div class="k">结论：合格</div><div class="v">{n_pass}</div><div class="s">required 指标全部在阈值内</div></div>
+    <div class="stat"><div class="k">结论：不合格</div><div class="v">{n_fail}</div><div class="s">至少一项 required 越界</div></div>
+    <div class="stat"><div class="k">结论：已出结果</div><div class="v">{n_unknown}</div><div class="s">无法判定（unknown）</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div><h3 style="margin-top:4px">来源分布</h3><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>source</th><th>含义</th><th class="num">条数</th></tr></thead>
+      <tbody>{''.join(srows)}</tbody></table></div></div>
+    <div><h3 style="margin-top:4px">unknown_reason 分布（结论为「已出结果」的 {n_unknown} 条）</h3><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>unknown_reason</th><th>含义</th><th class="num">条数</th></tr></thead>
+      <tbody>{''.join(rrows)}</tbody></table></div></div>
+  </div>
+  <div class="callout"><b>说明：</b>unknown_reason 按固定优先级 <code>no_acceptance → no_gt → missing_metric → no_threshold → non_finite</code> 取值；GT 家族（缺陷 / 去噪）未提供 GT 时直接记 <code>no_gt</code>，不再走 missing_metric。</div>
+</section>
+
+<section class="section">
+  <h2>确定性核对：重复运行 digest 三态（{len(multi_runs)} 组）</h2>
+  <p class="lead">按 <code>algo_id + backend + 展开参数 + 输入哈希</code> 分组，组内 2 次及以上运行按 canonicalDigest 比对；banner 显示的是组内每个 run 的复算 digest 前 12 位。</p>
+  {('<div class="tbl-wrap"><table class="tbl"><thead><tr><th>算法</th><th>后端</th><th>输入</th><th class="num">组内运行数</th><th>canonicalDigest</th><th>一致性</th><th>涉及运行（run_id 尾号）</th></tr></thead><tbody>' + ''.join(grows) + '</tbody></table></div>') if grows else ''}
+  <div class="callout"><b>结论：</b>{g_note}</div>
+</section>
+
+<section class="section">
+  <h2>运行列表 {shown_note}</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>时间</th><th>run_id</th><th>来源</th><th>算法</th><th>后端</th><th>输入</th>
+      <th>状态</th><th>结论</th><th>unknown_reason</th><th>主指标 / 错误</th><th class="num">耗时 ms</th></tr></thead>
+    <tbody>{''.join(run_rows)}</tbody>
+  </table></div>
+  <div class="callout"><b>读法：</b>结论三态词表与桌面端运行历史一致（合格 / 不合格 / 已出结果），失败或中止为 —；主指标优先取验收规则 <code>required</code> 列表里的第一个指标（无则取 metrics_flat 第一个数值）；失败行的「主指标 / 错误」列直接显示 <code>error</code>（例如参数校验失败的越界提示）。</div>
+</section>
+"""
+    return page("运行记录", "runs.html", body)
+
+
+# ----------------------------------------------------------------------------
 # 缺陷修复 / UIUX 改进记录
 # ----------------------------------------------------------------------------
 FIXED = [
@@ -1714,7 +2325,7 @@ def build_bugs():
     body = f"""<div class="hero">
   <h1>缺陷修复与 UIUX 改进记录</h1>
   <p>测试过程中发现的 bug 与体验问题即时记录、即时修复；已修复项给出前后对比与回归证据，未完成项列出影响、建议与证据，供后续迭代逐项关闭。</p>
-  <div class="chips"><span class="badge ok">累计已修复 {len(FIXED)} 项</span><span class="badge warn">待改进 {sum(1 for p in PENDING if p['status'] == '待处理')} 项</span><span class="badge muted">待确认 {sum(1 for p in PENDING if p['status'] != '待处理')} 项</span><span class="badge info">回归基线：{PROBE['pass']}/{PROBE['total']} 用例 + 46/46 单测</span></div>
+  <div class="chips"><span class="badge ok">累计已修复 {len(FIXED)} 项</span><span class="badge warn">待改进 {sum(1 for p in PENDING if p['status'] == '待处理')} 项</span><span class="badge muted">待确认 {sum(1 for p in PENDING if p['status'] != '待处理')} 项</span><span class="badge info">回归基线：{PROBE['pass']}/{PROBE['total']} 用例 + 71/71 单测</span></div>
   <div class="meta"><span>记录时间 <b>{REPORT_TIME}</b></span><span>探针结果 <b>{esc(PROBE.get('generated_at', '—'))}</b></span></div>
 </div>
 
@@ -1734,7 +2345,7 @@ def build_bugs():
   <h2>三、回归守卫与复测入口</h2>
   <ul>
     <li><b>功能探针：</b><code>{esc(PROBE_CMD)}</code> → 当前 {PROBE['pass']}/{PROBE['total']} PASS，{len(SHOTS)} 张截图统一 2400×1440。</li>
-    <li><b>单元测试：</b><code>./out/bin/pcdv_tests.exe</code> → 46/46 PASS（含 Se3 旋转误差投影、<code>isRigidTransform4x4</code> 相关校验）。</li>
+    <li><b>单元测试：</b><code>./out/bin/pcdv_tests.exe</code> → 71/71 PASS（含 Se3 旋转误差投影、<code>isRigidTransform4x4</code> 相关校验；v1.3 迭代 1 新增 EvalVerdict 判定、RunStore 工单与 digest、Manifest 校验）。</li>
     <li><b>针对性守卫：</b><code>register.gt_guard</code>（无真 GT 时不得出现 rre/rte）、<code>layout.quad</code> / <code>layout.single</code>（校验布局枚举而非视口数量）。</li>
     <li><b>报告重建：</b>任何修复重新跑探针后执行 <code>{esc(REPORT_CMD)}</code>，本页与各模块报告、<code>iterations.json</code> 一并更新。</li>
   </ul>
@@ -1881,7 +2492,7 @@ def build_index():
 <section class="section">
   <h2>关键发现</h2>
   <ol class="method">
-    <li><b>用例：</b>{passed}/{total} 通过（7 模块，{n_shots} 张截图尺寸校验全部一致）；单元测试 46/46 PASS。</li>
+    <li><b>用例：</b>{passed}/{total} 通过（7 模块，{n_shots} 张截图尺寸校验全部一致）；单元测试 71/71 PASS。</li>
     <li><b>配准（修复后恢复精度）：</b>GeoTransformer+ICP 与 ICP 对 GT 的 RRE 分别为 {REGISTER['algo.geotrans_icp']['rre']:.4f}°、{REGISTER['algo.icp']['rre']:.4f}°，RTE {REGISTER['algo.geotrans_icp']['rte']:.4f} mm；rmse 0.0516 mm 远低于 5 mm 阈值；quality_score={REGISTER['algo.quality_eval']['quality_score']:.4f}。修复前 ICP 曾完全发散（rmse 1580.66 mm）。</li>
     <li><b>渲染：</b>修复 LUT 纹理上传/绑定、无标量结果着色、布局按钮禁用后，标量场 turbo、法线、法线线段、四视口与去噪结果均正常显示；{n_shots} 张截图统一 2400×1440。</li>
     <li><b>缺陷检测质量（分层：曲面残差基线达标，其余不达标）：</b>本轮上线<b>运行期 GT 通道</b>（BUG-22，缺陷/去噪可绑定 GT 标签实体，算法自报 P/R/F1/实例 IoU/AUROC）并新增<b>曲面残差基元基线</b>（defect.surface-residual）：二值 P=0.483 R=0.744 <b>F1=0.586</b>、实例 IoU=0.521、AUROC=0.783，凹坑 Recall=0.696、划痕 Recall=0.240（提升划痕召回是下一步重点）。其余算法仍不达标：PointNet++ 把 83.1% 点判为同一类（Precision 0.37%）；法向量异常 / 3D 异常 / 实例分割对 117 个 GT 缺陷点召回 0；多模态回退基线召回 89.2% 但精确率仅 1.44%（UX-01/06）；2 个回退算法已写入 <code>fallback=true</code> 并在面板显示“基线回退”徽标（BUG-16）。</li>
@@ -1901,7 +2512,7 @@ def build_index():
   </ol>
   <pre><code>{esc(ENV_CMD)}
 sh scripts/build.sh --clean        # 修改 .h 后需全量构建
-./out/bin/pcdv_tests.exe           # 单元测试 46/46 PASS
+./out/bin/pcdv_tests.exe           # 单元测试 71/71 PASS
 {esc(PROBE_CMD)}
 {esc(REPORT_CMD)}</code></pre>
   <p class="muted">运行 pcdv.exe 需先确保 PATH 含 Qt 6.5.3 msvc2019_64\bin 与 OpenCV 运行库，否则进程以退出码 127 结束。</p>
@@ -1993,6 +2604,8 @@ def main():
         "defect.html": build_defect(),
         "measure.html": build_measure(),
         "shell.html": build_shell(),
+        "eval.html": build_eval(),
+        "runs.html": build_runs(),
         "bugs-uiux.html": build_bugs(),
     }
     for name, html in pages.items():
@@ -2006,6 +2619,19 @@ def main():
     for mod, name, _ in MODULES:
         st = [s for s in STEPS if s["module"] == mod]
         print(f"  - {name}：{sum(1 for s in st if s['ok'])}/{len(st)} PASS")
+
+    ev = EVAL or {}
+    if ev:
+        cats = (ev.get("compare") or {}).get("categories") or {}
+        print(f"评测：二值 {len(ev.get('binary', []))} 组 · 多类 {len(ev.get('multiclass', []))} 组 · "
+              f"实例 {len(ev.get('instances', []))} 组 · 六分类交叉核对 "
+              f"{'通过' if cats.get('cross_check_ok') else '不通过'}"
+              f"（导出 {len(ev.get('exported', {}))} 份 instances_*.jsonl）")
+    else:
+        print("评测：reports/eval.json 缺失，eval.html 仅给出生成说明")
+    n_v = Counter((r.get("verdict") or "—") for r in RUNS)
+    print(f"运行记录：{len(RUNS)} 条（合格 {n_v.get('pass', 0)} / 不合格 {n_v.get('fail', 0)} / "
+          f"已出结果 {n_v.get('unknown', 0)} / 失败 {(Counter((r.get('status') or '—') for r in RUNS)).get('failed', 0)}）")
 
 
 if __name__ == "__main__":

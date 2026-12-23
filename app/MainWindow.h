@@ -26,6 +26,8 @@ class QTabWidget;
 
 namespace pcdv::app {
 class ViewportControlsWidget;
+class RunHistoryPanel;
+class CommandPalette;
 }
 
 namespace pcdv::app {
@@ -39,10 +41,18 @@ public:
     /** 命令行/最近文件/拖放共用入口：把路径直接交给文件页控制器导入。 */
     void importPath(const QString& path);
 
+    /** 运行历史 Dock（默认隐藏，独立底部 Dock；Ctrl+H / 文件页「记录」Panel 打开）。 */
+    void showRunHistory(bool show);
+    /** 命令面板（Ctrl+K / Ctrl+Shift+P）；探针与自动化可直接打开并注入查询。 */
+    void openCommandPalette();
+    RunHistoryPanel* runHistoryPanel() const { return m_runHistoryPanel; }
+    CommandPalette* commandPalette() const { return m_commandPalette; }
+
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
     void onTabChanged(int index);
@@ -68,6 +78,9 @@ private:
     QDockWidget* m_treeDock = nullptr;
     QDockWidget* m_propertiesDock = nullptr;
     QDockWidget* m_consoleDock = nullptr;
+    QDockWidget* m_runHistoryDock = nullptr;
+    RunHistoryPanel* m_runHistoryPanel = nullptr;
+    CommandPalette* m_commandPalette = nullptr;
     QStackedWidget* m_rightStack = nullptr;
     pcdv::render::ViewportLayoutWidget* m_views = nullptr;
     ViewportControlsWidget* m_viewportControls = nullptr;

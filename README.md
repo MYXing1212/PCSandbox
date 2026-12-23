@@ -37,7 +37,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **视口布局**：单视口 / 左右分屏 / 四视口，相机可链接（对比场景下两个视口同步转动）。
 - **拾取**：Alt+左键框选统计点数与包围盒，Ctrl+左键点选读取坐标。
 
-### 四个算法方向（共 17 个算法 id，统一 C ABI）
+### 四个算法方向（共 18 个算法 id，统一 C ABI）
 
 每个方向 = 1 个 DLL、多个算法，统一登记在 `ModelRegistry::validAlgoIds()`，共用同一套指标口径。深度学习算法无权重/后端不可用时按约定回退到确定性经典基线，并在 `log_text` 明示"已回退"。
 
@@ -54,6 +54,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 | | `defect.ptv3-seg` | PointTransformer V3 风格分割（DL，缺失回退法向异常） |
 | | `defect.anomaly-3d` | 3D 无监督异常检测（DL，缺失回退局部平面残差 + 分位数阈值） |
 | | `defect.normal-anomaly` | 局部曲率法向异常基线 |
+| | `defect.surface-residual` | 经典表面残差基线：共享基元（平面/圆柱/球）+ 外法向负残差凹陷 + 连通簇，区分凹坑/划痕（无 GT 时判定为 unknown/no_gt） |
 | | `defect.instance-seg` | 3D 实例分割（前景残差/标签 + 半径搜索 + 并查集连通分量） |
 | | `defect.multimodal-seg` | 多模态缺陷检测（点云曲率 + 深度图梯度融合；无深度图回退曲率基线） |
 | | `defect.text-prompt-seg` | 文本提示分割（关键词 → 目标类别 + 曲率阈值；空提示返回 INVALID_ARG） |
@@ -173,10 +174,18 @@ out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（20 项
 out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 16 张 UI 截图
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件（43 项：ABI/17 算法注册表/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
+out\bin\pcdv_tests.exe                                     :: gtest 套件（71 项：ABI/18 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
 ```
 
 `--uitest` 输出形如 `RESULT 20 PASS 0 FAIL`，退出码 0 表示全过。
+
+Python 侧自检与报告生成（Python 3 标准库，无需安装依赖）：
+
+```bash
+python tools/mcp/selftest.py          # MCP 端到端自检（48 项：工具清单/作业/只读/审计/埋点）
+python tools/agent/selftest.py        # Agent 自检（73 项：Plan 零写入/审批拒绝/检查点恢复/--json 退出码）
+python tools/reportgen/eval_metrics.py && python tools/reportgen/build_reports.py  # 重算评测并重建 11 页 HTML 报告
+```
 
 ### 6. 模型
 
@@ -185,6 +194,62 @@ out\bin\pcdv_tests.exe                                     :: gtest 套件（43 
 > **这些权重是用程序化合成数据训练/转换的，只证明"模型链路真跑通、指标可计算"，不代表工业件精度。** 上真实产线前必须用工业标注数据重训，并重新标定验收阈值。详见 `models/README.md`。
 
 指标阈值、类别表（`models/defect.classes.json`）、配准体素尺度（`models/register/voxel.json`）都是纯文本配置，可直接修改，无需重编。
+
+### 7. MCP 数据服务（MCP over stdio，Python 纯标准库）
+
+Python 3 客户端可通过 MCP（stdio JSON-RPC 2.0）查询算法清单、运行工单、判定与 digest、报告，并提交推理作业：
+
+```bash
+python tools/mcp/pcdv_mcp.py --read-only --caller cline    # 只读：写工具一律 -32012 并留审计
+python tools/mcp/pcdv_mcp.py --caller my-agent             # 可写：submit_run / build_reports / job(cancel)
+python tools/mcp/selftest.py                               # 端到端自检（48 项断言）
+```
+
+在 Cline / Claude Desktop 的 `mcpServers` 里加入（路径换成本机仓库位置）：
+
+```json
+{
+  "mcpServers": {
+    "pcdv-data": {
+      "command": "python",
+      "args": ["E:/Hexagon/ni_ai/tools/mcp/pcdv_mcp.py", "--read-only"],
+      "env": { "PCDV_MCP_CALLER": "cline", "PCDV_USER_ID": "engineer-a" }
+    }
+  }
+}
+```
+
+- 10 个工具：`list_algorithms` / `get_algorithm` / `list_runs` / `get_run` / `compare_runs` / `list_reports` / `read_report` / `submit_run` / `job` / `build_reports`（`run_algorithm` 为 `submit_run` 的兼容别名）。
+- `submit_run` 立即返回 `job_id`（异步），`job(action=poll|cancel)` 跟踪 / 取消；同一时刻只允许一个任务，冲突返回 `-32011 BUSY`。
+- 权限：`--read-only` 每次调用重校验；输入路径受 `--allow-root` 白名单约束（越界 `-32013`）；审计写 `out/audit/mcp-audit.jsonl`（只记文件名，不记绝对路径），埋点写 `out/telemetry/events.jsonl`（`mcp_tool_called` / `mcp_tool_denied`）。
+- `pcdv_cli.exe` 依赖 Qt 运行时：MCP 会自动从 `scripts/build.sh` 的 `QT=` 探测 `bin` 目录，也可用 `PCDV_QT_BIN` 或 `--qt-bin` 指定。
+- 完整工具契约、错误码与示例见 [`docs/mcp.md`](docs/mcp.md)。
+
+### 8. 确定性 Agent（Plan/Act + 审批 + 检查点 + 领域技能）
+
+`tools/agent/pcdv_agent.py` 是一个不调用大模型的本地 Agent：关键词 → 固定模板（run / compare / build_reports / status / discovery），所有工具调用经 MCP server，写操作先建检查点、先展示变更再等人工 `y/N`，`--json` 输出单份机器可读摘要与退出码（0 成功 / 2 用法 / 3 拒绝 / 4 步骤失败 / 5 检查点错误）。
+
+```bash
+python tools/agent/pcdv_agent.py --goal "跑一次缺陷检测" --plan-only --json   # Plan：只读零写入，写步骤只列计划
+python tools/agent/pcdv_agent.py --goal "跑一次缺陷检测"                      # Act：打印变更清单，等 y/N 审批
+python tools/agent/pcdv_agent.py --goal "跑一次缺陷检测" --yes --json         # Act 自动批准（CI）；输出 run_id / verdict / unknown_reason
+python tools/agent/pcdv_agent.py --goal "对比最近两次运行" --json             # 只读：equivalence=strict/sampled/different
+python tools/agent/pcdv_agent.py --goal "重建报告" --yes --json               # 写：检查点 cp-01 备份 19 个报告文件后重建 11 页
+python tools/agent/pcdv_agent.py --restore cp-01 --json                       # 恢复检查点：回灌文件（sha256 校验）+ 拨回 run 指针；日志只追加
+```
+
+| 模板 | 触发关键词（优先级自上而下） | 步骤 | 写步骤 |
+| --- | --- | --- | --- |
+| `compare` | 对比 / 比较 / compare / diff | `list_runs` → `compare_runs` | 无 |
+| `build_reports` | 报告/report + 重建/生成/刷新/更新 | `list_reports` → `build_reports` | `build_reports` |
+| `run` | 跑 / 执行 / 推理 / 检测 / run / submit | `list_algorithms` → `get_algorithm` → `submit_run` → `job poll` → `get_run` | `submit_run` |
+| `status` | 历史 / 状态 / 最近 / 列表 / 查看 | `list_runs` → `list_reports` | 无 |
+| `discovery` | 其它 | `list_algorithms(query)` → `list_runs` | 无 |
+
+- Plan 模式 MCP 以 `--read-only` 启动；Act 写步骤先建 `out/agent/<session>/checkpoints/cp-XX.json`（备份 `reports/*.html`、`eval.json`、`iterations.json`、`raw/instances_*.jsonl`），打印变更清单，空输入/非 y 一律拒绝（exit 3，无新增 run/job）。
+- 会话日志 `out/agent/<session>/transcript.jsonl`（只追加）与 `state.json`（`current_run_id` 指针）；埋点 `agent_session_started` / `approval_shown` / `approval_approved` / `approval_rejected` / `checkpoint_restored` 写 `out/telemetry/events.jsonl`，不含绝对路径。
+- 领域技能（Markdown 流程，不含代码）：`skills/defect-eval/SKILL.md`（缺陷评测）、`skills/param-sweep/SKILL.md`（参数扫描）、`skills/failure-review/SKILL.md`（失败实例回流）。
+- 完整参数、摘要字段、退出码与恢复语义见 [`docs/agent.md`](docs/agent.md)，技能索引见 [`skills/README.md`](skills/README.md)。
 
 ---
 
@@ -202,7 +267,8 @@ models/       模型仓库（manifest + 轻量 ONNX）
 samples/      示例点云
 tests/        gtest 套件
 docs/         产品/架构/规格文档与 ADR
-tools/        依赖拉取脚本
+skills/       领域技能说明（defect-eval / param-sweep / failure-review）
+tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数据服务与自检、agent 确定性 Agent（Plan/Act + 审批 + 检查点）、synth 样例合成
 3rdparty/     eigen / glm / spdlog / rapidjson / SARibbon
 ```
 
@@ -220,6 +286,9 @@ tools/        依赖拉取脚本
 | `docs/UIUX.md` | 设计系统、交互表、页面布局 |
 | `docs/api/ALGO_SDK.md` | 算法 DLL 的 ABI 与调用约定 |
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
+| `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
+| `docs/agent.md` | 确定性 Agent：Plan/Act 路由模板、审批语义、检查点与恢复、摘要字段与退出码、埋点、自检 73 项 |
+| `skills/README.md` | 领域技能（缺陷评测 defect-eval / 参数扫描 param-sweep / 失败实例回流 failure-review）索引与约定 |
 | `docs/decisions/` | 架构决策记录（ADR）与未决项登记册 |
 | `models/README.md` | 模型清单、权重来源与校验方式 |
 

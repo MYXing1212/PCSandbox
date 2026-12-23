@@ -70,5 +70,41 @@
   "git": "d09a57f*",
   "report_time": "2026-12-17 14:56:26",
   "note": "探针结果更新，重新生成全部模块报告"
+ },
+ {
+  "probe_time": "2026-12-23T22:19:12",
+  "pass": 56,
+  "total": 56,
+  "screenshots": 28,
+  "git": "3668cd7*",
+  "report_time": "2026-12-23 22:19:48",
+  "note": "探针结果更新，重新生成全部模块报告"
+ },
+ {
+  "probe_time": "2026-12-23T22:25:52",
+  "pass": 60,
+  "total": 60,
+  "screenshots": 31,
+  "git": "3668cd7*",
+  "report_time": "2026-12-23 22:26:09",
+  "note": "探针结果更新，重新生成全部模块报告"
+ },
+ {
+  "probe_time": "2026-12-23T22:33:16",
+  "pass": 60,
+  "total": 60,
+  "screenshots": 31,
+  "git": "3668cd7*",
+  "report_time": "2026-12-23 22:33:20",
+  "note": "v1.3 迭代 3：评测指标页（逐点/多类/PR/实例/六分类）与运行记录页（run.json + canonicalDigest 三态）接入报告"
+ },
+ {
+  "probe_time": "2026-12-23T22:50:31",
+  "pass": 60,
+  "total": 60,
+  "screenshots": 31,
+  "git": "3668cd7*",
+  "report_time": "2026-12-23 22:50:34",
+  "note": "v1.3 迭代 5：确定性 Agent（Plan/Act + 审批 + 检查点恢复 + --json 摘要）、skills 领域技能（defect-eval/param-sweep/failure-review）、docs/agent.md 与 73 项 Agent 自检"
  }
 ]
