@@ -473,6 +473,42 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 
 ---
 
+## 9.2 点云测量「特征识别」与特征列表（2026-12-24 迭代 5）
+
+> 目标：在工业点云软件常见「特征树 + 属性/详情 + 选中高亮」范式上，把自动特征抽取与逆向建模做成测量页签的一等交互；**不新增 SVG**（仍只用既有 Lucide 图标），不引入新颜色 Token。
+
+**Ribbon「点云测量」页签（保持 6 个 Panel）**
+
+| Panel | 按钮（icon） | 说明 |
+|---|---|---|
+| 算法选择 | 算法下拉 + 算法说明（`wand-sparkles`） | 不变 |
+| **特征识别** | 特征抽取（`scan-search`）/ 逆向建模（`box`）/ 特征列表（`list-tree`，可勾选）/ 导出 STEP（`upload`） | 4 个 medium action，2×2 排布；「特征抽取」「逆向建模」一键切算法并执行；「特征列表」与右侧 Dock 显示态双向同步；「导出 STEP」无结果时给状态栏提示 |
+| 参数配置 / 推理后端 / 执行 | 不变（唯一 accent 主按钮仍是「测量推理」） | — |
+| 评估与输出 | 评估指标 / 导出测量报告（`file-text`） | 原「测量输出」Panel 并入此处，保证 Page 签 Panel 数 ≤6 |
+
+**特征列表 Dock（`featureListDock`，右栏下半区，默认隐藏）**
+
+- 位置：`splitDockWidget(propertiesDock, featureListDock, Qt::Vertical)`，宽度与属性栏同为 `property-panel-width`（320）；**不叠视口、不与底部 Console 争宽**。特征结果产生后自动显示并调整上下比例（下栏约 45%，260–400px 夹紧）。
+- 结构（自上而下）：摘要（可换行，`fg-2`，可选中复制）→ 4 列表格（`特征`：`平面 #1`/`圆孔 #7`；`尺寸`：紧凑关键尺寸；`点`；`置信`：两位小数）→ 详情条（完整几何/点数/残差 RMS 与最大/置信/DL 一致率；未选中显示交互提示）→ 右上角「清除高亮」（`octagon-x`，未选中禁用）。
+- 状态：空态（尚无特征抽取结果，明确写下一步操作）/ 有数据（摘要 + 表格）/ 选中（当前行 + 详情条 + 清除可用）/ 低置信（`confidence < 0.5` 仅把数值染 `warn`，不加边框、不铺底）/ 实体删除（自动清空并提示重新抽取）。
+- 交互：单选行 → 视口高亮该特征 label；再点「清除高亮」或清除选中 → 恢复。悬停任意列显示完整详情 Tooltip。
+- 禁止：假数据占位、表格横向撑破 320 栏（`QSizePolicy::Ignored` + 列省略）、在视口上方悬浮遮挡。
+
+**视口特征高亮（着色器统一通道）**
+
+- `RenderObject::highlightLabel`（0=关闭）驱动 `points.frag` 的 `u_highlightLabel` / `u_highlightColor`（颜色取渲染调色板 `selection`=`--selection-solid`，不硬编码）。
+- 命中点：向强调色混合 62% + 提亮 16%，`alpha=1`；其余点：压向中灰暗部并 `alpha×0.38`。规则在任意着色模式（分类/标量/强度/RGB）之上生效。
+- 特征抽取/逆向建模结果默认 `Classify + Qualitative8` 并**关闭缺陷脉冲**（标签覆盖 ~80% 点，脉冲会把整片点云糊成 NG 色）；其余带标签的测量/缺陷结果行为不变。
+- 状态栏文案：「已高亮特征标签 #N（其余点压暗，「清除高亮」恢复）」「已清除特征高亮」；长文案 `QLabel` 改为 `QSizePolicy::Ignored` + Tooltip 全量文本，不得把主窗口顶宽（实测曾被长摘要从 1600 撑到 1935 逻辑像素）。
+
+**无头验收断言（`--uitest`，迭代 5 新增 3 项）**
+
+1. 特征列表 Dock 结构：停靠存在、4 列、空态文案非空、默认隐藏；
+2. 特征 Ribbon 动作：4/4 命中且可用、特征列表开关可勾选并与 Dock 可见性双向联动；
+3. 表解析（合成 metrics）：类型/几何文本/标签、摘要（构成/归属/均置信/DL/边界补全）、选中详情与清除恢复。
+
+---
+
 ## 10. 组件状态基线（QSS 落地检查表）
 
 每个交互控件至少覆盖：default / hover / pressed / focus / disabled / loading / error。
@@ -534,5 +570,7 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 | 2026-12-23 | 新增运行历史 / 对比 / 命令面板 / Agent 面板的图标语义口径 | §9.1 图标语义清单未含这些入口 | 本轮新增 UI **零新增 SVG**（探针断言图标库恰好 official=42 / extended=4），只复用既有 7 个语义名：`history`（运行历史）、`chart-no-axes-combined`（运行对比 / 趋势）、`list-tree`（命令面板 / 实例列表）、`play`（执行 / 进行中）、`circle-check`（通过）、`circle-x`（失败 / 误报）、`octagon-x`（漏检 / 中止）；对比视图的**「结果一致」徽标三态**：结果一致（严格）= `circle-check`、结果一致（抽样）= `history`、不同 = `circle-x`，tooltip 固定「抽样一致不保证未采样区间相同；需要对 ≤2M 点云全量哈希才能严格一致」（文案不用「等价」） | §9.1、§6.1、§6.5 |
 
 | 2026-12-23 | 运行历史 Dock 与表结构定稿（架构拍板） | 曾考虑 `tabifyDockWidget(consoleDock, runHistoryDock)` 合并页签；历史表 6 列无 run 级结论 | 运行历史为**独立底部 Dock、默认隐藏**（不与 Console 合并；Console objectName/折叠高度/`Ctrl+\`` 行为零改动）；历史表 **7 列**：时间/算法/后端/输入/状态/**结论**/主指标，列 id 固定 `col_*`，结论列词表与 §6.5.0 同源（`合格/不合格/已出结果`，`status != succeeded` 显示 `—`）；新增 6 个布局 token（`layout.runHistoryPanelHeight / agentPanelHeight / compareDialogWidth / compareDialogHeight / commandPaletteWidth / commandPaletteMaxRows`，最后一个为**计数**不是 px），四处镜像同改；`runHistoryDock`/`agentDock` 子树禁用 `floatTool`/`segmented` 作 objectName | §6.1、§6.5.0、§13 |
+
+| 2026-12-24 | 测量页签「特征自动识别抽取 / 逆向建模」UI（迭代 5） | 测量页签 6 Panel（算法选择/测量输出/参数配置/推理后端/执行/评估），无特征列表；渲染无实例高亮通道 | 新增 §9.2：测量页签保持 6 Panel，新增「特征识别」Panel（特征抽取 / 逆向建模 / 特征列表 / 导出 STEP，复用 `scan-search/box/list-tree/upload`，零新增 SVG），原「测量输出」并入「评估与输出」；右侧新增「特征列表」Dock（上下分栏、4 列 + 详情条 + 空态 + 清除高亮），选中行经 `highlightLabel` 着色器通道高亮对应特征、其余点压暗；长状态栏文案不再撑宽窗口 | §9.2、§6.1、§6.5、§13 |
 
 **下游同步状态（已闭环）**：后端枚举与 `backend_status()` 接口已由架构在 ARCHITECTURE.md v1.2 §5.2/§5.5 + ADR-020 确认落地；Lucide 扩展图标 QRC 归属已在架构 §2.4 补齐。UIUX 本轮已按架构标识统一口径，Phase 1 一致性检查对齐完成，无遗留待确认项。

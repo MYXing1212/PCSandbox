@@ -367,6 +367,58 @@ def _qnormalize(v):
     return v
 
 
+def _qt_number(v) -> str:
+    """Qt6 QJsonDocument 数字序列化：最短十进制表示；定/科学计数取较短者（相等用定式）。"""
+    from decimal import Decimal
+    if v != v or v in (float("inf"), float("-inf")):
+        return "null"
+    if v == 0:
+        return "0"
+    neg = v < 0
+    d = Decimal(repr(abs(v)))
+    _, digits, exp = d.as_tuple()
+    digits = list(digits)
+    while len(digits) > 1 and digits[-1] == 0:
+        digits.pop()
+        exp += 1
+    ds = "".join(str(x) for x in digits)
+    nd = len(ds)
+    if exp >= 0:
+        fixed = ds + "0" * exp
+    else:
+        k = -exp
+        if nd > k:
+            fixed = ds[: nd - k] + "." + ds[nd - k:]
+        else:
+            fixed = "0." + "0" * (k - nd) + ds
+    e = exp + nd - 1
+    mant = ds[0] if nd == 1 else ds[0] + "." + ds[1:]
+    sci = mant + "e" + ("+" if e >= 0 else "-") + str(abs(e)).zfill(2)
+    out = fixed if len(fixed) <= len(sci) else sci
+    return ("-" if neg else "") + out
+
+
+def _qt_dumps(v) -> str:
+    """与 QJsonDocument::toJson(Compact) 逐字节一致的 JSON 序列化（键按 Unicode 排序）。"""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return _qt_number(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, list):
+        return "[" + ",".join(_qt_dumps(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(
+            json.dumps(str(k), ensure_ascii=False) + ":" + _qt_dumps(v[k])
+            for k in sorted(v.keys())) + "}"
+    return json.dumps(v, ensure_ascii=False)
+
+
 def run_digest(run: dict):
     """返回 (digest, strict, hash_modes)；与 RunStore::canonicalDigest 逐字节一致（selftest 交叉核对）。"""
     inputs = run.get("inputs") or []
@@ -379,8 +431,7 @@ def run_digest(run: dict):
         "inputs": [i.get("hash", "") for i in inputs],
         "metrics": _strip_volatile(metrics),
     }
-    payload = json.dumps(_qnormalize(obj), ensure_ascii=False, sort_keys=True,
-                         separators=(",", ":")).encode("utf-8")
+    payload = _qt_dumps(_qnormalize(obj)).encode("utf-8")
     return hashlib.sha256(payload).hexdigest(), strict, [i.get("hash_mode", "") for i in inputs]
 
 

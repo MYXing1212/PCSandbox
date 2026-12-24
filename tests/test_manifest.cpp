@@ -46,7 +46,7 @@ QJsonObject loadRepoManifest() {
 
 TEST(ManifestTest, CoversExactlyDllAlgoIds) {
     const QStringList ids = dllAlgoIds();
-    ASSERT_EQ(ids.size(), 18);
+    ASSERT_EQ(ids.size(), 20);
     const QJsonObject m = loadRepoManifest();
     QString err;
     EXPECT_TRUE(Manifest::validate(m, ids, &err)) << err.toStdString();

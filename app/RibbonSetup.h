@@ -47,6 +47,7 @@ public:
     QButtonGroup* viewportLayoutGroup() const { return m_viewportLayoutGroup; }
     QSlider* lodBudgetSlider() const { return m_lodSlider; }
     QSpinBox* lodBudgetSpin() const { return m_lodSpin; }
+    QSlider* rgbGainSlider() const { return m_rgbGainSlider; }
     QList<BackendSelector*> backendSelectors() const { return m_backendSelectors; }
     /** 文件页签「智能助手」自然语言指令输入框（MainWindow 接线到 CommandIntent）。 */
     QLineEdit* commandEdit() const { return m_commandEdit; }
@@ -98,6 +99,7 @@ private:
     QButtonGroup* m_viewportLayoutGroup = nullptr;
     QSlider* m_lodSlider = nullptr;
     QSpinBox* m_lodSpin = nullptr;
+    QSlider* m_rgbGainSlider = nullptr;
     QLineEdit* m_commandEdit = nullptr;
 };
 

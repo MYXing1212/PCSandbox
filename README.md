@@ -23,7 +23,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 | 能力 | 说明 |
 | --- | --- |
-| 点云导入 | PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 `#` 注释、表头、空格/TAB/逗号分隔）、OBJ（顶点 + 可选顶点色）、STL（二进制/ASCII，三角顶点去重）；LAS / LAZ / E57 需安装 Open3D |
+| 点云导入 | PLY / PCD（自研读写器）、TXT / ASC / XYZ（ASCII，支持 `#` / `//` 注释、表头列映射如 `x y z intensity r g b`、空格/TAB/逗号分隔；XYZ+RGB 支持表头列、末尾 3 列 0–255 字节色与 0..1 浮点色自动识别）、OBJ（顶点 + 可选顶点色）、STL（二进制/ASCII，三角顶点去重）；LAS / LAZ / E57 需安装 Open3D |
 | 深度图导入 | 16bit / 8bit 单通道 PNG / TIFF（OpenCV 可选依赖，缺失时明确提示）；同名 `.json` sidecar 提供 `scale/offset` 标定；选中后在视口二维显示（Viridis 伪彩 / 灰度可切换，带原始值色标与标定信息），属性面板显示尺寸、位深、原始值域与物理深度范围；支持拖放与最近文件 |
 | 导出 | 点云 PLY / PCD，指标 CSV（追加行，便于多次实验汇总） |
 | 数据组织 | 数据树按来源/结果分组，属性面板显示点数/尺寸、来源路径、标量场统计（深度图显示尺寸/位深/值域/标定）；支持拖放导入 |
@@ -32,12 +32,12 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 - **自研 OpenGL 渲染**：八叉树 LOD + VBO/SSBO 分块上传，点预算可调（1–8M），百万级点云可交互。
 - **相机**：左键旋转、中键平移、滚轮缩放；六视图 + 等轴测 + 贴合包围盒（F 键）、网格/坐标轴开关（G 键）。
-- **着色**：顶点 RGB、法线着色、标量场 LUT（viridis / turbo / coolwarm / 灰度）、强度灰度、类别着色；视口右缘色标条与激活标量场联动。
-- **渲染控制**：点大小 1–8 px 实时生效、法线线段可视化、视口背景双档。
+- **着色**：顶点 RGB（含亮度增益）、法线着色、标量场 LUT（viridis / turbo / coolwarm / 灰度）、强度灰度、类别着色；视口右缘色标条与激活标量场联动；测量特征实例可选中高亮（命中点提亮强调色、其余点压暗）。
+- **渲染控制**：「视图与显示」停靠在左侧数据树下方（不遮挡 3D 视口）：视图预设、着色、色带、点大小 1–8 px 实时生效、RGB 增益 0.25–4.00×、法线线段可视化、LOD 点预算、视口背景双档；文件页签「视图面板」可一键收起侧栏换全宽视口。
 - **视口布局**：单视口 / 左右分屏 / 四视口，相机可链接（对比场景下两个视口同步转动）。
 - **拾取**：Alt+左键框选统计点数与包围盒，Ctrl+左键点选读取坐标。
 
-### 四个算法方向（共 18 个算法 id，统一 C ABI）
+### 四个算法方向（共 20 个算法 id，统一 C ABI）
 
 每个方向 = 1 个 DLL、多个算法，统一登记在 `ModelRegistry::validAlgoIds()`，共用同一套指标口径。深度学习算法无权重/后端不可用时按约定回退到确定性经典基线，并在 `log_text` 明示"已回退"。
 
@@ -59,9 +59,13 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 | | `defect.multimodal-seg` | 多模态缺陷检测（点云曲率 + 深度图梯度融合；无深度图回退曲率基线） |
 | | `defect.text-prompt-seg` | 文本提示分割（关键词 → 目标类别 + 曲率阈值；空提示返回 INVALID_ARG） |
 | 点云测量（`pcdv_measure`） | `measure.primitive-seg` | 基元分割：RANSAC 平面 + 最小二乘球拟合，逐点基元标签与残差 |
-| | `measure.dimensions` | 尺寸测量：PCA 主轴定向包围盒、AABB 三向尺寸、厚度、平面度 |
+| | `measure.dimensions` | 尺寸测量：PCA 主轴定向包围盒、AABB 三向尺寸、厚度、平面度（含名义尺寸/公差判定） |
+| | `measure.feature-extract` | **特征自动识别抽取**：平面 / 圆柱 / 圆孔 / 球面实例 + 逐点标签/残差 + 置信度；叠加 DL 局部形状先验（ONNX，5 类，PCA 规范坐标 + 二次增强 [K=48,9]）做置信度有界调制与边界点补全，模型/后端不可用自动回退纯经典 |
+| | `measure.reverse-model` | **OCCT 逆向建模与 STEP 导出**：由识别特征构造 BRep 面片 → 缝合/实体化 → STEP（AP214IS/MM）→ 三角化面积加权采样预览点云（可选依赖 OCCT 7.9，缺库时明确回退） |
 
-缺陷结果按类别着色，缺陷点红色脉冲高亮（800ms 循环），并给出 OK / NG 结论与按类计数。测量结果可一键导出 JSON 报告（`out/reports/measure_*.json`）；缺陷页签支持"回流训练样本"（当前结果写入 `out/active_learning/` 作为主动学习样本，含 PLY + JSON 元数据含标签直方图）。
+缺陷结果按类别着色，缺陷点红色脉冲高亮（800ms 循环），并给出 OK / NG 结论与按类计数。测量结果可一键导出 JSON 报告（`out/reports/measure_*.json`，含特征摘要 `feature_summary` 与逆向建模 `reverse_model` 摘要）；**「点云测量」页签新增「特征识别」面板**：特征抽取 / 逆向建模 / 特征列表 / 导出 STEP，特征列表 Dock 逐实例展示几何、点数、残差与置信度，选中行即在视口高亮该特征（其余点压暗），低置信特征仅数值标警示色。缺陷页签支持"回流训练样本"（当前结果写入 `out/active_learning/` 作为主动学习样本，含 PLY + JSON 元数据含标签直方图）。
+
+特征抽取算法、DL 先验训练/融合公式、OCCT 流程、参数 schema 与 ≥10 个开源仓库 + SOTA 论文调研详见 [`docs/feature-extraction.md`](docs/feature-extraction.md)。
 
 ### 推理后端
 
@@ -79,7 +83,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **四个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect` / `pcdv_measure`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
 - **异步执行**：推理在后台线程，长任务可中止（Esc / 按钮），UI 不冻结。
 - **分块推理**：大点云按块喂给网络，避免一次性占满显存。
-- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用与渲染联动（空场景 19 项、导入点云后 20 项），不依赖窗口是否被别的程序遮挡。
+- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动（空场景 23 项、导入点云后 24 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 20 张 UI 截图（含特征列表与高亮、逆向建模预览）。
 
 ---
 
@@ -162,6 +166,8 @@ out\bin\pcdv.exe
 | `cube_rgb.asc` | 立方体六面，带 RGB |
 | `sphere_noisy.txt` | 球壳 + 高斯噪声，带强度 |
 | `gear_profile.xyz` | 12 齿齿轮轮廓 |
+| `scan_rgb01.xyz` | 带表头 `x y z r g b` 的 XYZ+RGB 样例（0..255 顶点色） |
+| `industrial/flange_pipe.xyz` | 法兰管件（37 180 点，XYZ+强度，mm）：平面/外圆柱/内孔/6 个螺栓孔，用于特征抽取与 OCCT 逆向建模 |
 
 ### 5. 验证
 
@@ -169,15 +175,15 @@ out\bin\pcdv.exe
 
 ```bat
 out\bin\pcdv.exe --selftest                                :: 四个 DLL 的 ABI 握手 + 模型清点
-out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（19 项）
-out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（20 项）
-out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 16 张 UI 截图
+out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 23 项）
+out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（24 项）
+out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 20 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模）
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件（71 项：ABI/18 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
+out\bin\pcdv_tests.exe                                     :: gtest 套件（73 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
 ```
 
-`--uitest` 输出形如 `RESULT 20 PASS 0 FAIL`，退出码 0 表示全过。
+`--uitest` 输出形如 `RESULT 23 PASS 0 FAIL`（空场景）/ `RESULT 24 PASS 0 FAIL`（带点云），退出码 0 表示全过。
 
 Python 侧自检与报告生成（Python 3 标准库，无需安装依赖）：
 
@@ -189,7 +195,7 @@ python tools/reportgen/eval_metrics.py && python tools/reportgen/build_reports.p
 
 ### 6. 模型
 
-`models/<algo_id>/<version>/` 下每个算法一份 `model.json` 清单（backend、输入输出、指标阈值、许可证），SOTA 算法另有 `model.onnx`。仓库内随附的三个轻量权重（合计约 1.6 MB）分别是 DMR-Denoise 官方 MIT 权重转出的 ONNX、以及本项目的配准/分割网络。
+`models/<algo_id>/<version>/` 下每个算法一份 `model.json` 清单（backend、输入输出、指标阈值、许可证），SOTA 算法另有 `model.onnx`。仓库内随附的四个轻量权重（合计约 1.7 MB）分别是 DMR-Denoise 官方 MIT 权重转出的 ONNX、本项目的配准/分割网络，以及 `measure.feature-extract` 的 5 类局部形状先验（`models/measure.feature-extract/1.0.0/model.onnx`，119 956 字节，训练与导出脚本 `tools/train/train_feature_prior.py`）。
 
 > **这些权重是用程序化合成数据训练/转换的，只证明"模型链路真跑通、指标可计算"，不代表工业件精度。** 上真实产线前必须用工业标注数据重训，并重新标定验收阈值。详见 `models/README.md`。
 
@@ -283,7 +289,8 @@ tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数�
 | `docs/PRD.md` | 产品定位、用户故事、需求池与优先级 |
 | `docs/ARCHITECTURE.md` | 技术选型矩阵、模块依赖、渲染管线、DLL 契约、推理后端分层 |
 | `docs/SPEC.md` | 规格契约：MVP 范围、接口锁定、验收标准（EARS） |
-| `docs/UIUX.md` | 设计系统、交互表、页面布局 |
+| `docs/UIUX.md` | 设计系统、交互表、页面布局（含迭代 5 特征列表 / 特征高亮规范） |
+| `docs/feature-extraction.md` | **点云特征自动识别抽取与逆向建模**：经典+DL 混合算法、融合公式、OCCT/STEP 流程、参数与指标 schema、UI 设计、≥10 个开源仓库与 SOTA 文献调研、五轮迭代验收记录 |
 | `docs/api/ALGO_SDK.md` | 算法 DLL 的 ABI 与调用约定 |
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
@@ -306,7 +313,9 @@ python tools\docgen\build_docs.py
 - LAS / LAZ / E57 依赖 Open3D；未安装时导入会明确报错。
 - 训练管道、HTML/PDF 报告导出、指标历史库属后续迭代，当前版本不含（测量报告为 JSON）。
 - P0–P2 新增的深度学习算法（`denoise.score-denoise`、`denoise.upsample`、`defect.ptv3-seg`、`defect.anomaly-3d`、`defect.multimodal-seg`、`defect.text-prompt-seg`）尚无随附权重，当前自动回退到确定性经典基线并在日志明示。
-- 随附权重为合成数据训练，见上文"模型"一节。
+- 随附权重为合成数据训练，见上文"模型"一节；`measure.feature-extract` 的 DL 先验仅用于置信度校准与边界补全，不替代经典几何拟合。
+- `measure.reverse-model` 的 OCCT 为可选依赖（默认探测 `E:/3rdparty/OpenCascade/occt_vc14-64`，可用 `-DPCDV_OCCT_ROOT=<路径>` 覆盖）；未找到时该算法明确回退报错，其余测量算法不受影响。当前按识别特征生成独立面片/缝合壳，尚未做面-面求交裁剪，法兰类样例的 STEP 通常为未闭合面片 Compound（`shells/solids=0`）。
+- 解析 CAD 文档（`docs/modules/*.html`）由 `tools/docgen/` 生成；本轮迭代 5 的新增设计/调研先落在 `docs/feature-extraction.md` 与 `docs/UIUX.md`，HTML 文档中心待下次统一重生成。
 
 ## 许可
 

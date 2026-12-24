@@ -152,6 +152,10 @@ void RenderEngine::render(const Camera& camera, float aspect, ViewportBackground
     p->setUniformValue("u_defectHighlight", m_object->defectHighlight);
     p->setUniformValue("u_nanColor", m_palette.nanPoint[0], m_palette.nanPoint[1], m_palette.nanPoint[2]);
     p->setUniformValue("u_defectNg", m_palette.defectNg[0], m_palette.defectNg[1], m_palette.defectNg[2]);
+    p->setUniformValue("u_rgbGain", m_object->rgbGain);
+    p->setUniformValue("u_highlightLabel", m_object->highlightLabel);
+    p->setUniformValue("u_highlightColor", m_palette.selection[0], m_palette.selection[1],
+                       m_palette.selection[2]);
     // 每帧显式绑定 LUT 纹理与采样器：paintGL 返回后 Qt 的 QOpenGLWidget 合成会用自己的
     // 纹理占住 0 号纹理单元，若只在 make/换色带时绑定一次，第二帧起 u_lut 采样到的是
     // 别的纹理 → 标量场点云整片变黑（左视口黑、新开右视口亮就是这原因）。

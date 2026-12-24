@@ -28,6 +28,7 @@ namespace pcdv::app {
 class ViewportControlsWidget;
 class RunHistoryPanel;
 class CommandPalette;
+class FeatureListPanel;
 }
 
 namespace pcdv::app {
@@ -43,6 +44,9 @@ public:
 
     /** 运行历史 Dock（默认隐藏，独立底部 Dock；Ctrl+H / 文件页「记录」Panel 打开）。 */
     void showRunHistory(bool show);
+    /** 特征列表 Dock（底部 Dock 标签组，默认隐藏；测量页签「特征列表」开关 / 特征结果产生后自动显示）。 */
+    void showFeatureDock(bool show);
+    FeatureListPanel* featurePanel() const { return m_featurePanel; }
     /** 命令面板（Ctrl+K / Ctrl+Shift+P）；探针与自动化可直接打开并注入查询。 */
     void openCommandPalette();
     RunHistoryPanel* runHistoryPanel() const { return m_runHistoryPanel; }
@@ -71,15 +75,20 @@ private:
     void setupWindowButtons();
     /** 改完渲染参数后显式请求重绘：QOpenGLWidget 不会自己跟着状态变化刷新。 */
     void repaintViewports();
+    /** 特征实例高亮：entityId 对应结果对象的 label 高亮，其余对象/点压暗；label<=0 清除。 */
+    void applyFeatureHighlight(const QString& entityId, int label);
     void updateSceneStats();
     AlgorithmPageController* activeController() const;
 
     SceneDocument* m_document = nullptr;
     QDockWidget* m_treeDock = nullptr;
+    QDockWidget* m_viewDock = nullptr;
     QDockWidget* m_propertiesDock = nullptr;
     QDockWidget* m_consoleDock = nullptr;
     QDockWidget* m_runHistoryDock = nullptr;
     RunHistoryPanel* m_runHistoryPanel = nullptr;
+    QDockWidget* m_featureDock = nullptr;
+    FeatureListPanel* m_featurePanel = nullptr;
     CommandPalette* m_commandPalette = nullptr;
     QStackedWidget* m_rightStack = nullptr;
     pcdv::render::ViewportLayoutWidget* m_views = nullptr;

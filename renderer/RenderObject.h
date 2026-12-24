@@ -32,7 +32,11 @@ public:
     pcdv::ShadingMode shading = pcdv::ShadingMode::Rgb;
     pcdv::ColorMap colorMap = pcdv::ColorMap::Viridis;
     float pointSize = 2.0f;
+    float rgbGain = 1.0f;   // 顶点 RGB 亮度增益（侧栏「RGB 增益」滑块，1.0 = 原始）
     bool defectHighlight = false;
+    /** 特征实例高亮：>0 时仅 label 等于该值的点保持高亮（其余压暗）；0=关闭。
+     *  供测量页签特征列表选中行联动视口（measure.feature-extract / reverse-model 标签=特征 label）。 */
+    int highlightLabel = 0;
     bool visible = true;
 
     /**

@@ -1,0 +1,46 @@
+{
+  "algo_id": "measure.feature-extract",
+  "version": "1.0.0",
+  "backend": "ort",
+  "input_schema": {
+    "input_kinds": [
+      "pointcloud"
+    ],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "input_names": [
+      "points"
+    ],
+    "output_names": [
+      "output"
+    ],
+    "notes": "局部块形状先验：每点 kNN(K=48) 局部坐标经 PCA 规范坐标系与 RMS 归一化后，追加二次单项式 [x,y,z,x2,y2,z2,xy,xz,yz] 得到 [batch,48,9]，输出 5 类 logits [batch,5]（0=平面,1=圆柱/圆孔,2=球面,3=棱边,4=复杂/噪声）；曲率范围 R_norm 1.2..14、噪声 sigma 0.008..0.020 与工业扫描统计匹配；采样、规范坐标系与 softmax 在 C++ 侧完成"
+  },
+  "metrics_def": [
+    {
+      "key": "dl_mean_support",
+      "unit": "ratio",
+      "higher_is_better": true,
+      "report_only": true,
+      "label": "DL 先验一致率（特征内点与网络判类一致的概率均值）"
+    },
+    {
+      "key": "elapsed_ms",
+      "unit": "ms",
+      "higher_is_better": false,
+      "report_only": true,
+      "label": "耗时"
+    }
+  ],
+  "license": {
+    "spdx": "MIT",
+    "source": "PCDV 自研 PointNet 风格局部块形状先验网络（合成几何基元数据训练，tools/train/train_feature_prior.py）",
+    "commercial_ok": true,
+    "attribution": "PCDV feature prior net, MIT"
+  },
+  "model_files": {
+    "onnx": "model.onnx",
+    "sha256": "a8e8b1592c959d486435faeaa3c0cd99570cc33f618b0dce3db4e2fbb4e381b6"
+  },
+  "description": "5 类局部形状先验（平面/圆柱/球面/棱边/复杂）：PointNet 风格 max-pool 小网络，输入为 PCA 规范化局部块坐标的二次增强 [K=48,9]；与 measure.feature-extract 的经典 RANSAC 几何拟合融合，用于置信度加权与未归属边界点补全。训练域为程序化合成几何（曲率与噪声按工业扫描统计标定），真实工业件可用真实标注微调；验证集准确率 0.965。"
+}

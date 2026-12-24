@@ -21,6 +21,9 @@ uniform float u_time;          // 秒，驱动缺陷脉冲（800ms 循环）
 uniform bool  u_defectHighlight;
 uniform vec3  u_nanColor;      // --nan-point
 uniform vec3  u_defectNg;      // --defect-ng
+uniform float u_rgbGain;       // 顶点 RGB 亮度增益（1.0 为原始）
+uniform int   u_highlightLabel; // 特征实例高亮标签（>0 生效；0 关闭）
+uniform vec3  u_highlightColor; // 高亮强调色（app 从设计 Token 注入）
 
 in float v_index;
 out vec4  fragColor;
@@ -44,6 +47,8 @@ void main()
         } else {
             color = vec3(float(pk & 255), float((pk >> 8) & 255),
                          float((pk >> 16) & 255)) / 255.0;
+            // 暗光/过曝扫描件常用 RGB 增益压暗或提亮；钳在 [0,1] 防止溢出失真。
+            color = clamp(color * max(u_rgbGain, 0.01), 0.0, 1.0);
         }
     } else if (u_mode == 1) {
         vec3 n = normalize(vec3(a.nx, a.ny, a.nz) + vec3(1e-6));
@@ -67,6 +72,18 @@ void main()
         float pulse = 0.5 + 0.5 * sin(6.2831853 * u_time / 0.8);
         color = mix(color, u_defectNg, 0.35 + 0.35 * pulse);
         alpha = 0.75 + 0.25 * pulse;
+    }
+    // 特征实例高亮（特征列表选中行联动）：命中标签的点提亮到强调色，其余压暗弱化，
+    // 保证在任意着色模式下"选中的那一个特征"都能一眼分辨。
+    if (u_highlightLabel > 0) {
+        if (a.label == u_highlightLabel) {
+            color = mix(color, u_highlightColor, 0.62);
+            color = mix(color, vec3(1.0), 0.16);
+            alpha = 1.0;
+        } else {
+            color = mix(color, u_nanColor * 0.32, 0.82);
+            alpha *= 0.38;
+        }
     }
     fragColor = vec4(color, alpha);
 }

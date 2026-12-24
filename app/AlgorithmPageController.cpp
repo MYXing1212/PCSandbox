@@ -215,11 +215,17 @@ void AlgorithmPageController::onFinished(bool ok, const QString& message) {
     if (resultObj) {
         const auto shading = static_cast<pcdv::ShadingMode>(m_ribbon->shadingCombo()->currentIndex());
         const auto map = static_cast<pcdv::ColorMap>(m_ribbon->colorMapCombo()->currentIndex());
+        // 特征抽取/逆向建模结果按特征实例着色（Qualitative8），但**不**开缺陷脉冲：
+        // 其标签覆盖绝大多数点（归属 ~80%），脉冲会把整片点云糊成 NG 色、丢掉逐特征配色；
+        // 实例选中由特征列表的 highlightLabel 通道负责。
+        const QString aid = QString::fromStdString(result.algorithmId());
+        const bool featureAlgo = aid == QStringLiteral("measure.feature-extract") ||
+                                 aid == QStringLiteral("measure.reverse-model");
         if ((m_kind == AlgorithmKind::Defect || m_kind == AlgorithmKind::Measure) &&
             cloud->hasLabels()) {
             resultObj->shading = pcdv::ShadingMode::Classify;
             resultObj->colorMap = pcdv::ColorMap::Qualitative8;
-            resultObj->defectHighlight = true;
+            resultObj->defectHighlight = !featureAlgo;
         } else {
             const bool hasScalar = !cloud->fields().empty();
             pcdv::ShadingMode s = shading;

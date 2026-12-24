@@ -5,6 +5,7 @@
 #include "../common/Log.h"
 #include "CommandPalette.h"
 #include "ConsoleWidget.h"
+#include "FeatureListPanel.h"
 #include "RunHistoryPanel.h"
 #include "DBTreeWidget.h"
 #include "Icons.h"
@@ -31,6 +32,7 @@
 #include <QLineEdit>
 #include <QMimeData>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QShortcut>
 #include <QSlider>
 #include <QStringList>
@@ -187,6 +189,28 @@ void MainWindow::setupDockLayout() {
     addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
     m_propertiesDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("property-panel-width"))));
 
+    // 特征列表 Dock（迭代 5）：停靠在右栏下半区（与属性/算法参数上下分栏，同宽 320），
+    // 不再浮在视口上、也不与 Console 争底部横向宽度；默认隐藏，测量页签「特征列表」或
+    // 特征抽取/逆向建模产出结果后自动显示。宽度与右栏一致，避免窄表格把主窗口顶宽。
+    m_featurePanel = new FeatureListPanel(this);
+    m_featureDock = new QDockWidget(QStringLiteral("特征列表"), this);
+    m_featureDock->setObjectName(QStringLiteral("featureListDock"));
+    m_featureDock->setWidget(m_featurePanel);
+    addDockWidget(Qt::RightDockWidgetArea, m_featureDock);
+    splitDockWidget(m_propertiesDock, m_featureDock, Qt::Vertical);
+    m_featureDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("property-panel-width"))));
+    m_featureDock->hide();
+    if (QAction* toggle = m_ribbon->action(QStringLiteral("measure.featureList"))) {
+        connect(toggle, &QAction::toggled, m_featureDock, &QDockWidget::setVisible);
+        connect(m_featureDock, &QDockWidget::visibilityChanged, this,
+                [this, toggle](bool visible) {
+                    if (!visible || !m_featureDock || m_featureDock->isHidden()) {
+                        const QSignalBlocker block(toggle);
+                        toggle->setChecked(visible);
+                    }
+                });
+    }
+
     auto* console = new ConsoleWidget(this);
     m_consoleDock = new QDockWidget(QStringLiteral("Console  ·  Ctrl+` 展开"), this);
     m_consoleDock->setObjectName(QStringLiteral("consoleDock"));
@@ -211,10 +235,40 @@ void MainWindow::setupDockLayout() {
 }
 
 void MainWindow::setupViewportControls() {
-    // 容器自己按面板尺寸收缩并定位，这里不要再 setGeometry(视口全rect)，
-    // 否则会把容器重新撑满整个视口、挡住 3D 交互。
-    m_viewportControls = new ViewportControlsWidget(m_ribbon, m_views, m_views);
+    // 视图/显示控制停靠在左侧 Dock 列（数据树下方）：占布局空间、不叠在 GL 视口上，
+    // 窗口变矮时由 QScrollArea 纵向滚动，不再出现"悬浮面板遮住点云/控件被裁切"。
+    m_viewDock = new QDockWidget(QStringLiteral("视图与显示"), this);
+    m_viewDock->setObjectName(QStringLiteral("viewControlDock"));
+    m_viewportControls = new ViewportControlsWidget(m_ribbon);
     m_viewportControls->setObjectName(QStringLiteral("viewportControls"));
+
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("viewControlScroll"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidget(m_viewportControls);
+    m_viewDock->setWidget(scroll);
+
+    if (m_treeDock) {
+        addDockWidget(Qt::LeftDockWidgetArea, m_viewDock);
+        splitDockWidget(m_treeDock, m_viewDock, Qt::Vertical);
+        resizeDocks({m_treeDock, m_viewDock}, {250, 440}, Qt::Vertical);
+    } else {
+        addDockWidget(Qt::LeftDockWidgetArea, m_viewDock);
+    }
+
+    // Ribbon 开关（文件 → 记录 → 视图面板）：决定侧栏是否占用左侧空间。
+    if (QAction* toggle = m_ribbon->action(QStringLiteral("view.dock"))) {
+        toggle->setChecked(true);
+        connect(toggle, &QAction::toggled, m_viewDock, &QDockWidget::setVisible);
+        connect(m_viewDock, &QDockWidget::visibilityChanged, this, [this, toggle](bool visible) {
+            if (!visible || !m_viewDock || m_viewDock->isHidden()) {
+                const QSignalBlocker block(toggle);
+                toggle->setChecked(visible);
+            }
+        });
+    }
 }
 
 /**
@@ -296,7 +350,23 @@ void MainWindow::setupControllers() {
     m_defectController = new DefectPageController(m_ribbon, m_document, m_views, runner,
                                                   metrics, form, m_status, &m_renderObjects, this);
     m_measureController = new MeasurePageController(m_ribbon, m_document, m_views, runner,
-                                                    metrics, form, m_status, &m_renderObjects, this);
+                                                    metrics, form, m_status, &m_renderObjects,
+                                                    m_featurePanel, this);
+    // 特征列表 ↔ 视口高亮联动：选中行高亮对应 label，其余点压暗；清除恢复。
+    if (m_featurePanel) {
+        connect(m_featurePanel, &FeatureListPanel::featureSelected, this,
+                [this](int label, const QString& entityId) {
+                    applyFeatureHighlight(entityId, label);
+                    m_status->setModeText(QStringLiteral("已高亮特征标签 #%1（其余点压暗，「清除高亮」恢复）")
+                                              .arg(label));
+                });
+        connect(m_featurePanel, &FeatureListPanel::highlightCleared, this, [this]() {
+            applyFeatureHighlight(QString(), 0);
+            m_status->setModeText(QStringLiteral("已清除特征高亮"));
+        });
+    }
+    connect(m_measureController, &MeasurePageController::featurePanelRequested, this,
+            [this]() { showFeatureDock(true); });
 
     // 导入完成后再灌一次渲染设置：新对象默认值可能与 Ribbon 当前选中项不一致
     // （着色模式/色带/点大小），不补这一步就会出现"界面说 RGB、画面按 LUT 近黑"。
@@ -325,6 +395,9 @@ void MainWindow::setupControllers() {
     // 实体移除后同步释放其 RenderObject（它持有 PointCloud 引用，实体销毁后即成悬垂引用；
     // 视口若还握着该对象会在下一次重绘时访问已释放内存）。注意要主动 take，不能 qDeleteAll。
     connect(m_document, &SceneDocument::entityRemoved, this, [this](const QString& id) {
+        if (m_featurePanel && m_featurePanel->resultEntityId() == id) {
+            m_featurePanel->clear(QStringLiteral("对应结果实体已删除 — 在「点云测量」页签重新执行「特征抽取」"));
+        }
         pcdv::render::RenderObject* obj = m_renderObjects.take(id);
         if (!obj) return;
         for (pcdv::render::GlViewportWidget* v : m_views->viewports()) {
@@ -343,6 +416,9 @@ void MainWindow::setupControllers() {
             this, &MainWindow::onRenderSettingsChanged);
     connect(m_ribbon->pointSizeSlider(), &QSlider::valueChanged,
             this, &MainWindow::onRenderSettingsChanged);
+    if (QSlider* gain = m_ribbon->rgbGainSlider()) {
+        connect(gain, &QSlider::valueChanged, this, &MainWindow::onRenderSettingsChanged);
+    }
     // 这两个信号以前没有接收者，控件点了没反应。接上后它们才真正作用于渲染器。
     connect(m_ribbon, &RibbonSetup::normalsChanged, this, [this](bool on) {
         if (!m_views) return;
@@ -444,6 +520,49 @@ void MainWindow::setupShortcuts() {
     if (QLineEdit* edit = m_ribbon ? m_ribbon->commandEdit() : nullptr) edit->installEventFilter(this);
 }
 
+void MainWindow::showFeatureDock(bool show) {
+    if (!m_featureDock) return;
+    if (QAction* toggle = m_ribbon ? m_ribbon->action(QStringLiteral("measure.featureList")) : nullptr) {
+        const QSignalBlocker block(toggle);
+        toggle->setChecked(show);
+    }
+    if (show) {
+        m_featureDock->show();
+        m_featureDock->raise();
+        // 右栏上下分栏：属性/参数在上（约 60%），特征列表在下（240–380 px）；
+        // 直接以视口高度估算右栏可用高度，避免依赖显示瞬间尚未布局的 dock 高度。
+        if (m_propertiesDock && m_views) {
+            const int avail = qMax(480, m_views->height());
+            const int lower = qBound(260, avail * 45 / 100, 400);
+            resizeDocks({m_propertiesDock, m_featureDock}, {avail - lower, lower}, Qt::Vertical);
+        }
+    } else {
+        m_featureDock->hide();
+    }
+}
+
+void MainWindow::applyFeatureHighlight(const QString& entityId, int label) {
+    // 全局同一时刻只允许一个特征高亮：先清掉所有对象上的旧标签。
+    for (auto* obj : m_renderObjects) {
+        if (obj) obj->highlightLabel = 0;
+    }
+    if (!entityId.isEmpty() && label > 0) {
+        pcdv::render::RenderObject* obj = m_renderObjects.value(entityId);
+        if (obj) {
+            obj->highlightLabel = label;
+            // 视口此刻可能显示输入点云或别的实体：特征高亮强制切到该结果对象，
+            // 否则点特征行画面毫无变化（单视口主视口；双/四视口同步右视口便于对比）。
+            if (auto* primary = m_views->primary()) {
+                if (primary->object() != obj) primary->setObject(obj);
+            }
+            if (m_views->layoutMode() != pcdv::render::ViewportLayout::Single) {
+                if (auto* second = m_views->viewports().value(1)) second->setObject(obj);
+            }
+        }
+    }
+    repaintViewports();
+}
+
 void MainWindow::showRunHistory(bool show) {
     if (!m_runHistoryDock) return;
     if (show) {
@@ -513,10 +632,14 @@ void MainWindow::onRenderSettingsChanged() {
     const auto shading = static_cast<pcdv::ShadingMode>(m_ribbon->shadingCombo()->currentIndex());
     const auto map = static_cast<pcdv::ColorMap>(m_ribbon->colorMapCombo()->currentIndex());
     const float size = static_cast<float>(m_ribbon->pointSizeSlider()->value());
+    const float gain = m_ribbon->rgbGainSlider()
+                           ? static_cast<float>(m_ribbon->rgbGainSlider()->value()) / 100.0f
+                           : 1.0f;
     for (auto* obj : m_renderObjects) {
         obj->shading = shading;
         obj->colorMap = map;
         obj->pointSize = size;
+        obj->rgbGain = gain;
     }
     // QOpenGLWidget 不会因为"数据变了"自动重绘：paintGL 只在收到 update()/遮挡变化时跑。
     // 之前这里只改字段不请求重绘，于是拖点大小滑块画面纹丝不动，

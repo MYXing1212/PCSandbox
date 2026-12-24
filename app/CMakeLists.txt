@@ -22,6 +22,7 @@ add_executable(pcdv_app WIN32
     StatusBarWidget.cpp
     RibbonSetup.cpp
     CommandPalette.cpp
+    FeatureListPanel.cpp
     RunHistoryPanel.cpp
     ViewportControlsWidget.cpp
     UiSelfCheck.cpp

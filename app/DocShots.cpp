@@ -1,6 +1,7 @@
 #include "DocShots.h"
 
 #include "AlgoJobRunner.h"
+#include "FeatureListPanel.h"
 #include "MainWindow.h"
 #include "RibbonSetup.h"
 #include "SceneDocument.h"
@@ -141,6 +142,42 @@ public:
         if (!runActiveJob(QStringLiteral("exec.measure"), 25000)) return fail("基元分割未完成");
         pump(800);
         grab(QStringLiteral("14_measure_primitive.png"));
+
+        // ---- 测量页签 · 迭代 5：特征自动识别抽取（经典+DL 先验）/ 特征列表高亮 / OCCT 逆向建模 ----
+        const QString flangeId = importAndWait(QStringLiteral("samples/industrial/flange_pipe.xyz"));
+        if (flangeId.isEmpty()) return fail("导入 samples/industrial/flange_pipe.xyz 失败");
+        pump(900);
+        switchTab(4);
+        chooseAlgo(QStringLiteral("measure"), QStringLiteral("measure.feature-extract"));
+        selectEntity(flangeId);
+        pump(700);
+        grab(QStringLiteral("14a_measure_feature_ready.png"));
+        if (!runActiveJob(QStringLiteral("measure.features"), 60000)) return fail("特征抽取未完成");
+        pump(900);
+        grab(QStringLiteral("14b_measure_features.png"));
+        if (auto* panel = m_window->findChild<FeatureListPanel*>(QStringLiteral("featureListPanel"))) {
+            int pick = -1;
+            for (int r = 0; r < panel->rowCount(); ++r) {
+                if (panel->typeText(r) == QStringLiteral("圆孔")) { pick = r; break; }
+            }
+            if (pick >= 0) {
+                panel->selectRow(pick);
+                pump(450);
+                grab(QStringLiteral("14c_feature_highlight.png"));
+                panel->selectRow(-1);
+                pump(200);
+            }
+        }
+        chooseAlgo(QStringLiteral("measure"), QStringLiteral("measure.reverse-model"));
+        pump(300);
+        if (!runActiveJob(QStringLiteral("measure.reverse"), 60000)) return fail("逆向建模未完成");
+        pump(900);
+        grab(QStringLiteral("14d_reverse_model.png"));
+        // 导出 STEP（out/exports/）与含 feature_summary / reverse_model 的会话测量报告。
+        trigger(QStringLiteral("measure.stepExport"));
+        pump(350);
+        trigger(QStringLiteral("measure.report"));
+        pump(450);
 
         // ---- 智能助手（文件页签）+ Console 展开 ----
         switchTab(0);

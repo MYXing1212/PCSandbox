@@ -30,6 +30,10 @@ StatusBarWidget::StatusBarWidget(QWidget* parent) : QStatusBar(parent) {
     m_logDot->setFixedSize(dotSize, dotSize);
     m_mode = new QLabel(QStringLiteral("就绪"), this);
     m_mode->setObjectName(QStringLiteral("statusLog"));
+    // 状态文案长度不可控（算法摘要/导出路径）：忽略 sizeHint 横向最小宽度，
+    // 否则一条长消息会把整个主窗口最小宽度顶大（实测 1600→1935 逻辑像素）。
+    m_mode->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_mode->setMinimumWidth(0);
     m_progress = new QProgressBar(this);
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
@@ -125,6 +129,8 @@ void StatusBarWidget::setModeText(const QString& text) {
                                  : succeeded ? QStringLiteral("statusLogSuccess")
                                              : QStringLiteral("statusLog"));
     m_mode->setText(text);
+    // 过长文案在状态栏按可用宽度裁切显示，完整文本放 Tooltip（不改变窗口宽度）。
+    m_mode->setToolTip(text);
     // objectName 变更需重新 polish，否则 QSS 不会按新选择器重绘。
     m_logDot->style()->unpolish(m_logDot);
     m_logDot->style()->polish(m_logDot);

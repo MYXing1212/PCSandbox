@@ -1,14 +1,16 @@
 #pragma once
 
 /**
- * ViewportControlsWidget.h — 视口内悬浮控制面板（高频视口交互下沉）。
+ * ViewportControlsWidget.h — 左侧「视图与显示」侧栏内容（高频视口交互）。
  *
- * 把原先挤在“文件”Ribbon 页签里的「视图控制」「渲染控制」「视口布局」
- * 移入视口悬浮层，释放顶部空间。控件实体复用 RibbonSetup 已创建的实例
- * （shadingCombo/colorMapCombo/pointSizeSlider/normals/lod/layout actions），
- * 仅做 reparent，不重复创建，MainWindow 的既有信号接线保持不变。
+ * 历史上这里是盖在 3D 视口左上角的半透明悬浮层：窗口变窄或高 DPI 缩放时，
+ * 面板会遮住视口里的点云，自身也被容器裁切（渲染分组右侧下拉与底部 LOD 行被切掉）。
+ * 现改为停靠在左侧 Dock 列（数据树下方）的常规面板：占据布局空间、不叠在 GL
+ * 视口之上；窗口变矮时由外层 QScrollArea 纵向滚动，控件不再被裁切。
  *
- * 停靠位置：视口右上角（布局分段）与左上角（视图预设 + 渲染设置）。
+ * 控件实体仍复用 RibbonSetup 已创建的实例（shadingCombo / colorMapCombo /
+ * pointSizeSlider / normals 分段 / lod 滑块与数字框 / view.* actions），
+ * 不重复创建，MainWindow 的既有信号接线保持不变。
  */
 
 #include <QWidget>
@@ -27,26 +29,17 @@ class RibbonSetup;
 class ViewportControlsWidget : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @param ribbon    提供已创建的渲染控件指针与视图/布局 QAction。
-     * @param viewport  悬浮层宿主（ViewportLayoutWidget），用于跟随尺寸。
-     */
-    ViewportControlsWidget(RibbonSetup* ribbon, QWidget* viewport, QWidget* parent = nullptr);
-
-protected:
-    void resizeEvent(QResizeEvent* event) override;
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    /** @param ribbon 提供已创建的渲染控件指针与视图 QAction。 */
+    explicit ViewportControlsWidget(RibbonSetup* ribbon, QWidget* parent = nullptr);
 
 private:
-    /** 用 token 生成半透明深灰圆角面板样式 + accent 选中态。 */
+    /** 用 token 生成面板样式 + accent 选中态。 */
     void applyStyle();
-    /** 让覆盖层始终铺满宿主视口。 */
-    void syncToHost();
 
     RibbonSetup* m_ribbon = nullptr;
-    QWidget* m_viewPanel = nullptr;    // 左上：视图预设
-    QWidget* m_renderPanel = nullptr;  // 左上偏下：渲染设置
-    QWidget* m_layoutPanel = nullptr;  // 右上：布局分段
+    QWidget* m_viewPanel = nullptr;    // 视图预设
+    QWidget* m_renderPanel = nullptr;  // 显示（渲染）设置
+    QWidget* m_layoutPanel = nullptr;  // 预留：布局分段（当前由视口右上角自带）
 };
 
 }  // namespace pcdv::app

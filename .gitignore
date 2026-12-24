@@ -31,3 +31,4 @@ models/**/*.engine
 !models/denoise.dmrdenoise/1.0.0/model.onnx
 !models/register.geotrans-icp/1.0.0/model.onnx
 !models/defect.pointnet2-seg/1.0.0/model.onnx
+!models/measure.feature-extract/1.0.0/model.onnx

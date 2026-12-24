@@ -4,6 +4,7 @@
  */
 
 #include "io/PointCloudIO.h"
+#include "io/formats/AsciiReader.h"
 #include "io/formats/MeshReader.h"
 
 #include <gtest/gtest.h>
@@ -118,6 +119,48 @@ TEST(MeshReader, BinaryStl顶点去重) {
     ASSERT_TRUE(pcdv::readStlFile(file.path.string(), cloud, err)) << err;
     EXPECT_EQ(cloud.count(), 4u);
     EXPECT_FLOAT_EQ(cloud.xyz()[0], 0.0f);
+    EXPECT_FLOAT_EQ(cloud.xyz()[3], 1.0f);
+}
+
+TEST(MeshReader, Ascii表头列映射与浮点归一化RGB) {
+    // 表头指定列顺序（intensity 在 RGB 之前）+ 0..1 浮点 RGB + "//" 注释行。
+    const std::string asc =
+        "// exported by scanner\n"
+        "x y z intensity r g b\n"
+        "0 0 0 12.5 0.5 0.25 1.0\n"
+        "1 0 0 80 255 0 128\n";
+    TempFile file("pcdv_test_rgb_float.asc", asc);
+    pcdv::PointCloud cloud;
+    std::string err;
+    ASSERT_TRUE(pcdv::readAsciiFile(file.path.string(), cloud, err)) << err;
+    ASSERT_EQ(cloud.count(), 2u);
+    ASSERT_TRUE(cloud.hasRgb());
+    EXPECT_EQ(cloud.rgb()[0], 128);
+    EXPECT_EQ(cloud.rgb()[1], 64);
+    EXPECT_EQ(cloud.rgb()[2], 255);
+    EXPECT_EQ(cloud.rgb()[3], 255);
+    EXPECT_EQ(cloud.rgb()[4], 0);
+    EXPECT_EQ(cloud.rgb()[5], 128);
+    ASSERT_EQ(cloud.fields().size(), 1u);
+    EXPECT_FLOAT_EQ(cloud.fields()[0][0], 12.5f);
+    EXPECT_FLOAT_EQ(cloud.fields()[0][1], 80.0f);
+}
+
+TEST(MeshReader, Ascii无表头末三列ByteRGB) {
+    const std::string asc = "0 0 0 10 20 30\n1 2 3 40 50 60\n";
+    TempFile file("pcdv_test_rgb_byte.xyz", asc);
+    pcdv::PointCloud cloud;
+    std::string err;
+    ASSERT_TRUE(pcdv::readAsciiFile(file.path.string(), cloud, err)) << err;
+    ASSERT_EQ(cloud.count(), 2u);
+    ASSERT_TRUE(cloud.hasRgb());
+    EXPECT_EQ(cloud.rgb()[0], 10);
+    EXPECT_EQ(cloud.rgb()[1], 20);
+    EXPECT_EQ(cloud.rgb()[2], 30);
+    EXPECT_EQ(cloud.rgb()[3], 40);
+    EXPECT_EQ(cloud.rgb()[4], 50);
+    EXPECT_EQ(cloud.rgb()[5], 60);
+    EXPECT_TRUE(cloud.fields().empty());
     EXPECT_FLOAT_EQ(cloud.xyz()[3], 1.0f);
 }
 

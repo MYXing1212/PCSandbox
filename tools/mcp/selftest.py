@@ -184,7 +184,7 @@ def main() -> int:
 
         la = c.call("list_algorithms", {})
         algs = (la.get("payload") or {}).get("algorithms") or []
-        check("list_algorithms 列出 18 个算法", not la.get("is_error") and len(algs) == 18,
+        check("list_algorithms 列出 20 个算法", not la.get("is_error") and len(algs) == 20,
               f"{len(algs)} 个")
         la2 = c.call("list_algorithms", {"query": "去噪"})
         algs2 = (la2.get("payload") or {}).get("algorithms") or []

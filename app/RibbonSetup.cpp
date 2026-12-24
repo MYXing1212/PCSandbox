@@ -68,14 +68,18 @@ void RibbonSetup::syncActionWidgets(QAction* action) {
 }
 
 QWidget* RibbonSetup::wrapWithLabel(QWidget* control, const QString& label, QWidget* parent) {
+    // 侧栏里用横行（标签在左 / 控件在右）：竖排两行会让"显示"分组高出一倍，
+    // 在左侧停靠列里必须上下滚动才能看到 LOD 行。
     auto* wrapper = new QWidget(parent);
-    auto* layout = new QVBoxLayout(wrapper);
+    auto* layout = new QHBoxLayout(wrapper);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    layout->setSpacing(6);
     auto* caption = new QLabel(label, wrapper);
     caption->setObjectName(QStringLiteral("formLabel"));
+    caption->setFixedWidth(56);
+    caption->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     layout->addWidget(caption);
-    layout->addWidget(control);
+    layout->addWidget(control, 1);
     return wrapper;
 }
 
@@ -201,6 +205,14 @@ void RibbonSetup::buildFileTab() {
     recordPanel->addLargeAction(addAction(QStringLiteral("record.compare"),
         QStringLiteral("运行对比"), QStringLiteral("chart-no-axes-combined"), big,
         QStringLiteral("在运行历史中选中两条记录后查看差异（结果一致（严格/抽样）/不同）")));
+    // 视图与显示侧栏开关：停靠在数据树下方（不叠在 3D 视口上），可隐藏换全宽视口。
+    QAction* viewDock = addAction(QStringLiteral("view.dock"),
+        QStringLiteral("视图面板"), QStringLiteral("columns-2"),
+        Icons::size(QStringLiteral("icon-button")),
+        QStringLiteral("显示/隐藏左侧「视图与显示」面板（视图预设、着色、色带、点大小、法线、LOD）"),
+        true, true);
+    viewDock->setChecked(true);
+    recordPanel->addMediumAction(viewDock);
 }
 
 /** 视图/布局/主题 action 集中注册，供视口悬浮层、快捷键、FilePageController 触发。 */
@@ -270,6 +282,33 @@ void RibbonSetup::createRenderControls(QWidget* panel) {
     root->addWidget(wrapWithLabel(m_shadingCombo, QStringLiteral("着色"), panel));
     root->addWidget(wrapWithLabel(m_colorMapCombo, QStringLiteral("色带"), panel));
     root->addWidget(wrapWithLabel(m_pointSizeSlider, QStringLiteral("点大小"), panel));
+
+    // RGB 增益：顶点 RGB 着色下调节亮度（0.25–4.00×），暗光扫描提亮、过曝压暗。
+    auto* gainRow = new QWidget(panel);
+    auto* gainLayout = new QHBoxLayout(gainRow);
+    gainLayout->setContentsMargins(0, 0, 0, 0);
+    gainLayout->setSpacing(4);
+    m_rgbGainSlider = new QSlider(Qt::Horizontal, gainRow);
+    m_rgbGainSlider->setObjectName(QStringLiteral("rgbGainSlider"));
+    m_rgbGainSlider->setRange(25, 400);
+    m_rgbGainSlider->setSingleStep(5);
+    m_rgbGainSlider->setPageStep(25);
+    m_rgbGainSlider->setValue(100);
+    m_rgbGainSlider->setToolTip(QStringLiteral("顶点 RGB 亮度增益 0.25–4.00×（仅顶点 RGB 着色生效）"));
+    auto* gainValue = new QLabel(QStringLiteral("1.00×"), gainRow);
+    gainValue->setObjectName(QStringLiteral("rgbGainValue"));
+    gainValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    gainValue->setFixedWidth(Icons::size(QStringLiteral("icon-button")) * 3);
+    gainLayout->addWidget(m_rgbGainSlider, 1);
+    gainLayout->addWidget(gainValue);
+    connect(m_rgbGainSlider, &QSlider::valueChanged, this, [this, gainValue](int v) {
+        gainValue->setText(QStringLiteral("%1×").arg(static_cast<double>(v) / 100.0, 0, 'f', 2));
+        if (m_rgbGainSlider)
+            m_rgbGainSlider->setToolTip(
+                QStringLiteral("顶点 RGB 亮度增益 %1×（0.25–4.00×，仅顶点 RGB 着色生效）")
+                    .arg(static_cast<double>(v) / 100.0, 0, 'f', 2));
+    });
+    root->addWidget(wrapWithLabel(gainRow, QStringLiteral("RGB 增益"), panel));
 
     // 法线线段：互斥分段按钮（开/关），选中态 accent 实底。
     m_normalsGroup = new QButtonGroup(panel);
@@ -363,10 +402,23 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
             QStringLiteral("回流训练样本"), QStringLiteral("layers-3"), btn,
             QStringLiteral("将选中结果存入 out/active_learning 作为主动学习训练样本")));
     } else if (kind == QStringLiteral("measure")) {
-        auto* outPanel = category->addPanel(QStringLiteral("测量输出"));
-        outPanel->addMediumAction(addAction(QStringLiteral("measure.report"),
-            QStringLiteral("导出测量报告"), QStringLiteral("upload"), btn,
-            QStringLiteral("将最近一次测量结果与指标导出为 JSON 报告")));
+        // 迭代 5：特征自动识别抽取 / 逆向建模 / 特征列表 / STEP 导出。
+        // 面板按钮契约：≤7 按钮、仅 1 个 accent 主按钮（执行区 exec.measure），均用既有 Lucide 图标。
+        auto* featPanel = category->addPanel(QStringLiteral("特征识别"));
+        featPanel->addMediumAction(addAction(QStringLiteral("measure.features"),
+            QStringLiteral("特征抽取"), QStringLiteral("scan-search"), btn,
+            QStringLiteral("自动识别平面/圆柱/圆孔/球面并抽取特征列表（measure.feature-extract：经典 RANSAC 拟合 + DL 局部形状先验）")));
+        featPanel->addMediumAction(addAction(QStringLiteral("measure.reverse"),
+            QStringLiteral("逆向建模"), QStringLiteral("box"), btn,
+            QStringLiteral("由识别特征重建 OCCT BRep 面片并导出 STEP（measure.reverse-model，AP214IS/MM）")));
+        QAction* listAct = addAction(QStringLiteral("measure.featureList"),
+            QStringLiteral("特征列表"), QStringLiteral("list-tree"), btn,
+            QStringLiteral("显示/隐藏底部「特征列表」面板（点选行高亮视口对应特征）"), true, true);
+        listAct->setChecked(false);  // 主窗口建 Dock 后按默认可见性同步
+        featPanel->addMediumAction(listAct);
+        featPanel->addMediumAction(addAction(QStringLiteral("measure.stepExport"),
+            QStringLiteral("导出 STEP"), QStringLiteral("upload"), btn,
+            QStringLiteral("将最近一次逆向建模写出的 STEP 复制到 out/exports/ 并校验 AP214 头")));
     }
 
     auto* params = category->addPanel(QStringLiteral("参数配置"));
@@ -391,9 +443,15 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
     exec->addMediumAction(addAction(QStringLiteral("abort.") + kind,
         QStringLiteral("中止"), QStringLiteral("octagon-x"), btn));
 
-    auto* eval = category->addPanel(QStringLiteral("评估"));
+    auto* eval = category->addPanel(QStringLiteral("评估与输出"));
     eval->addSmallAction(addAction(QStringLiteral("eval.") + kind,
         QStringLiteral("评估指标"), QStringLiteral("chart-no-axes-combined"), btn));
+    if (kind == QStringLiteral("measure")) {
+        // 测量输出并进「评估与输出」：保持每页签 ≤6 Panel（迭代 5 新增「特征识别」后不超限）。
+        eval->addSmallAction(addAction(QStringLiteral("measure.report"),
+            QStringLiteral("导出测量报告"), QStringLiteral("file-text"), btn,
+            QStringLiteral("将最近一次测量结果与指标导出为 JSON 报告（含特征与逆向建模摘要）")));
+    }
     if (kind == QStringLiteral("denoise") || kind == QStringLiteral("register")) {
         eval->addSmallAction(addAction(QStringLiteral("compare.") + kind,
             QStringLiteral("生成对比视图"), QStringLiteral("columns-2"), btn));

@@ -1,5 +1,7 @@
 #include "UiSelfCheck.h"
 
+#include "FeatureListPanel.h"
+
 #include "../renderer/Camera.h"
 #include "../renderer/GlViewportWidget.h"
 #include "../renderer/RenderObject.h"
@@ -8,7 +10,10 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QCoreApplication>
+#include <QDockWidget>
 #include <QEvent>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QList>
 #include <QMouseEvent>
 #include <QPair>
@@ -93,6 +98,7 @@ QString runUiSelfCheck(QWidget* window) {
 
     auto* views = window->findChild<pcdv::render::ViewportLayoutWidget*>();
     auto* container = window->findChild<QWidget*>(QStringLiteral("viewportControls"));
+    auto* viewDock = window->findChild<QDockWidget*>(QStringLiteral("viewControlDock"));
     auto* glView = views ? views->primary() : nullptr;
 
     {
@@ -103,23 +109,52 @@ QString runUiSelfCheck(QWidget* window) {
                      .arg(QString::number(dpr, 'f', 2))
                      .arg(window->windowTitle());
     }
-    record(views && glView && container, QStringLiteral("结构 找到视口与悬浮面板容器"));
-    if (!views || !glView || !container) return lines.join(u'\n') + QStringLiteral("\nRESULT 0 PASS 1 FAIL");
+    record(views && glView && container && viewDock, QStringLiteral("结构 找到视口与视图侧栏"));
+    if (!views || !glView || !container || !viewDock)
+        return lines.join(u'\n') + QStringLiteral("\nRESULT 0 PASS 1 FAIL");
 
-    // ---- 结构：悬浮层不得铺满视口，否则会吃掉轨道/滚轮交互 ----
+    // ---- 结构：视图/显示控制必须停靠在左侧 Dock，不得叠在 3D 视口上 ----
     {
-        const int coverW = qRound(100.0 * container->width() / qMax(1, views->width()));
-        const int coverH = qRound(100.0 * container->height() / qMax(1, views->height()));
-        record(coverW < 40 && coverH < 80,
-               QStringLiteral("结构 悬浮层 %1x%2@(%3,%4) 仅占视口 %5x%6 的 %7%/%8%")
-                   .arg(container->width())
-                   .arg(container->height())
-                   .arg(container->x())
-                   .arg(container->y())
-                   .arg(views->width())
-                   .arg(views->height())
-                   .arg(coverW)
-                   .arg(coverH));
+        const QRect panelRect(container->mapTo(window, QPoint(0, 0)), container->size());
+        const QRect glRect(glView->mapTo(window, QPoint(0, 0)), glView->size());
+        const bool overlap = panelRect.intersects(glRect);
+        record(viewDock->isVisible() && !overlap && panelRect.width() > 0 &&
+                   panelRect.height() > 0 && container->isVisible(),
+               QStringLiteral("结构 视图侧栏停靠 区域=%1,%2 %3x%4 与视口(%5,%6 %7x%8)重叠=%9")
+                   .arg(panelRect.x())
+                   .arg(panelRect.y())
+                   .arg(panelRect.width())
+                   .arg(panelRect.height())
+                   .arg(glRect.x())
+                   .arg(glRect.y())
+                   .arg(glRect.width())
+                   .arg(glRect.height())
+                   .arg(overlap ? 1 : 0));
+    }
+
+    // ---- 结构：关键渲染控件不得被侧栏横向裁切（旧悬浮层曾把下拉/滑块切掉一半）----
+    {
+        const QList<QWidget*> keyControls{
+            window->findChild<QWidget*>(QStringLiteral("shadingCombo")),
+            window->findChild<QWidget*>(QStringLiteral("colorMapCombo")),
+            window->findChild<QWidget*>(QStringLiteral("pointSizeSlider")),
+            window->findChild<QWidget*>(QStringLiteral("rgbGainSlider")),
+            window->findChild<QWidget*>(QStringLiteral("lodBudgetSlider")),
+            window->findChild<QWidget*>(QStringLiteral("lodBudgetSpin")),
+        };
+        int found = 0;
+        int clipped = 0;
+        for (QWidget* c : keyControls) {
+            if (!c) continue;
+            ++found;
+            const QPoint tl = c->mapTo(container, QPoint(0, 0));
+            if (tl.x() < 0 || tl.x() + c->width() > container->width() + 1) ++clipped;
+        }
+        record(found >= 4 && clipped == 0,
+               QStringLiteral("结构 渲染控件无横向裁切 控件=%1 被裁=%2 侧栏宽=%3")
+                   .arg(found)
+                   .arg(clipped)
+                   .arg(container->width()));
     }
 
     // ---- 结构：Ribbon 图标尺寸必须是正方形（宽扁 = 图标被压扁的根因）----
@@ -359,6 +394,119 @@ QString runUiSelfCheck(QWidget* window) {
         } else {
             record(false, QStringLiteral("LOD 找不到点预算输入框"));
         }
+    }
+
+    // ---- 迭代 5：点云测量「特征识别」——Ribbon 动作 + 特征列表 Dock + 表解析 ----
+    {
+        auto* featureDock = window->findChild<QDockWidget*>(QStringLiteral("featureListDock"));
+        auto* featurePanel = window->findChild<FeatureListPanel*>(QStringLiteral("featureListPanel"));
+        const bool structOk = featureDock && featurePanel && featurePanel->columnCount() == 4 &&
+                              featurePanel->rowCount() == 0 && !featurePanel->emptyText().isEmpty() &&
+                              !featurePanel->detailText().isEmpty() && featureDock->isHidden();
+        record(structOk,
+               QStringLiteral("特征 列表 Dock 结构 停靠=%1 列=%2 空态=%3 默认隐藏=%4")
+                   .arg(featureDock ? 1 : 0)
+                   .arg(featurePanel ? featurePanel->columnCount() : 0)
+                   .arg(featurePanel ? (featurePanel->emptyText().isEmpty() ? 0 : 1) : 0)
+                   .arg(featureDock && featureDock->isHidden() ? 1 : 0));
+
+        const QStringList keys{QStringLiteral("measure.features"), QStringLiteral("measure.reverse"),
+                               QStringLiteral("measure.featureList"),
+                               QStringLiteral("measure.stepExport")};
+        int foundKeys = 0;
+        int enabledKeys = 0;
+        QAction* listToggle = nullptr;
+        for (const QString& k : keys) {
+            QAction* a = actionByKey(window, k);
+            if (!a) continue;
+            ++foundKeys;
+            if (a->isEnabled()) ++enabledKeys;
+            if (k == QStringLiteral("measure.featureList")) listToggle = a;
+        }
+        const bool actionsOk = foundKeys == keys.size() && enabledKeys == keys.size() &&
+                               listToggle && listToggle->isCheckable() && featureDock;
+        bool toggleOk = false;
+        if (actionsOk) {
+            const bool beforeVisible = featureDock->isVisible();
+            listToggle->trigger();
+            const bool shown = featureDock->isVisible() && listToggle->isChecked();
+            listToggle->trigger();
+            const bool hidden = !featureDock->isVisible() && !listToggle->isChecked();
+            toggleOk = shown && hidden && !beforeVisible;
+        }
+        record(actionsOk && toggleOk,
+               QStringLiteral("特征 Ribbon 动作 命中=%1/%2 可用=%3 列表开关联动=%4")
+                   .arg(foundKeys).arg(keys.size()).arg(enabledKeys)
+                   .arg(toggleOk ? QStringLiteral("显示/隐藏") : QStringLiteral("失效")));
+
+        bool parseOk = false;
+        QString parseDetail;
+        if (featurePanel) {
+            QJsonObject f0{{QStringLiteral("id"), 1}, {QStringLiteral("label"), 3},
+                           {QStringLiteral("type"), QStringLiteral("plane")},
+                           {QStringLiteral("points"), 1200},
+                           {QStringLiteral("axis"), QJsonArray{0.0, 0.0, 1.0}},
+                           {QStringLiteral("offset"), 12.5},
+                           {QStringLiteral("rms"), 0.021},
+                           {QStringLiteral("confidence"), 0.64},
+                           {QStringLiteral("dl_support"), 0.71}};
+            QJsonObject f1{{QStringLiteral("id"), 2}, {QStringLiteral("label"), 4},
+                           {QStringLiteral("type"), QStringLiteral("cylinder")},
+                           {QStringLiteral("hole"), true},
+                           {QStringLiteral("points"), 320},
+                           {QStringLiteral("radius"), 3.2},
+                           {QStringLiteral("diameter"), 6.4},
+                           {QStringLiteral("height"), 14.0},
+                           {QStringLiteral("axis"), QJsonArray{1.0, 0.0, 0.0}},
+                           {QStringLiteral("rms"), 0.035},
+                           {QStringLiteral("confidence"), 0.48},
+                           {QStringLiteral("dl_support"), 0.30}};
+            QJsonObject data{{QStringLiteral("features"), QJsonArray{f0, f1}},
+                             {QStringLiteral("source"), QStringLiteral("classic+dl")},
+                             {QStringLiteral("dl_used"), true},
+                             {QStringLiteral("dl_completed_points"), 42}};
+            QJsonObject metrics{{QStringLiteral("algorithm_id"), QStringLiteral("measure.feature-extract")},
+                                {QStringLiteral("device"), QJsonObject{{QStringLiteral("backend"), QStringLiteral("ort")},
+                                                                       {QStringLiteral("device"), QStringLiteral("cpu")}}},
+                                {QStringLiteral("data"), data},
+                                {QStringLiteral("metrics"), QJsonArray{
+                                    QJsonObject{{QStringLiteral("key"), QStringLiteral("coverage")}, {QStringLiteral("value"), 0.8}},
+                                    QJsonObject{{QStringLiteral("key"), QStringLiteral("mean_confidence")}, {QStringLiteral("value"), 0.56}},
+                                    QJsonObject{{QStringLiteral("key"), QStringLiteral("root_rms")}, {QStringLiteral("value"), 0.027}},
+                                    QJsonObject{{QStringLiteral("key"), QStringLiteral("elapsed_ms")}, {QStringLiteral("value"), 1530.0}}}}};
+            const bool filled = featurePanel->setResult(QStringLiteral("synthetic"), metrics);
+            const bool rowsOk = filled && featurePanel->rowCount() == 2 &&
+                                featurePanel->typeText(0) == QStringLiteral("平面") &&
+                                featurePanel->typeText(1) == QStringLiteral("圆孔") &&
+                                featurePanel->geometryText(0).contains(QStringLiteral("偏置")) &&
+                                featurePanel->geometryText(1).contains(QStringLiteral("Ø6.40")) &&
+                                featurePanel->labelAt(1) == 4 &&
+                                featurePanel->summaryText().contains(QStringLiteral("特征 2")) &&
+                                featurePanel->summaryText().contains(QStringLiteral("圆孔 1")) &&
+                                featurePanel->summaryText().contains(QStringLiteral("归属 80.0%")) &&
+                                featurePanel->summaryText().contains(QStringLiteral("DL classic+dl")) &&
+                                featurePanel->summaryText().contains(QStringLiteral("边界补全 42 点"));
+            bool selectOk = false;
+            if (rowsOk) {
+                featurePanel->selectRow(1);
+                const bool on = featurePanel->selectedLabel() == 4 &&
+                                featurePanel->detailText().contains(QStringLiteral("Ø6.40")) &&
+                                featurePanel->detailText().contains(QStringLiteral("DL 一致 30%"));
+                featurePanel->selectRow(-1);
+                const bool off = featurePanel->selectedLabel() == 0;
+                selectOk = on && off;
+            }
+            featurePanel->clear();
+            const bool cleared = featurePanel->rowCount() == 0 && !featurePanel->emptyText().isEmpty() &&
+                                 featurePanel->selectedLabel() == 0;
+            parseOk = rowsOk && selectOk && cleared;
+            parseDetail = QStringLiteral("行=%1 摘要=%2 选中/详情=%3 清空=%4")
+                              .arg(featurePanel->rowCount())
+                              .arg(rowsOk ? QStringLiteral("命中") : QStringLiteral("不符"))
+                              .arg(selectOk ? QStringLiteral("命中") : QStringLiteral("不符"))
+                              .arg(cleared ? 1 : 0);
+        }
+        record(parseOk, QStringLiteral("特征 表解析（类型/几何/置信/摘要） %1").arg(parseDetail));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

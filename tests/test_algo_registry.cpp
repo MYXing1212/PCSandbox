@@ -44,7 +44,8 @@ const std::vector<Provider>& providers() {
          {"defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
           "defect.surface-residual", "defect.instance-seg", "defect.multimodal-seg",
           "defect.text-prompt-seg"}},
-        {"pcdv_measure.dll", "pcdv.measure", {"measure.primitive-seg", "measure.dimensions"}},
+        {"pcdv_measure.dll", "pcdv.measure",
+         {"measure.primitive-seg", "measure.dimensions", "measure.feature-extract", "measure.reverse-model"}},
     };
     return kProviders;
 }
@@ -117,7 +118,7 @@ TEST(AlgoRegistry, AllFourDllsHandshakeAndListAllAlgos) {
     }
 
     EXPECT_EQ(loaded, 4);
-    EXPECT_EQ(allIds.size(), 18u);  // 18 个 algo_id 统一导出
+    EXPECT_EQ(allIds.size(), 20u);  // 20 个 algo_id 统一导出（measure 新增 feature-extract / reverse-model）
 
     // 全部 id 全局唯一
     for (size_t i = 0; i < allIds.size(); ++i)

@@ -92,14 +92,17 @@ OrtBackend::~OrtBackend() = default;
 
 PcdvStatus OrtBackend::loadModel(const ModelSpec& spec) {
     if (spec.weightPath.empty()) return PCDV_ERR_NO_MODEL;
-    try {
+    const bool cudaAvailable = CudaContext::instance().probeGpu().available;
+    // Windows 版 ORT 1.20 的 ORTCHAR_T = wchar_t；std::filesystem::path 完成 char -> wchar_t 转换。
+    const std::filesystem::path modelPath(spec.weightPath);
+    const auto createSession = [&](bool withCuda) {
         Ort::SessionOptions opts;
         opts.SetIntraOpNumThreads(0);
-        if (m_impl->gpuSession) {
+        if (withCuda) {
             // CUDA EP：ORT 1.20 用 V2 options；device_id 由 spec 或环境决定，
             // 主 stream 的注入需要 C API user_compute_stream，此处不伪造 stream 句柄。
             OrtCUDAProviderOptionsV2* cudaOpts = nullptr;
-            if (Ort::GetApi().CreateCUDAProviderOptions(&cudaOpts) == nullptr) {
+            if (Ort::GetApi().CreateCUDAProviderOptions(&cudaOpts) != nullptr) {
                 const char* keys[] = {"device_id"};
                 const char* vals[] = {"0"};
                 Ort::GetApi().UpdateCUDAProviderOptions(cudaOpts, keys, vals, 1);
@@ -107,9 +110,24 @@ PcdvStatus OrtBackend::loadModel(const ModelSpec& spec) {
                 Ort::GetApi().ReleaseCUDAProviderOptions(cudaOpts);
             }
         }
-        // Windows 版 ORT 1.20 的 ORTCHAR_T = wchar_t；std::filesystem::path 完成 char -> wchar_t 转换。
-        const std::filesystem::path modelPath(spec.weightPath);
-        m_impl->session = std::make_unique<Ort::Session>(m_impl->env, modelPath.c_str(), opts);
+        return std::make_unique<Ort::Session>(m_impl->env, modelPath.c_str(), opts);
+    };
+    try {
+        // 之前 gpuSession 恒 false：即便本机有 CUDA 与 onnxruntime_providers_cuda.dll，
+        // 所有 ONNX 推理仍落 CPU EP。这里按 GPU 可用性挂 CUDA EP，创建失败自动回退 CPU。
+        bool usedGpu = false;
+        try {
+            m_impl->session = createSession(cudaAvailable);
+            usedGpu = cudaAvailable;
+        } catch (const Ort::Exception& e) {
+            if (!cudaAvailable) throw;
+            Log::warn("OrtBackend", std::string("CUDA EP 会话创建失败，回退 CPU EP: ") + e.what());
+            m_impl->session = createSession(false);
+            usedGpu = false;
+        }
+        m_impl->gpuSession = usedGpu;
+        m_status.device = usedGpu ? "GPU" : "CPU";
+        if (usedGpu) Log::info("OrtBackend", "ONNX Runtime 会话已挂载 CUDAExecutionProvider");
 
         m_impl->inNameStore = spec.inputNames;
         m_impl->outNameStore = spec.outputNames;

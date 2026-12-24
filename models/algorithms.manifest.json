@@ -536,6 +536,58 @@
         "unknown_policy": "unknown"
       },
       "description": "PCA 主轴定向包围盒、AABB 三向尺寸、厚度、平面度；配置名义尺寸/公差后输出偏差与 pass 判定"
+    },
+    {
+      "id": "measure.feature-extract",
+      "name": "特征自动识别抽取",
+      "kind": "measure",
+      "type": "classic",
+      "risk": "read",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "measure",
+        "required": [],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "自动识别抽取几何特征实例（平面/圆柱/圆孔/球面）：实例级点数/尺寸/轴向/残差/置信度 + 逐点特征标签；经典 RANSAC 基线，可选 DL 局部形状先验融合"
+    },
+    {
+      "id": "measure.reverse-model",
+      "name": "逆向建模与 STEP 导出",
+      "kind": "measure",
+      "type": "classic",
+      "risk": "read",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "measure",
+        "required": [],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "由自动识别的几何特征构造 OpenCascade BRep 拓扑（平面/圆柱/圆孔/球面解析面片，可缝合实体化），导出 STEP（AP214IS/MM）并采样重建曲面点云用于预览"
     }
   ]
 }

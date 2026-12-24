@@ -9,6 +9,7 @@
 #include "ThemeManager.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QCursor>
 #include <QDateTime>
 #include <QFileDialog>
@@ -136,13 +137,29 @@ void FilePageController::importWorker(QString path, std::shared_ptr<pcdv::PointC
                 });
                 m_renderObjects->insert(id, obj);
             }
-            // 新建对象默认着色（Rgb）必须跟随 Ribbon 当前下拉：用户在别的页签把
-            // 着色切到"标量场 LUT"后再导入，界面显示 LUT 而对象还是 Rgb 就"显示什么不是什么"。
-            // 这里只灌新建对象；已有对象（可能已被缺陷/配准结果设为 Classify 等）不动。
+            // 着色方式随数据自适应：XYZ+RGB 点云导入即按顶点 RGB 呈现（否则彩色数据看不到颜色）；
+            // 纯 XYZ/强度点云若还停在「顶点 RGB」会整片画成 NaN 中灰，这里退到强度/标量场 LUT。
+            if (QComboBox* shadingCombo = m_ribbon->shadingCombo()) {
+                int desired = shadingCombo->currentIndex();
+                if (target->hasRgb()) {
+                    desired = 0;  // 顶点 RGB
+                } else if (desired == 0) {
+                    bool hasIntensity = false;
+                    for (const auto& f : target->fields()) {
+                        if (f.name() == "intensity") hasIntensity = true;
+                    }
+                    if (hasIntensity) desired = 3;        // 强度
+                    else if (!target->fields().empty()) desired = 2;  // 标量场 LUT
+                }
+                if (desired != shadingCombo->currentIndex()) shadingCombo->setCurrentIndex(desired);
+            }
             if (pcdv::render::RenderObject* obj = m_renderObjects->value(id)) {
                 obj->shading = static_cast<pcdv::ShadingMode>(m_ribbon->shadingCombo()->currentIndex());
                 obj->colorMap = static_cast<pcdv::ColorMap>(m_ribbon->colorMapCombo()->currentIndex());
                 obj->pointSize = static_cast<float>(m_ribbon->pointSizeSlider()->value());
+                obj->rgbGain = m_ribbon->rgbGainSlider()
+                                   ? static_cast<float>(m_ribbon->rgbGainSlider()->value()) / 100.0f
+                                   : 1.0f;
             }
             applyRenderSettings();
             m_views->setObject(m_renderObjects->value(id));
