@@ -106,5 +106,14 @@
   "git": "3668cd7*",
   "report_time": "2026-12-23 22:50:34",
   "note": "v1.3 迭代 5：确定性 Agent（Plan/Act + 审批 + 检查点恢复 + --json 摘要）、skills 领域技能（defect-eval/param-sweep/failure-review）、docs/agent.md 与 73 项 Agent 自检"
+ },
+ {
+  "probe_time": "2026-12-24T22:15:03",
+  "pass": 60,
+  "total": 60,
+  "screenshots": 31,
+  "git": "0d14e4f*",
+  "report_time": "2026-12-24 22:15:09",
+  "note": "v1.3 五轮迭代专家团验收复核：单测 71/71、--uitest 19、探针 60/60（31 截图）、MCP 48、Agent 73，11 页报告"
  }
 ]

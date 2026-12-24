@@ -1,6 +1,6 @@
 {
  "schema": "pcdv.eval/1",
- "generated_at": "2026-12-23T22:50:34",
+ "generated_at": "2026-12-24T22:15:12",
  "thresholds": {
   "instance_iou": 0.1,
   "voxel_mm": 4.0,

@@ -44,13 +44,13 @@
     "data_dir": "samples/industrial",
     "env": {
         "dpr": 1.5,
-        "finished_at": "2026-12-23T22:50:31",
-        "run_id": "probe-20261223T144903Z",
+        "finished_at": "2026-12-24T22:15:03",
+        "run_id": "probe-20261224T141302Z",
         "title": "鉴云 CloudSentry · 点云算法验证平台",
         "window_size": "1600x960"
     },
     "fail": 0,
-    "generated_at": "2026-12-23T22:50:31",
+    "generated_at": "2026-12-24T22:15:03",
     "out_dir": "reports/raw",
     "pass": 60,
     "screenshots": [
@@ -307,13 +307,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 156,
+                "import_ms": 137,
                 "path": "samples/industrial/flange_pipe.xyz",
                 "points": 37180,
                 "scalar_fields": 1,
                 "source_path": "samples/industrial/flange_pipe.xyz"
             },
-            "detail": "37180 点 · 导入 156 ms",
+            "detail": "37180 点 · 导入 137 ms",
             "id": "import.flange_pipe",
             "module": "data-io",
             "ok": true,
@@ -322,13 +322,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 98,
+                "import_ms": 111,
                 "path": "samples/industrial/sheet_bracket.ply",
                 "points": 21760,
                 "scalar_fields": 1,
                 "source_path": "samples/industrial/sheet_bracket.ply"
             },
-            "detail": "21760 点 · 导入 98 ms",
+            "detail": "21760 点 · 导入 111 ms",
             "id": "import.sheet_bracket",
             "module": "data-io",
             "ok": true,
@@ -337,13 +337,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 63,
+                "import_ms": 65,
                 "path": "samples/industrial/flange_pipe_8k.pcd",
                 "points": 8000,
                 "scalar_fields": 0,
                 "source_path": "samples/industrial/flange_pipe_8k.pcd"
             },
-            "detail": "8000 点 · 导入 63 ms",
+            "detail": "8000 点 · 导入 65 ms",
             "id": "import.flange_pipe_8k_pcd",
             "module": "data-io",
             "ok": true,
@@ -352,13 +352,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 78,
+                "import_ms": 77,
                 "path": "samples/industrial/weld_scan.xyz",
                 "points": 19200,
                 "scalar_fields": 1,
                 "source_path": "samples/industrial/weld_scan.xyz"
             },
-            "detail": "19200 点 · 导入 78 ms",
+            "detail": "19200 点 · 导入 77 ms",
             "id": "import.weld_scan",
             "module": "data-io",
             "ok": true,
@@ -369,7 +369,7 @@
                 "bit_depth": 16,
                 "calibrated": true,
                 "height": 480,
-                "import_ms": 62,
+                "import_ms": 61,
                 "offset": 50,
                 "path": "samples/industrial/weld_seam_depth.png",
                 "raw_max": 10285,
@@ -377,7 +377,7 @@
                 "scale": 0.019999999552965164,
                 "width": 640
             },
-            "detail": "640×480 · 16bit · 已标定 · 导入 62 ms",
+            "detail": "640×480 · 16bit · 已标定 · 导入 61 ms",
             "id": "import.weld_depth",
             "module": "data-io",
             "ok": true,
@@ -386,13 +386,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 83,
+                "import_ms": 62,
                 "path": "samples/industrial/register_bracket_ref.xyz",
                 "points": 11943,
                 "scalar_fields": 1,
                 "source_path": "samples/industrial/register_bracket_ref.xyz"
             },
-            "detail": "11943 点 · 导入 83 ms",
+            "detail": "11943 点 · 导入 62 ms",
             "id": "import.register_ref",
             "module": "data-io",
             "ok": true,
@@ -401,13 +401,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 61,
+                "import_ms": 77,
                 "path": "samples/industrial/register_bracket_src.xyz",
                 "points": 9793,
                 "scalar_fields": 1,
                 "source_path": "samples/industrial/register_bracket_src.xyz"
             },
-            "detail": "9793 点 · 导入 61 ms",
+            "detail": "9793 点 · 导入 77 ms",
             "id": "import.register_src",
             "module": "data-io",
             "ok": true,
@@ -430,13 +430,13 @@
         {
             "data": {
                 "has_rgb": false,
-                "import_ms": 139,
+                "import_ms": 74,
                 "path": "reports/raw/bracket_subset.obj",
                 "points": 200,
                 "scalar_fields": 0,
                 "source_path": "reports/raw/bracket_subset.obj"
             },
-            "detail": "200 点 · 导入 139 ms",
+            "detail": "200 点 · 导入 74 ms",
             "id": "import.obj_subset",
             "module": "data-io",
             "ok": true,
@@ -531,7 +531,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "denoise.dmrdenoise",
-                "entity_id": "49d698a4-d3a2-4057-88ff-ab7d0bbad8ab",
+                "entity_id": "28de04f5-822c-4c55-b18f-8946fac34b5d",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -559,7 +559,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 23571
+                            "value": 52655
                         }
                     ],
                     "params": {
@@ -586,9 +586,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 23703
+                "wall_ms": 52800
             },
-            "detail": "耗时 23703 ms · 结果 37180 点",
+            "detail": "耗时 52800 ms · 结果 37180 点",
             "id": "algo.dmr",
             "module": "denoise",
             "ok": true,
@@ -598,7 +598,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "denoise.sor",
-                "entity_id": "0f3d58e8-5c84-4ac0-bf94-4e969fde1c36",
+                "entity_id": "16aaeaa6-6c7d-4563-b409-5d3ad2f2cfac",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -626,7 +626,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 79
+                            "value": 138
                         }
                     ],
                     "params": {
@@ -657,9 +657,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 216
+                "wall_ms": 278
             },
-            "detail": "耗时 216 ms · 结果 36993 点",
+            "detail": "耗时 278 ms · 结果 36993 点",
             "id": "algo.sor",
             "module": "denoise",
             "ok": true,
@@ -667,11 +667,11 @@
         },
         {
             "data": {
-                "gt_entity": "2fabb457-00a0-454b-b6b2-55f0f3716933",
+                "gt_entity": "7af34cf6-0de7-4cdd-8d90-4d459e70d18f",
                 "gt_outliers": 180,
                 "gt_points": 37180
             },
-            "detail": "GT 实体 2fabb457-00a0-454b-b6b2-55f0f3716933（37180 点，其中离群标签 180 点）；输入保持 8dce60e9-d77c-49f8-a602-5d527d6e8bc6，结果面板按 data.has_gt 切换为与 GT 比对",
+            "detail": "GT 实体 7af34cf6-0de7-4cdd-8d90-4d459e70d18f（37180 点，其中离群标签 180 点）；输入保持 4a111665-cd1a-4abd-ab1e-0e8d7c2470ab，结果面板按 data.has_gt 切换为与 GT 比对",
             "id": "denoise.gt_bind",
             "module": "denoise",
             "ok": true,
@@ -681,7 +681,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "denoise.sor",
-                "entity_id": "80173a59-72c3-412b-8772-b830f7b57a39",
+                "entity_id": "9e740c09-7219-461f-9d62-435377102bc4",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -748,7 +748,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 78
+                            "value": 132
                         }
                     ],
                     "params": {
@@ -779,9 +779,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 247
+                "wall_ms": 325
             },
-            "detail": "耗时 247 ms · 结果 36993 点",
+            "detail": "耗时 325 ms · 结果 36993 点",
             "id": "algo.sor_gt",
             "module": "denoise",
             "ok": true,
@@ -808,7 +808,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "denoise.ror",
-                "entity_id": "34d901db-0d7b-4a27-8e51-1d5e1593e29e",
+                "entity_id": "b03bcdb8-4699-4af1-83bf-e6c5aabf3c24",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -875,7 +875,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 40
+                            "value": 85
                         }
                     ],
                     "params": {
@@ -906,9 +906,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 218
+                "wall_ms": 304
             },
-            "detail": "耗时 218 ms · 结果 36995 点",
+            "detail": "耗时 304 ms · 结果 36995 点",
             "id": "algo.ror",
             "module": "denoise",
             "ok": true,
@@ -918,7 +918,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "register.geotrans-icp",
-                "entity_id": "e8539265-bdca-4c79-b81c-fbf439508579",
+                "entity_id": "87ec6472-bfeb-4727-b2d1-5f37f6516a26",
                 "fallback": false,
                 "log_text": "体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）",
                 "metrics": {
@@ -952,7 +952,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 402
+                            "value": 716
                         }
                     ],
                     "params": {
@@ -980,9 +980,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 535
+                "wall_ms": 930
             },
-            "detail": "耗时 535 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）",
+            "detail": "耗时 930 ms · 结果 9793 点 · 日志: 体素尺度归一：点云间距与 2.50cm 训练体素不一致，推理期输入缩放 ×0.356（原始几何不变）",
             "id": "algo.geotrans_icp",
             "module": "register",
             "ok": true,
@@ -992,7 +992,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "register.icp",
-                "entity_id": "ac36bf9e-3dea-42c2-bb3d-8a70d0c9a85c",
+                "entity_id": "894143a5-d84e-4c9e-afef-b5ae0cdbd3b6",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -1026,7 +1026,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 161
+                            "value": 258
                         }
                     ],
                     "params": {
@@ -1053,9 +1053,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 283
+                "wall_ms": 448
             },
-            "detail": "耗时 283 ms · 结果 9793 点",
+            "detail": "耗时 448 ms · 结果 9793 点",
             "id": "algo.icp",
             "module": "register",
             "ok": true,
@@ -1072,7 +1072,7 @@
             "data": {
                 "active_scalar": -1,
                 "algo_id": "register.quality-eval",
-                "entity_id": "7e94d5b1-4925-435a-82a1-20fdd4b88759",
+                "entity_id": "626ffb8f-3cf9-46fc-a4ba-afc14952f11a",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -1120,7 +1120,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 165
+                            "value": 267
                         }
                     ],
                     "params": {
@@ -1148,9 +1148,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 292
+                "wall_ms": 392
             },
-            "detail": "耗时 292 ms · 结果 9793 点",
+            "detail": "耗时 392 ms · 结果 9793 点",
             "id": "algo.quality_eval",
             "module": "register",
             "ok": true,
@@ -1160,7 +1160,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.pointnet2-seg",
-                "entity_id": "6757973b-c229-44e8-9205-485a73444514",
+                "entity_id": "5b490cbf-7bf2-4b69-b8d7-248d6146e201",
                 "fallback": false,
                 "label_text": "0:5643 3:656 4:30881",
                 "labels_hist": {
@@ -1186,7 +1186,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 140
+                            "value": 402
                         }
                     ],
                     "params": {
@@ -1214,9 +1214,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 267
+                "wall_ms": 589
             },
-            "detail": "耗时 267 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
+            "detail": "耗时 589 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
             "id": "algo.pointnet2_seg",
             "module": "defect",
             "ok": true,
@@ -1226,7 +1226,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.normal-anomaly",
-                "entity_id": "3090bbb6-16fa-4fe8-8541-a4bcb82defa4",
+                "entity_id": "dad3ebc0-82af-4f4f-add5-599186667c8c",
                 "fallback": false,
                 "label_text": "0:29539 1:7641",
                 "labels_hist": {
@@ -1251,7 +1251,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 75
+                            "value": 127
                         }
                     ],
                     "params": {
@@ -1279,9 +1279,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 234
+                "wall_ms": 277
             },
-            "detail": "耗时 234 ms · 结果 37180 点 · 类0=29539 类1=7641",
+            "detail": "耗时 277 ms · 结果 37180 点 · 类0=29539 类1=7641",
             "id": "algo.normal_anomaly",
             "module": "defect",
             "ok": true,
@@ -1291,7 +1291,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.anomaly-3d",
-                "entity_id": "25fe97de-fc8e-4501-b7e6-51feb53c0940",
+                "entity_id": "de0fb128-1c49-4351-af7c-8ab5d792652c",
                 "fallback": true,
                 "fallback_reason": "3D 异常检测模型/后端不可用，已回退局部平面残差基线",
                 "label_text": "0:36437 1:743",
@@ -1319,7 +1319,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 67
+                            "value": 111
                         }
                     ],
                     "params": {
@@ -1348,9 +1348,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 203
+                "wall_ms": 263
             },
-            "detail": "耗时 203 ms · 结果 37180 点 · 类0=36437 类1=743 · 日志: 3D 异常检测模型/后端不可用，已回退局部平面残差基线",
+            "detail": "耗时 263 ms · 结果 37180 点 · 类0=36437 类1=743 · 日志: 3D 异常检测模型/后端不可用，已回退局部平面残差基线",
             "id": "algo.anomaly_3d",
             "module": "defect",
             "ok": true,
@@ -1360,7 +1360,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.instance-seg",
-                "entity_id": "ebdcefd7-b74d-4c41-ae54-08e9fc82ccf9",
+                "entity_id": "ff831727-c7ab-454b-9092-00392c63d4ab",
                 "fallback": false,
                 "label_text": "0:37013 1:11 2:6 3:11 4:139",
                 "labels_hist": {
@@ -1396,7 +1396,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 73
+                            "value": 126
                         }
                     ],
                     "params": {
@@ -1425,9 +1425,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 206
+                "wall_ms": 276
             },
-            "detail": "耗时 206 ms · 结果 37180 点 · 类0=37013 类1=11 类2=6 类3=11 类4=139",
+            "detail": "耗时 276 ms · 结果 37180 点 · 类0=37013 类1=11 类2=6 类3=11 类4=139",
             "id": "algo.instance_seg",
             "module": "defect",
             "ok": true,
@@ -1437,7 +1437,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.multimodal-seg",
-                "entity_id": "96643ddb-80e4-4749-971b-d7602557346a",
+                "entity_id": "2da747d9-db06-4cb8-af95-99db998a65c2",
                 "fallback": true,
                 "fallback_reason": "多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
                 "label_text": "0:14630 1:4570",
@@ -1466,7 +1466,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 30
+                            "value": 52
                         }
                     ],
                     "params": {
@@ -1494,9 +1494,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 168
+                "wall_ms": 203
             },
-            "detail": "耗时 168 ms · 结果 19200 点 · 类0=14630 类1=4570 · 日志: 多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
+            "detail": "耗时 203 ms · 结果 19200 点 · 类0=14630 类1=4570 · 日志: 多模态缺陷检测模型/后端不可用，已回退深度融合（曲率+深度梯度）基线",
             "id": "algo.multimodal_seg",
             "module": "defect",
             "ok": true,
@@ -1523,10 +1523,10 @@
         {
             "data": {
                 "gt_defect_points": 117,
-                "gt_entity": "daf0c413-f38a-4cce-a77c-7703c8edce77",
+                "gt_entity": "50031013-f159-48c1-8606-ae45ec30470e",
                 "gt_points": 37180
             },
-            "detail": "GT 实体 daf0c413-f38a-4cce-a77c-7703c8edce77（37180 点，缺陷标签 117 点：凹坑 92 + 划痕 25）；输入保持 8dce60e9-d77c-49f8-a602-5d527d6e8bc6",
+            "detail": "GT 实体 50031013-f159-48c1-8606-ae45ec30470e（37180 点，缺陷标签 117 点：凹坑 92 + 划痕 25）；输入保持 4a111665-cd1a-4abd-ab1e-0e8d7c2470ab",
             "id": "defect.gt_bind",
             "module": "defect",
             "ok": true,
@@ -1536,7 +1536,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.surface-residual",
-                "entity_id": "f7fa3d9b-8949-46ef-9898-f619c433efb6",
+                "entity_id": "593f778c-cb1e-49ed-b04b-29498fa16edb",
                 "fallback": false,
                 "label_text": "0:37000 1:153 2:27",
                 "labels_hist": {
@@ -1657,7 +1657,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 490
+                            "value": 863
                         }
                     ],
                     "params": {
@@ -1694,9 +1694,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 671
+                "wall_ms": 1121
             },
-            "detail": "耗时 671 ms · 结果 37180 点 · 类0=37000 类1=153 类2=27",
+            "detail": "耗时 1121 ms · 结果 37180 点 · 类0=37000 类1=153 类2=27",
             "id": "algo.surface_residual",
             "module": "defect",
             "ok": true,
@@ -1731,7 +1731,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "defect.pointnet2-seg",
-                "entity_id": "1915527e-9cb4-4f83-8bfc-25493e7b963c",
+                "entity_id": "c293eca0-c50b-4e93-b1fb-8bb2ad41fd06",
                 "fallback": false,
                 "label_text": "0:5643 3:656 4:30881",
                 "labels_hist": {
@@ -1847,7 +1847,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 86
+                            "value": 254
                         }
                     ],
                     "params": {
@@ -1875,9 +1875,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 293
+                "wall_ms": 498
             },
-            "detail": "耗时 293 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
+            "detail": "耗时 498 ms · 结果 37180 点 · 类0=5643 类3=656 类4=30881",
             "id": "algo.pointnet2_gt",
             "module": "defect",
             "ok": true,
@@ -1915,7 +1915,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "measure.dimensions",
-                "entity_id": "b9dae034-770e-46cb-9bc4-70d40b04ba8b",
+                "entity_id": "6f791425-29fa-4ab1-adbb-2aa1546c006d",
                 "fallback": false,
                 "log_text": "",
                 "metrics": {
@@ -2011,7 +2011,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 0
+                            "value": 1
                         }
                     ],
                     "params": {
@@ -2042,9 +2042,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 117
+                "wall_ms": 125
             },
-            "detail": "耗时 117 ms · 结果 21760 点",
+            "detail": "耗时 125 ms · 结果 21760 点",
             "id": "algo.dimensions",
             "module": "measure",
             "ok": true,
@@ -2066,7 +2066,7 @@
             "data": {
                 "active_scalar": 0,
                 "algo_id": "measure.primitive-seg",
-                "entity_id": "0dc55cb6-6083-41e6-8b38-07e2fb06a84d",
+                "entity_id": "75bd1038-2565-49ef-83ef-1d38370e540c",
                 "fallback": false,
                 "label_text": "0:6173 1:7579 2:3272 3:3243 4:109 5:102 6:203 7:105 8:127 9:199 10:116 11:105 12:104 13:113 14:111 15:99",
                 "labels_hist": {
@@ -2169,7 +2169,7 @@
                             "key": "elapsed_ms",
                             "pass": null,
                             "unit": "ms",
-                            "value": 793
+                            "value": 1484
                         }
                     ],
                     "params": {
@@ -2200,9 +2200,9 @@
                     0,
                     1
                 ],
-                "wall_ms": 933
+                "wall_ms": 1627
             },
-            "detail": "耗时 933 ms · 结果 21760 点 · 类0=6173 类1=7579 类2=3272 类3=3243 类4=109 类5=102 类6=203 类7=105 类8=127 类9=199 类10=116 类11=105 类12=104 类13=113 类14=111 类15=99",
+            "detail": "耗时 1627 ms · 结果 21760 点 · 类0=6173 类1=7579 类2=3272 类3=3243 类4=109 类5=102 类6=203 类7=105 类8=127 类9=199 类10=116 类11=105 类12=104 类13=113 类14=111 类15=99",
             "id": "algo.primitive_seg",
             "module": "measure",
             "ok": true,
@@ -2232,11 +2232,11 @@
                     "measure.primitive-seg"
                 ],
                 "algorithms_count": 2,
-                "created_at": "2026-12-23T14:50:24Z",
-                "file": "out/reports/measure_20261223_225024.json",
+                "created_at": "2026-12-24T14:14:56Z",
+                "file": "out/reports/measure_20261224_221456.json",
                 "input_name": "sheet_bracket.ply"
             },
-            "detail": "生成 out/reports/measure_20261223_225024.json：会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at",
+            "detail": "生成 out/reports/measure_20261224_221456.json：会话级汇总 2 个算法结果（measure.dimensions、measure.primitive-seg），输入 sheet_bracket.ply，含 created_at",
             "id": "report.export",
             "module": "measure",
             "ok": true,
@@ -2246,11 +2246,11 @@
             "data": {
                 "file": "reports/raw/measure_metrics.csv",
                 "header_has_run_id": true,
-                "run_id": "probe-20261223T144903Z",
+                "run_id": "probe-20261224T141302Z",
                 "run_rows": 1,
-                "total_rows": 26
+                "total_rows": 27
             },
-            "detail": "生成 reports/raw/measure_metrics.csv（13737 字节，共 26 行；表头含 run_id，本批次 run_id=probe-20261223T144903Z 共 1 行）",
+            "detail": "生成 reports/raw/measure_metrics.csv（14383 字节，共 27 行；表头含 run_id，本批次 run_id=probe-20261224T141302Z 共 1 行）",
             "id": "export.metrics_csv",
             "module": "measure",
             "ok": true,
@@ -2323,9 +2323,9 @@
             "data": {
                 "columns": 7,
                 "dock_independent": true,
-                "rows": 125
+                "rows": 142
             },
-            "detail": "行数=125 列数=7 列头结论=结论 列 id=col_verdict 非法结论词=0 禁用 objectName=0",
+            "detail": "行数=142 列数=7 列头结论=结论 列 id=col_verdict 非法结论词=0 禁用 objectName=0",
             "id": "history.open",
             "module": "shell",
             "ok": true,

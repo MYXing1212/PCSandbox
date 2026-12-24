@@ -154,7 +154,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h1>点云去噪</h1>
   <p>DMR-Denoise / SOR / ROR 在含飞点法兰管件上的对比</p>
   <div class="chips"><span class="badge ok">全部通过</span><span class="badge info">用例 6/6 PASS</span><span class="badge info">截图 4/4 校验通过</span></div>
-  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-23 22:50:34</b></span></div>
+  <div class="meta"><span>探针输出 <b>reports/raw/probe_result.json</b></span><span>生成时间 <b>2026-12-24 22:16:11</b></span></div>
 </div>
 <section class="section">
   <h2>测试方法</h2>
@@ -170,7 +170,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>去噪结果对比（同一输入，37,180 点）</h2>
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th>算法</th><th>后端</th><th class="num">输入点数</th><th class="num">输出点数</th><th class="num">剔除点数</th><th class="num">保留率</th><th class="num">算法耗时</th><th class="num">端到端耗时</th><th>参数</th></tr></thead>
-    <tbody><tr><td>DMR-Denoise（深度学习）<br><code>denoise.dmrdenoise</code></td><td>ort / CPU</td><td class='num'>37,180</td><td class='num'>37,180</td><td class='num'>0</td><td class='num'>100.0%</td><td class='num'>23,571 ms</td><td class='num'>23,703 ms</td><td><code>device_mode=auto</code></td></tr><tr><td>SOR 统计离群点移除<br><code>denoise.sor</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,993</td><td class='num'>187</td><td class='num'>99.5%</td><td class='num'>79 ms</td><td class='num'>216 ms</td><td><code>knn=20，std_mul=2</code></td></tr><tr><td>ROR 半径离群点剔除<br><code>denoise.ror</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,995</td><td class='num'>185</td><td class='num'>99.5%</td><td class='num'>40 ms</td><td class='num'>218 ms</td><td><code>knn=8，radius_mul=2</code></td></tr></tbody>
+    <tbody><tr><td>DMR-Denoise（深度学习）<br><code>denoise.dmrdenoise</code></td><td>ort / CPU</td><td class='num'>37,180</td><td class='num'>37,180</td><td class='num'>0</td><td class='num'>100.0%</td><td class='num'>52,655 ms</td><td class='num'>52,800 ms</td><td><code>device_mode=auto</code></td></tr><tr><td>SOR 统计离群点移除<br><code>denoise.sor</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,993</td><td class='num'>187</td><td class='num'>99.5%</td><td class='num'>138 ms</td><td class='num'>278 ms</td><td><code>knn=20，std_mul=2</code></td></tr><tr><td>ROR 半径离群点剔除<br><code>denoise.ror</code></td><td>classic / cpu</td><td class='num'>37,180</td><td class='num'>36,995</td><td class='num'>185</td><td class='num'>99.5%</td><td class='num'>85 ms</td><td class='num'>304 ms</td><td><code>knn=8，radius_mul=2</code></td></tr></tbody>
   </table></div>
   <h3 style="margin:18px 0 8px">逐点 GT 评估（结果云剔除索引 × 飞点掩码 / 缺陷标签）</h3>
   <div class="tbl-wrap"><table class="tbl">
@@ -179,7 +179,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   </table></div>
   <div class="callout warn"><b>结果解读（基于逐点评估）：</b>
     <ul style="margin:6px 0 0;padding-left:20px">
-      <li><b>DMR-Denoise</b>：输出点数与输入相同（37,180），属于“点位置回归去噪”而非抽稀删除；CPU（ORT）端到端约 23.7 s。</li>
+      <li><b>DMR-Denoise</b>：输出点数与输入相同（37,180），属于“点位置回归去噪”而非抽稀删除；CPU（ORT）端到端约 52.8 s。</li>
       <li><b>SOR</b>：默认 <code>std_mul=2.0</code>（本轮由 1.0 调整并回归验证）：剔除 187 点，命中 180/180 个飞点（召回 100.0%），剔除精确率 96.3%，仅误删 7 个正常点（占正常点 0.02%），缺陷点误删 0 个。调整前（std_mul=1.0）剔除 1,312 点，其中 1,132 个为正常点（精确率 13.7%）。</li>
       <li><b>ROR</b>：默认 <code>radius_mul=2</code>（本轮由 1.5 调整并回归验证）：剔除 185 点，命中 180/180 个飞点（召回 100.0%），精确率 97.3%，误删正常点 5 个（占正常点 0.01%），缺陷点误删 0 个。调整前（radius_mul=1.5）剔除 317 点，其中 137 个为正常点（精确率 56.8%）。</li>
     </ul>
@@ -191,7 +191,7 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
   <h2>用例执行结果（6 项）</h2>
   <div class="tbl-wrap"><table class="tbl">
 <thead><tr><th class="num">#</th><th>用例 ID</th><th>测试内容</th><th>结果</th><th>实测详情 / 指标</th></tr></thead>
-<tbody><tr><td class='num'>1</td><td><code>algo.dmr</code></td><td>DMR-Denoise（深度学习）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 23703 ms · 结果 37180 点</td></tr><tr><td class='num'>2</td><td><code>algo.sor</code></td><td>SOR 统计离群点移除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 216 ms · 结果 36993 点</td></tr><tr><td class='num'>3</td><td><code>denoise.gt_bind</code></td><td>去噪页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入</td><td><span class="badge ok">PASS</span></td><td>GT 实体 2fabb457-00a0-454b-b6b2-55f0f3716933（37180 点，其中离群标签 180 点）；输入保持 8dce60e9-d77c-49f8-a602-5d527d6e8bc6，结果面板按 data.has_gt 切换为与 GT 比对</td></tr><tr><td class='num'>4</td><td><code>algo.sor_gt</code></td><td>SOR + GT：离群 Precision/Recall/F1 与干净点 Chamfer</td><td><span class="badge ok">PASS</span></td><td>耗时 247 ms · 结果 36993 点</td></tr><tr><td class='num'>5</td><td><code>denoise.gt_metrics</code></td><td>去噪 GT 指标契约：data.has_gt / has_outlier_gt + 离群 P/R/F1 + 干净 Chamfer</td><td><span class="badge ok">PASS</span></td><td>离群 P=0.963 R=1.000 F1=0.981；Chamfer=0.0244 mm（仅 GT 清洗点）、P2P MSE=0.000297；data.has_gt=true has_outlier_gt=true</td></tr><tr><td class='num'>6</td><td><code>algo.ror</code></td><td>ROR 半径离群点剔除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 218 ms · 结果 36995 点</td></tr></tbody></table></div>
+<tbody><tr><td class='num'>1</td><td><code>algo.dmr</code></td><td>DMR-Denoise（深度学习）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 52800 ms · 结果 37180 点</td></tr><tr><td class='num'>2</td><td><code>algo.sor</code></td><td>SOR 统计离群点移除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 278 ms · 结果 36993 点</td></tr><tr><td class='num'>3</td><td><code>denoise.gt_bind</code></td><td>去噪页「绑定 GT 标签」：选中带标签实体 → 绑定为 GT 并回滚输入</td><td><span class="badge ok">PASS</span></td><td>GT 实体 7af34cf6-0de7-4cdd-8d90-4d459e70d18f（37180 点，其中离群标签 180 点）；输入保持 4a111665-cd1a-4abd-ab1e-0e8d7c2470ab，结果面板按 data.has_gt 切换为与 GT 比对</td></tr><tr><td class='num'>4</td><td><code>algo.sor_gt</code></td><td>SOR + GT：离群 Precision/Recall/F1 与干净点 Chamfer</td><td><span class="badge ok">PASS</span></td><td>耗时 325 ms · 结果 36993 点</td></tr><tr><td class='num'>5</td><td><code>denoise.gt_metrics</code></td><td>去噪 GT 指标契约：data.has_gt / has_outlier_gt + 离群 P/R/F1 + 干净 Chamfer</td><td><span class="badge ok">PASS</span></td><td>离群 P=0.963 R=1.000 F1=0.981；Chamfer=0.0244 mm（仅 GT 清洗点）、P2P MSE=0.000297；data.has_gt=true has_outlier_gt=true</td></tr><tr><td class='num'>6</td><td><code>algo.ror</code></td><td>ROR 半径离群点剔除（经典基线）· 法兰管件</td><td><span class="badge ok">PASS</span></td><td>耗时 304 ms · 结果 36995 点</td></tr></tbody></table></div>
 </section>
 
 <section class="section">
@@ -229,8 +229,8 @@ footer.pagefoot{color:var(--muted);font-size:12px;padding:10px 0 34px;text-align
 
 </main>
 <footer class="pagefoot">
-  报告生成时间 2026-12-23 22:50:34 · 探针结果 2026-12-23T22:50:31 ·
-  代码版本 <code>3668cd7（工作区有未提交修改）</code> ·
+  报告生成时间 2026-12-24 22:16:11 · 探针结果 2026-12-24T22:15:03 ·
+  代码版本 <code>0d14e4f（工作区有未提交修改）</code> ·
   本页由 <code>tools/reportgen/build_reports.py</code> 自动生成，重新运行可迭代更新
 </footer>
 <div id="lightbox"><span class="lb-close">×</span><img alt=""><div class="lb-cap"></div></div>
