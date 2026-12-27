@@ -167,6 +167,33 @@ void AiAssistantPanel::buildUi() {
         QStringLiteral("p{margin:2px 0;}"));
     root->addWidget(m_transcript, 1);
 
+    // 快捷问题 chips：高频只读指令一键发起（在线走工具调用、离线走确定路由，两条路径都支持）。
+    auto* chips = new QHBoxLayout;
+    chips->setSpacing(4);
+    const auto makeChip = [&](const QString& text, const QString& objName, const QString& tip) {
+        auto* b = new QPushButton(text, this);
+        b->setObjectName(objName);
+        b->setToolTip(tip);
+        // 三枚 chip 平分面板宽度：忽略 text sizeHint，避免把右侧停靠区最小宽度顶大导致主窗口变宽。
+        b->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        b->setMinimumWidth(0);
+        b->setStyleSheet(QStringLiteral("QPushButton{font-size:11px; padding:3px 4px;}"));
+        chips->addWidget(b, 1);
+        connect(b, &QPushButton::clicked, this, [this, text]() {
+            if (!m_input) return;
+            m_input->setPlainText(text);
+            onSendClicked();
+        });
+        return b;
+    };
+    m_quickExplain = makeChip(QStringLiteral("解释最近运行"), QStringLiteral("aiQuickExplain"),
+                              QStringLiteral("读取最近一条运行：判定 / 关键指标 / digest / 基线对比"));
+    m_quickCompare = makeChip(QStringLiteral("对比最近两次"), QStringLiteral("aiQuickCompare"),
+                              QStringLiteral("对比最近两条同算法运行的三态与指标差异"));
+    m_quickState = makeChip(QStringLiteral("工作区状态"), QStringLiteral("aiQuickState"),
+                            QStringLiteral("总结当前页签、实体、算法参数、视图与最近日志"));
+    root->addLayout(chips);
+
     // ---- 写操作审批条（默认隐藏） ----
     m_approvalBar = new QFrame(this);
     m_approvalBar->setObjectName(QStringLiteral("aiApprovalBar"));
@@ -340,6 +367,8 @@ void AiAssistantPanel::appendBubble(const QString& role, const QString& text) {
 void AiAssistantPanel::setBusy(bool busy) {
     m_busy = busy;
     if (m_sendBtn) m_sendBtn->setEnabled(!busy);
+    for (QPushButton* b : {m_quickExplain, m_quickCompare, m_quickState})
+        if (b) b->setEnabled(!busy);
     if (m_status) m_status->setText(m_statusBase + (busy ? QStringLiteral(" · 思考中…") : QString()));
 }
 

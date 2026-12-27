@@ -24,6 +24,8 @@ class QDragEnterEvent;
 class QDragMoveEvent;
 class QDropEvent;
 class QTabWidget;
+class QLineEdit;
+class QResizeEvent;
 
 namespace pcdv::app {
 class ViewportControlsWidget;
@@ -31,6 +33,10 @@ class RunHistoryPanel;
 class CommandPalette;
 class FeatureListPanel;
 class AiAssistantPanel;
+class WorkContextBar;
+class ToastHost;
+class ShortcutsPanel;
+class DBTreeWidget;
 }
 
 namespace pcdv::app {
@@ -57,6 +63,10 @@ public:
     QJsonObject workspaceContext() const;
     /** 执行 AI 请求的界面类工具（ui_action / ui_select_entity / ui_capture_view / ui_set_params）。 */
     QJsonObject handleAiUiTool(const QString& tool, const QJsonObject& args);
+    /** 快捷键与操作帮助浮层（F1 / Ctrl+/，非模态内嵌）。 */
+    void openShortcuts();
+    /** 轻提示（右上角 toast；不拦截鼠标，自动消失）。 */
+    void showToast(const QString& text, const QString& level = QStringLiteral("auto"));
     /** 命令面板（Ctrl+K / Ctrl+Shift+P）；探针与自动化可直接打开并注入查询。 */
     void openCommandPalette();
     RunHistoryPanel* runHistoryPanel() const { return m_runHistoryPanel; }
@@ -66,6 +76,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
@@ -91,11 +102,17 @@ private:
     void runCommandText(const QString& text);
     /** 状态变化后刷新 out/ai/context.json（文件小、开销低，让外部 MCP/CLI 看到实时工作区）。 */
     void refreshAiContextFile();
+    /** 把工作区快照映射到顶部上下文条（数据集 / 算法 / 后端 / 最近运行）。 */
+    void applyContextToBar(const QJsonObject& ctx);
+    /** 浮层（toast / 快捷键帮助）随窗口尺寸重新定位。 */
+    void layoutOverlays();
     void updateSceneStats();
     AlgorithmPageController* activeController() const;
 
     SceneDocument* m_document = nullptr;
     QDockWidget* m_treeDock = nullptr;
+    DBTreeWidget* m_tree = nullptr;
+    QLineEdit* m_treeFilter = nullptr;
     QDockWidget* m_viewDock = nullptr;
     QDockWidget* m_propertiesDock = nullptr;
     QDockWidget* m_consoleDock = nullptr;
@@ -105,6 +122,10 @@ private:
     FeatureListPanel* m_featurePanel = nullptr;
     QDockWidget* m_aiDock = nullptr;
     AiAssistantPanel* m_aiPanel = nullptr;
+    QWidget* m_central = nullptr;
+    WorkContextBar* m_contextBar = nullptr;
+    ToastHost* m_toastHost = nullptr;
+    ShortcutsPanel* m_shortcutsPanel = nullptr;
     CommandPalette* m_commandPalette = nullptr;
     QStackedWidget* m_rightStack = nullptr;
     pcdv::render::ViewportLayoutWidget* m_views = nullptr;

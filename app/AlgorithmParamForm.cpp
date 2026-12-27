@@ -1,16 +1,19 @@
 #include "AlgorithmParamForm.h"
 
+#include "Icons.h"
 #include "ThemeTokens.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QLayoutItem>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QVector>
@@ -23,15 +26,33 @@ AlgorithmParamForm::AlgorithmParamForm(QWidget* parent) : QWidget(parent) {
     const int pad = static_cast<int>(t.number(QStringLiteral("space-3")));
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(pad, pad, pad, pad);
+    // 标题行：标题 + 参数计数 + 「重置默认」：工业软件里参数改乱后要能一键回到 schema 默认值。
+    auto* head = new QHBoxLayout;
+    head->setSpacing(6);
     auto* title = new QLabel(QStringLiteral("算法参数"), this);
     title->setObjectName(QStringLiteral("sectionTitle"));
-    root->addWidget(title);
+    head->addWidget(title);
+    m_countLabel = new QLabel(this);
+    m_countLabel->setObjectName(QStringLiteral("paramCountLabel"));
+    m_countLabel->setStyleSheet(QStringLiteral("color:%1; font-size:11px;")
+                                    .arg(t.value(QStringLiteral("muted"))));
+    head->addWidget(m_countLabel);
+    head->addStretch(1);
+    m_resetBtn = new QPushButton(QStringLiteral("重置默认"), this);
+    m_resetBtn->setObjectName(QStringLiteral("paramResetDefaults"));
+    m_resetBtn->setIcon(Icons::get(QStringLiteral("history"), 14));
+    m_resetBtn->setToolTip(QStringLiteral("把全部参数恢复为算法 schema 声明的默认值"));
+    m_resetBtn->setEnabled(false);
+    m_resetBtn->setVisible(false);
+    head->addWidget(m_resetBtn);
+    root->addLayout(head);
     m_form = new QFormLayout;
     m_form->setContentsMargins(0, pad / 2, 0, 0);
     m_form->setSpacing(static_cast<int>(t.number(QStringLiteral("space-2"))));
     root->addLayout(m_form);
     root->addStretch(1);
     clear();
+    connect(m_resetBtn, &QPushButton::clicked, this, [this]() { resetToDefaults(); });
 }
 
 void AlgorithmParamForm::clear() {
@@ -42,6 +63,12 @@ void AlgorithmParamForm::clear() {
         delete item;
     }
     m_fields.clear();
+    m_defaults = QJsonObject();
+    if (m_countLabel) m_countLabel->clear();
+    if (m_resetBtn) {
+        m_resetBtn->setEnabled(false);
+        m_resetBtn->setVisible(false);
+    }
     auto* hint = new QLabel(QStringLiteral("选择算法后自动生成参数表单\n在此调整阈值与推理选项"),
                             this);
     hint->setObjectName(QStringLiteral("emptyHint"));
@@ -73,6 +100,7 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
         const QString key = spec.value(QStringLiteral("key")).toString();
         const QString type = spec.value(QStringLiteral("type")).toString();
         if (key.isEmpty()) continue;
+        m_defaults.insert(key, spec.value(QStringLiteral("default")));
         const QString label = spec.value(QStringLiteral("label")).toString(key);
         const QString unit = spec.value(QStringLiteral("unit")).toString();
         QWidget* widget = nullptr;
@@ -119,6 +147,11 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
             formLabel->setObjectName(QStringLiteral("formLabel"));
         }
         m_fields.push_back({key, type, widget});
+    }
+    if (m_countLabel) m_countLabel->setText(QStringLiteral("%1 项").arg(m_fields.size()));
+    if (m_resetBtn) {
+        m_resetBtn->setVisible(!m_fields.isEmpty());
+        m_resetBtn->setEnabled(!m_fields.isEmpty());
     }
     return true;
 }
@@ -169,6 +202,11 @@ int AlgorithmParamForm::applyValues(const QJsonObject& values) {
         }
     }
     return applied;
+}
+
+bool AlgorithmParamForm::resetToDefaults() {
+    if (m_fields.isEmpty() || m_defaults.isEmpty()) return false;
+    return applyValues(m_defaults) > 0;
 }
 
 }  // namespace pcdv::app

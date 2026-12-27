@@ -83,7 +83,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **四个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect` / `pcdv_measure`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
 - **异步执行**：推理在后台线程，长任务可中止（Esc / 按钮），UI 不冻结。
 - **分块推理**：大点云按块喂给网络，避免一次性占满显存。
-- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动、AI 助手 Dock/桥/工具/审批/截图（空场景 29 项、导入点云后 30 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 22 张 UI 截图（含特征列表与高亮、逆向建模预览、AI 助手对话与写操作审批条）。
+- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动、AI 助手 Dock/桥/工具/审批/截图、上下文条/数据树筛选与显隐/指标读数/参数重置/帮助浮层/Toast（空场景 35 项、导入点云后 36 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 22 张 UI 截图（含特征列表与高亮、逆向建模预览、AI 助手对话与写操作审批条）；`--panelshots=<dir>` 逐面板采集 13 张巡检截图（空态引导 / 数据树筛选 / 参数表单 / 指标读数 / 运行历史对比 / 命令面板 / 快捷键帮助 / Toast / AI 配置 / Console），改造说明见 [`docs/panel-audit.md`](docs/panel-audit.md)。
 
 ---
 
@@ -175,16 +175,17 @@ out\bin\pcdv.exe
 
 ```bat
 out\bin\pcdv.exe --selftest                                :: 四个 DLL 的 ABI 握手 + 模型清点
-out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 29 项，含 6 项 AI 助手断言）
-out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（30 项）
+out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 35 项：含 AI 6 项 + 工业界面 6 项）
+out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（36 项）
 out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 22 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模 / AI 助手与审批条）
+out\bin\pcdv.exe --panelshots=out\panelshots_iter1         :: 逐功能面板巡检 13 张截图（2400×1440）：空态 / 数据树 / 参数 / 指标 / 运行历史 / 命令面板 / 帮助 / Toast / AI / Console
 out\bin\pcdv.exe --ai-context                              :: 导出 out\ai\context.json（实时工作区快照）后退出
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
 out\bin\pcdv_tests.exe                                     :: gtest 套件（73 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
 ```
 
-`--uitest` 输出形如 `RESULT 29 PASS 0 FAIL`（空场景）/ `RESULT 30 PASS 0 FAIL`（带点云），退出码 0 表示全过。
+`--uitest` 输出形如 `RESULT 35 PASS 0 FAIL`（空场景）/ `RESULT 36 PASS 0 FAIL`（带点云），退出码 0 表示全过。
 
 Python 侧自检与报告生成（Python 3 标准库，无需安装依赖）：
 
@@ -320,6 +321,7 @@ tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数�
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
 | `docs/agent.md` | 确定性 Agent：Plan/Act 路由模板、审批语义、检查点与恢复、摘要字段与退出码、埋点、自检 73 项 |
 | `docs/ai-features.md` | **内置 AI 助手（v1.5，参考 MossFlow）**：28 工具、桥协议、模型接入与掩码、工作区上下文、参数快照、技能 SHA-256 守卫、AI 报告、AI MCP server（10 工具）、10 轮迭代与验收 |
+| `docs/panel-audit.md` | **工业级 AOI 界面巡检与改造（v1.6）**：13 张面板截图巡检、逐面板差距（Before→After）、10 轮迭代与回归、剩余 backlog |
 | `skills/README.md` | 领域技能（缺陷评测 defect-eval / 参数扫描 param-sweep / 失败实例回流 failure-review）索引与约定 |
 | `docs/decisions/` | 架构决策记录（ADR）与未决项登记册 |
 | `models/README.md` | 模型清单、权重来源与校验方式 |

@@ -5,6 +5,7 @@
 
 #include "../common/Telemetry.h"
 
+#include <QColor>
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QFrame>
@@ -110,7 +111,27 @@ RunHistoryPanel::RunHistoryPanel(QWidget* parent) : QWidget(parent) {
     m_backendFilter->addItem(QStringLiteral("全部后端"), QString());
     bar->addWidget(backendLabel);
     bar->addWidget(m_backendFilter);
+
+    auto* verdictLabel = new QLabel(QStringLiteral("结论"), this);
+    verdictLabel->setStyleSheet(QStringLiteral("color:%1;").arg(t.value(QStringLiteral("muted"))));
+    m_verdictFilter = new QComboBox(this);
+    m_verdictFilter->setObjectName(QStringLiteral("runFilterVerdict"));
+    m_verdictFilter->setMinimumWidth(104);
+    m_verdictFilter->addItem(QStringLiteral("全部结论"), QString());
+    m_verdictFilter->addItem(QStringLiteral("合格"), QStringLiteral("pass"));
+    m_verdictFilter->addItem(QStringLiteral("不合格"), QStringLiteral("fail"));
+    m_verdictFilter->addItem(QStringLiteral("已出结果"), QStringLiteral("unknown"));
+    m_verdictFilter->addItem(QStringLiteral("失败 / 中止"), QStringLiteral("failed"));
+    bar->addWidget(verdictLabel);
+    bar->addWidget(m_verdictFilter);
     bar->addStretch(1);
+
+    // 计数摘要：共 N 条 · 合格 a · 不合格 b · 已出结果 c（工业表头一眼看清当前分布）。
+    m_counts = new QLabel(this);
+    m_counts->setObjectName(QStringLiteral("runCountsLabel"));
+    m_counts->setStyleSheet(QStringLiteral("color:%1; font-size:%2;")
+                                .arg(t.value(QStringLiteral("fg-2")), t.value(QStringLiteral("text-xs"))));
+    bar->addWidget(m_counts);
 
     m_compareBtn = new QPushButton(QStringLiteral("对比所选"), this);
     m_compareBtn->setObjectName(QStringLiteral("runCompareButton"));
@@ -144,9 +165,6 @@ RunHistoryPanel::RunHistoryPanel(QWidget* parent) : QWidget(parent) {
     m_table->header()->setStretchLastSection(true);
     for (int c = 0; c < kColumnTitles.size(); ++c)
         m_table->headerItem()->setData(c, Qt::UserRole, kColumnIds.at(c));
-    root->addWidget(m_table, 2);
-
-    // ---- 对比区（默认隐藏，选两条对比后出现） ----
     m_comparePanel = new QFrame(this);
     m_comparePanel->setObjectName(QStringLiteral("comparePanel"));
     m_comparePanel->setStyleSheet(QStringLiteral(
@@ -184,14 +202,21 @@ RunHistoryPanel::RunHistoryPanel(QWidget* parent) : QWidget(parent) {
     m_deltaTable->setHeaderLabels({QStringLiteral("指标"), QStringLiteral("A"), QStringLiteral("B"),
                                    QStringLiteral("Δ")});
     m_deltaTable->setRootIsDecorated(false);
-    m_deltaTable->setMaximumHeight(150);
+    m_deltaTable->setMaximumHeight(200);
     m_deltaTable->header()->setStretchLastSection(true);
     cv->addWidget(m_deltaTable);
     m_comparePanel->setVisible(false);
-    root->addWidget(m_comparePanel);
+    m_comparePanel->setMinimumWidth(360);
+    // 运行列表与对比区左右并排：对比展开时列表仍保留完整高度（不再被压到只剩 1 行）。
+    auto* contentRow = new QHBoxLayout;
+    contentRow->setSpacing(8);
+    contentRow->addWidget(m_table, 3);
+    contentRow->addWidget(m_comparePanel, 2);
+    root->addLayout(contentRow, 1);
 
     connect(m_algoFilter, &QComboBox::currentIndexChanged, this, [this](int) { applyFilters(); });
     connect(m_backendFilter, &QComboBox::currentIndexChanged, this, [this](int) { applyFilters(); });
+    connect(m_verdictFilter, &QComboBox::currentIndexChanged, this, [this](int) { applyFilters(); });
     connect(refreshBtn, &QPushButton::clicked, this, &RunHistoryPanel::refresh);
     connect(m_compareBtn, &QPushButton::clicked, this, &RunHistoryPanel::onCompareClicked);
     connect(m_table, &QTreeWidget::itemSelectionChanged, this, &RunHistoryPanel::updateCompareButton);
@@ -233,17 +258,33 @@ void RunHistoryPanel::refresh() {
 }
 
 void RunHistoryPanel::applyFilters() {
+    const ThemeTokens& t = ThemeTokens::instance();
     const QString algo = m_algoFilter->currentData().toString();
     const QString backend = m_backendFilter->currentData().toString();
+    const QString verdictKey = m_verdictFilter ? m_verdictFilter->currentData().toString() : QString();
     m_filtered.clear();
     for (const RunRecord& r : m_all) {
         if (!algo.isEmpty() && r.algoId != algo) continue;
         if (!backend.isEmpty() && r.backend != backend) continue;
+        if (!verdictKey.isEmpty()) {
+            if (verdictKey == QStringLiteral("failed")) {
+                if (r.status == QStringLiteral("succeeded")) continue;
+            } else {
+                const QString vr = r.verdict.value(QStringLiteral("result")).toString();
+                if (vr != verdictKey) continue;
+            }
+        }
         m_filtered.append(r);
     }
 
     m_table->setSortingEnabled(false);
     m_table->clear();
+    int nPass = 0, nFail = 0, nUnknown = 0, nFailed = 0;
+    const QColor cPass(t.value(QStringLiteral("success")));
+    const QColor cFail(t.value(QStringLiteral("danger")));
+    const QColor cWarn(t.value(QStringLiteral("warn")));
+    const QColor cMeta(t.value(QStringLiteral("muted")));
+    const QColor cFg2(t.value(QStringLiteral("fg-2")));
     for (const RunRecord& r : m_filtered) {
         auto* it = new SortableItem;
         QString timeText = r.createdAt;
@@ -255,6 +296,25 @@ void RunHistoryPanel::applyFilters() {
         it->setText(4, statusWord(r.status));
         it->setText(5, verdictWordOf(r));
         it->setText(6, pickMainMetric(r));
+        // 语义着色只落在文字上（不铺底色）：合格成功绿 / 不合格失败红 / 未判定次要色。
+        const QString vr = r.verdict.value(QStringLiteral("result")).toString();
+        if (r.status != QStringLiteral("succeeded")) {
+            ++nFailed;
+            it->setForeground(4, r.status == QStringLiteral("aborted") ? cWarn : cFail);
+            it->setForeground(5, cMeta);
+        } else {
+            if (vr == QStringLiteral("pass")) {
+                ++nPass;
+                it->setForeground(5, cPass);
+            } else if (vr == QStringLiteral("fail")) {
+                ++nFail;
+                it->setForeground(5, cFail);
+            } else {
+                ++nUnknown;
+                it->setForeground(5, cFg2);
+            }
+            it->setForeground(4, cFg2);
+        }
         it->setData(0, Qt::UserRole, r.runId);
         it->setToolTip(0, QStringLiteral("run_id: %1\nsession_id: %2\n预设: %3")
                              .arg(r.runId, r.sessionId,
@@ -267,12 +327,22 @@ void RunHistoryPanel::applyFilters() {
     m_table->sortByColumn(0, Qt::DescendingOrder);
 
     const bool empty = m_filtered.isEmpty();
+    if (m_counts) {
+        m_counts->setText(QStringLiteral("共 %1 条 · 合格 %2 · 不合格 %3 · 已出结果 %4")
+                              .arg(m_filtered.size())
+                              .arg(nPass)
+                              .arg(nFail)
+                              .arg(nUnknown));
+        m_counts->setToolTip(QStringLiteral("当前筛选：全部 %1 条（其中失败/中止 %2 条）")
+                                 .arg(m_all.size())
+                                 .arg(nFailed));
+    }
     m_emptyHint->setVisible(empty);
     m_table->setVisible(!empty);
     if (empty) {
         m_emptyHint->setText(m_all.isEmpty()
             ? QStringLiteral("尚无运行记录 — 在任一算法页签执行一次推理，或运行 pcdv_cli run --algo <id> --input <path> 后点击刷新。")
-            : QStringLiteral("当前筛选条件下没有运行记录 — 切换算法/后端筛选或点击刷新。"));
+            : QStringLiteral("当前筛选条件下没有运行记录 — 切换算法/后端/结论筛选或点击刷新。"));
         clearCompare();
     }
     updateCompareButton();
@@ -490,5 +560,13 @@ void RunHistoryPanel::setBackendFilter(const QString& backendId) {
     const int idx = m_backendFilter->findData(backendId);
     m_backendFilter->setCurrentIndex(idx >= 0 ? idx : 0);
 }
+
+void RunHistoryPanel::setVerdictFilter(const QString& key) {
+    if (!m_verdictFilter) return;
+    const int idx = m_verdictFilter->findData(key);
+    m_verdictFilter->setCurrentIndex(idx >= 0 ? idx : 0);
+}
+
+QString RunHistoryPanel::countsText() const { return m_counts ? m_counts->text() : QString(); }
 
 }  // namespace pcdv::app

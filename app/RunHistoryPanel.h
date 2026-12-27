@@ -55,6 +55,12 @@ public:
     /** 按算法筛选（空 = 全部）。 */
     void setAlgorithmFilter(const QString& algoId);
     void setBackendFilter(const QString& backendId);
+    /** 按结论筛选：""=全部 | pass | fail | unknown | failed（失败/中止行）。 */
+    void setVerdictFilter(const QString& key);
+    /** 当前筛选命中的条数。 */
+    int filteredRowCount() const { return m_filtered.size(); }
+    /** 工具栏计数摘要："共 N 条 · 合格 a · 不合格 b · 已出结果 c"。 */
+    QString countsText() const;
 
 private:
     void applyFilters();
@@ -68,6 +74,8 @@ private:
 
     QComboBox* m_algoFilter = nullptr;
     QComboBox* m_backendFilter = nullptr;
+    QComboBox* m_verdictFilter = nullptr;
+    QLabel* m_counts = nullptr;
     QPushButton* m_compareBtn = nullptr;
     QLabel* m_emptyHint = nullptr;
     QTreeWidget* m_table = nullptr;

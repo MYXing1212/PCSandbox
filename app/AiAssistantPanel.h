@@ -122,6 +122,9 @@ private:
     QPushButton* m_rejectBtn = nullptr;
     QPlainTextEdit* m_input = nullptr;
     QPushButton* m_sendBtn = nullptr;
+    QPushButton* m_quickExplain = nullptr;
+    QPushButton* m_quickCompare = nullptr;
+    QPushButton* m_quickState = nullptr;
 
     std::function<QJsonObject()> m_contextProvider;
     std::function<QJsonObject(const QString&, const QJsonObject&)> m_uiToolHandler;

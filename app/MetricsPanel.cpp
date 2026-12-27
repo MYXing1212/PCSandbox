@@ -1,6 +1,7 @@
 #include "MetricsPanel.h"
 
 #include "../common/MetricsContainer.h"
+#include "Icons.h"
 #include "ThemeTokens.h"
 
 #include <QFont>
@@ -12,6 +13,7 @@
 #include <QLabel>
 #include <QLayoutItem>
 #include <QProgressBar>
+#include <QSizePolicy>
 #include <QStringList>
 #include <QVBoxLayout>
 
@@ -103,10 +105,21 @@ void MetricsPanel::showResult(const QString& metricsJson, const QString& algoId,
     // L1 结论层：卡片内给一句话结论 + 数据可信度来源。
     bool anyFail = false;
     bool anyPass = false;
+    int passCount = 0;
+    int failCount = 0;
+    int neutralCount = 0;
     for (const auto& m : metrics.items()) {
+        if (m.key == "elapsed_ms") continue;
         const pcdv::TriState st = metrics.pass(m.key);
-        if (st == pcdv::TriState::False) anyFail = true;
-        if (st == pcdv::TriState::True) anyPass = true;
+        if (st == pcdv::TriState::False) {
+            anyFail = true;
+            ++failCount;
+        } else if (st == pcdv::TriState::True) {
+            anyPass = true;
+            ++passCount;
+        } else {
+            ++neutralCount;
+        }
     }
     // 基线回退：Provider 在 metrics_json 中写入 fallback=true 与原因（AlgoJobRunner 注入），
     // 面板必须显著标出，避免把确定性基线结果误当成深度学习模型输出。
@@ -153,6 +166,22 @@ void MetricsPanel::showResult(const QString& metricsJson, const QString& algoId,
                                           : QStringLiteral("全部指标在阈值范围内"), m_content);
     conclusion->setWordWrap(true);
     conclusionBody->addWidget(conclusion);
+    // 判据统计行：一眼看到"几项有判据、几项达标/超差、几项仅记录"（工业报告读法）。
+    {
+        auto* counts = new QLabel(
+            QStringLiteral("判据 %1 · 达标 %2 · 超差 %3 · 仅记录 %4")
+                .arg(passCount + failCount)
+                .arg(passCount)
+                .arg(failCount)
+                .arg(neutralCount),
+            m_content);
+        counts->setObjectName(QStringLiteral("metricCounts"));
+        counts->setWordWrap(true);
+        counts->setStyleSheet(QStringLiteral("color:%1; font-size:%2;")
+                                  .arg(ThemeTokens::instance().value(QStringLiteral("fg-2")),
+                                       ThemeTokens::instance().value(QStringLiteral("text-xs"))));
+        conclusionBody->addWidget(counts);
+    }
     if (algoId == QStringLiteral("measure.dimensions")) {
         // UX-08：薄板/折弯件上 OBB 主轴会随点分布偏转，必须在面板说明两套口径，避免误读超差。
         auto* dimHint = new QLabel(
@@ -197,37 +226,130 @@ void MetricsPanel::showResult(const QString& metricsJson, const QString& algoId,
     meta->setWordWrap(true);
     conclusionBody->addWidget(meta);
 
-    // L2 指标层：2 列网格，阈值越界只染数值（22px 等宽）。
+    // L2 指标层：320px 右栏的工业读数排版 —— 每个指标两行：
+    //   主行：指标 key（含单位小字，左）           实测值（22px 等宽，右，只染数值）
+    //   次行：判定图标（✓/✗/·）+「判据 ≥ 0.75 · 达标 / 仅记录」（12px 次要色）
+    // 避免四列硬挤导致 key 截断成 3 个字母、数值与单位糊在一起。
+    const ThemeTokens& tk = ThemeTokens::instance();
+    const QString muted = tk.value(QStringLiteral("muted"));
+    const QString cSuccess = tk.value(QStringLiteral("success"));
+    const QString cDanger = tk.value(QStringLiteral("danger"));
     QVBoxLayout* metricBody = nullptr;
     m_contentLayout->addWidget(makeCard(QStringLiteral("指标明细"), m_content, metricBody));
-    auto* grid = new QGridLayout;
-    grid->setSpacing(static_cast<int>(ThemeTokens::instance().number(QStringLiteral("space-2"))));
-    int row = 0;
+    auto* rows = new QVBoxLayout;
+    rows->setSpacing(8);
+    const int iconSmall = Icons::size(QStringLiteral("icon-inline"));
     for (const auto& m : metrics.items()) {
         if (m.key == "elapsed_ms") continue;  // m.key 为 std::string
         const pcdv::TriState st = metrics.pass(m.key);
-        const QString labelText = QString::fromStdString(m.key) +
-                                  (m.hasThreshold
-                                       ? QStringLiteral(" / ") +
-                                             QString::number(m.threshold, 'g', 5) +
-                                             (m.higherIsBetter ? QStringLiteral(" ≥")
-                                                               : QStringLiteral(" ≤"))
-                                       : QString());
-        auto* label = new QLabel(labelText, m_content);
+        const QString keyText = QString::fromStdString(m.key);
+        const QString unitText = QString::fromStdString(m.unit);
+
+        auto* grid = new QGridLayout;
+        grid->setContentsMargins(0, 0, 0, 0);
+        grid->setHorizontalSpacing(8);
+        grid->setVerticalSpacing(1);
+        grid->setColumnStretch(0, 1);
+
+        auto* label = new QLabel(unitText.isEmpty() ? keyText
+                                                    : QStringLiteral("%1 (%2)").arg(keyText, unitText),
+                                 m_content);
         label->setObjectName(QStringLiteral("formLabel"));
-        const QString valueText = QString::number(m.value, 'g', 6) +
-                                  QString::fromStdString(m.unit);
+        label->setToolTip(unitText.isEmpty() ? keyText
+                                             : QStringLiteral("%1 · 单位 %2").arg(keyText, unitText));
+        label->setMinimumWidth(0);
+        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+
+        const QString valueText = QString::number(m.value, 'g', 6);
         auto* value = makeMonoLabel(valueText,
                                     st == pcdv::TriState::False ? QStringLiteral("metricFail")
                                     : st == pcdv::TriState::True ? QStringLiteral("metricPass")
                                                                  : QStringLiteral("metricValue"),
                                     m_content);
-        value->setToolTip(labelText);
-        grid->addWidget(label, row, 0);
-        grid->addWidget(value, row, 1, Qt::AlignRight);
-        ++row;
+        value->setToolTip(unitText.isEmpty() ? valueText
+                                             : QStringLiteral("%1 %2").arg(valueText, unitText));
+        value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+        QString iconName = QStringLiteral("circle-dot");
+        QString colorTok = QStringLiteral("muted");
+        QString verdictWord = QStringLiteral("仅记录");
+        QString verdictHex = muted;
+        if (st == pcdv::TriState::False) {
+            iconName = QStringLiteral("circle-x");
+            colorTok = QStringLiteral("danger");
+            verdictWord = QStringLiteral("超差");
+            verdictHex = cDanger;
+        } else if (st == pcdv::TriState::True) {
+            iconName = QStringLiteral("circle-check");
+            colorTok = QStringLiteral("success");
+            verdictWord = QStringLiteral("达标");
+            verdictHex = cSuccess;
+        }
+        auto* sub = new QWidget(m_content);
+        auto* subLay = new QHBoxLayout(sub);
+        subLay->setContentsMargins(0, 0, 0, 0);
+        subLay->setSpacing(4);
+        auto* icon = new QLabel(sub);
+        icon->setObjectName(QStringLiteral("metricVerdictIcon"));
+        icon->setPixmap(Icons::get(iconName, iconSmall, colorTok).pixmap(iconSmall));
+        icon->setFixedSize(iconSmall, iconSmall);
+        auto* thr = new QLabel(sub);
+        thr->setObjectName(QStringLiteral("metricThreshold"));
+        const QString thrText = m.hasThreshold
+                                    ? (m.higherIsBetter ? QStringLiteral("≥ ") : QStringLiteral("≤ ")) +
+                                          QString::number(m.threshold, 'g', 5)
+                                    : QStringLiteral("—");
+        thr->setText(QStringLiteral("判据 %1 · %2").arg(thrText, verdictWord));
+        thr->setToolTip(m.hasThreshold
+                            ? QStringLiteral("判据：%1 %2（%3）")
+                                  .arg(keyText, thrText,
+                                       m.higherIsBetter ? QStringLiteral("越大越好，实测 ≥ 阈值判达标")
+                                                        : QStringLiteral("越小越好，实测 ≤ 阈值判达标"))
+                            : QStringLiteral("未声明阈值：仅记录，不参与判定"));
+        thr->setStyleSheet(QStringLiteral("color:%1; font-size:11px;").arg(verdictHex));
+        subLay->addWidget(icon);
+        subLay->addWidget(thr, 1);
+
+        grid->addWidget(label, 0, 0);
+        grid->addWidget(value, 0, 1, Qt::AlignRight | Qt::AlignBottom);
+        grid->addWidget(sub, 1, 0, 1, 2);
+        rows->addLayout(grid);
     }
-    metricBody->addLayout(grid);
+    metricBody->addLayout(rows);
+
+    // 读数脚注：耗时 / 设备 / 来源（不进指标表，但仍要可见，便于写实验记录时照抄）。
+    {
+        QStringList foot;
+        double elapsed = 0.0;
+        bool hasElapsed = false;
+        for (const QJsonValue& v : rootObj.value(QStringLiteral("metrics")).toArray()) {
+            const QJsonObject mo = v.toObject();
+            if (mo.value(QStringLiteral("key")).toString() == QStringLiteral("elapsed_ms")) {
+                elapsed = mo.value(QStringLiteral("value")).toDouble();
+                hasElapsed = true;
+            }
+        }
+        if (hasElapsed) foot << QStringLiteral("耗时 %1 ms").arg(elapsed, 0, 'f', 0);
+        const QJsonObject dev = rootObj.value(QStringLiteral("device")).toObject();
+        if (!dev.isEmpty()) {
+            QStringList d;
+            const QString backend = dev.value(QStringLiteral("backend")).toString();
+            const QString device = dev.value(QStringLiteral("device")).toString();
+            if (!backend.isEmpty()) d << backend;
+            if (!device.isEmpty()) d << device;
+            if (!d.isEmpty()) foot << QStringLiteral("设备 ") + d.join(QLatin1Char('/'));
+            const QString src = dev.value(QStringLiteral("source")).toString();
+            if (!src.isEmpty()) foot << QStringLiteral("来源 ") + src;
+        }
+        if (!foot.isEmpty()) {
+            auto* footer = new QLabel(foot.join(QStringLiteral(" · ")), m_content);
+            footer->setObjectName(QStringLiteral("metricFoot"));
+            footer->setWordWrap(true);
+            footer->setToolTip(foot.join(QStringLiteral(" · ")));
+            footer->setStyleSheet(QStringLiteral("color:%1; font-size:11px; padding-top:2px;").arg(muted));
+            metricBody->addWidget(footer);
+        }
+    }
     m_contentLayout->addStretch(1);
 }
 

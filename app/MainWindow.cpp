@@ -14,8 +14,11 @@
 #include "MetricsPanel.h"
 #include "PropertiesPanel.h"
 #include "StatusBarWidget.h"
+#include "ShortcutsPanel.h"
 #include "ThemeManager.h"
+#include "ToastHost.h"
 #include "ViewportControlsWidget.h"
+#include "WorkContextBar.h"
 
 #include "../renderer/ViewportLayoutWidget.h"
 
@@ -38,10 +41,13 @@
 #include <QJsonDocument>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMimeData>
 #include <QPixmap>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QShortcut>
@@ -87,7 +93,20 @@ MainWindow::MainWindow(QWidget* parent) : SARibbonMainWindow(parent) {
     m_views = new pcdv::render::ViewportLayoutWidget(this);
     m_views->applyHudStyle(ThemeManager::instance().hudStyle());
     m_views->applyRendererPalette(ThemeManager::instance().rendererPalette());
-    setCentralWidget(m_views);
+    // 中央区 = 工作上下文条（28px）+ 视口：数据集 / 算法 / 后端 / 最近运行常驻可见；
+    // 浮层（toast / 快捷键帮助）挂在这个容器上按窗口尺寸定位，不遮挡 Ribbon 与停靠栏。
+    m_central = new QWidget(this);
+    m_central->setObjectName(QStringLiteral("centralContainer"));
+    auto* centralLay = new QVBoxLayout(m_central);
+    centralLay->setContentsMargins(0, 0, 0, 0);
+    centralLay->setSpacing(0);
+    m_contextBar = new WorkContextBar(m_central);
+    centralLay->addWidget(m_contextBar);
+    centralLay->addWidget(m_views, 1);
+    setCentralWidget(m_central);
+    m_toastHost = new ToastHost(m_central);
+    m_shortcutsPanel = new ShortcutsPanel(m_central);
+    m_shortcutsPanel->hide();
 
     m_ribbon = new RibbonSetup(ribbonBar(), this);
     m_status = new StatusBarWidget(this);
@@ -108,6 +127,7 @@ MainWindow::MainWindow(QWidget* parent) : SARibbonMainWindow(parent) {
     m_gpuMonitor->start();
     onTabChanged(0);
     updateSceneStats();
+    layoutOverlays();
 }
 
 MainWindow::~MainWindow() {
@@ -167,12 +187,43 @@ void MainWindow::updateSceneStats() {
 
 void MainWindow::setupDockLayout() {
     const ThemeTokens& t = ThemeTokens::instance();
-    auto* tree = new DBTreeWidget(m_document, this);
+    m_tree = new DBTreeWidget(m_document, this);
+    auto* treePane = new QWidget(this);
+    treePane->setObjectName(QStringLiteral("dbTreePane"));
+    auto* treeLay = new QVBoxLayout(treePane);
+    treeLay->setContentsMargins(0, 0, 0, 0);
+    treeLay->setSpacing(0);
+    // 数据树工具条：名称筛选（工业数据树实体一多就靠搜索定位）。
+    auto* filterBar = new QWidget(treePane);
+    filterBar->setObjectName(QStringLiteral("dbTreeFilterBar"));
+    auto* filterLay = new QHBoxLayout(filterBar);
+    filterLay->setContentsMargins(6, 4, 6, 4);
+    filterLay->setSpacing(4);
+    m_treeFilter = new QLineEdit(filterBar);
+    m_treeFilter->setObjectName(QStringLiteral("dbTreeFilter"));
+    m_treeFilter->setPlaceholderText(QStringLiteral("筛选名称…"));
+    m_treeFilter->setToolTip(QStringLiteral("按名称筛选数据树实体；右侧眼睛图标切换显示/隐藏"));
+    m_treeFilter->setClearButtonEnabled(true);
+    m_treeFilter->addAction(Icons::get(QStringLiteral("scan-search"), 16, QStringLiteral("muted")),
+                            QLineEdit::LeadingPosition);
+    m_treeFilter->setStyleSheet(QStringLiteral(
+        "QLineEdit { background:%1; color:%2; border: 1px solid %3; border-radius:%4; padding: 3px 4px;"
+        " font-size:12px; }"
+        "QLineEdit:focus { border-color:%5; }")
+                                    .arg(t.value(QStringLiteral("bg")), t.value(QStringLiteral("fg")),
+                                         t.value(QStringLiteral("border-soft")),
+                                         t.value(QStringLiteral("radius-sm")),
+                                         t.value(QStringLiteral("accent"))));
+    filterLay->addWidget(m_treeFilter);
+    treeLay->addWidget(filterBar);
+    treeLay->addWidget(m_tree, 1);
     m_treeDock = new QDockWidget(QStringLiteral("数据树"), this);
     m_treeDock->setObjectName(QStringLiteral("dbTreeDock"));
-    m_treeDock->setWidget(tree);
+    m_treeDock->setWidget(treePane);
     addDockWidget(Qt::LeftDockWidgetArea, m_treeDock);
     m_treeDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("db-tree-width"))));
+    connect(m_treeFilter, &QLineEdit::textChanged, this,
+            [this](const QString& text) { if (m_tree) m_tree->setFilter(text); });
 
     auto* properties = new PropertiesPanel(m_document, this);
     auto* algorithmStack = new QWidget(this);
@@ -262,7 +313,7 @@ void MainWindow::setupDockLayout() {
     m_runHistoryDock->setFixedHeight(static_cast<int>(histH > 0 ? histH : 320));
     m_runHistoryDock->hide();
 
-    connect(tree, &DBTreeWidget::entitySelected, this, &MainWindow::onEntitySelected);
+    connect(m_tree, &DBTreeWidget::entitySelected, this, &MainWindow::onEntitySelected);
     m_propertiesDock->findChild<PropertiesPanel*>()->setVisible(true);
 }
 
@@ -430,6 +481,20 @@ void MainWindow::setupControllers() {
     }
     connect(m_fileController, &FilePageController::statusMessage,
             m_status, &StatusBarWidget::setModeText);
+    // 轻提示：文件页与算法页的完成/失败消息同时以 toast 形式短暂停留（状态栏仍保留最近一条）。
+    if (m_toastHost) {
+        connect(m_fileController, &FilePageController::statusMessage, this,
+                [this](const QString& text) { if (m_toastHost) m_toastHost->showMessage(text); });
+        for (AlgorithmPageController* c : std::initializer_list<AlgorithmPageController*>{
+                 m_denoiseController, m_registerController, m_defectController, m_measureController}) {
+            connect(c, &AlgorithmPageController::statusMessage, this,
+                    [this](const QString& text) { if (m_toastHost) m_toastHost->showMessage(text); });
+        }
+    }
+    // 快捷键与操作帮助（F1 / Ctrl+/ / 命令面板 help.shortcuts）。
+    if (QAction* helpAct = m_ribbon->action(QStringLiteral("help.shortcuts"))) {
+        connect(helpAct, &QAction::triggered, this, &MainWindow::openShortcuts);
+    }
     connect(m_fileController, &FilePageController::importFinished, this,
             [this](bool) { updateSceneStats(); });
     connect(m_document, &SceneDocument::entityAdded, this,
@@ -561,6 +626,11 @@ void MainWindow::setupShortcuts() {
     connect(aiShortcut, &QShortcut::activated, this, [this]() {
         showAiDock(!m_aiDock || !m_aiDock->isVisible());
     });
+    // F1 / Ctrl+/：快捷键与操作帮助浮层。
+    auto* helpShortcut = new QShortcut(QKeySequence(Qt::Key_F1), this);
+    connect(helpShortcut, &QShortcut::activated, this, &MainWindow::openShortcuts);
+    auto* helpShortcut2 = new QShortcut(QKeySequence(QStringLiteral("Ctrl+/")), this);
+    connect(helpShortcut2, &QShortcut::activated, this, &MainWindow::openShortcuts);
     // QLineEdit 默认把 Ctrl+K 当 kill-line：指令框上装过滤器拦截后交给命令面板。
     if (QLineEdit* edit = m_ribbon ? m_ribbon->commandEdit() : nullptr) edit->installEventFilter(this);
 }
@@ -750,15 +820,112 @@ bool MainWindow::writeAiContext(const QString& path) {
 
 void MainWindow::refreshAiContextFile() {
     // 小文件（数 KB）原子覆盖；外部 MCP/CLI 读同一份 out/ai/context.json。
+    // 同一份快照同时驱动顶部工作上下文条，避免两套状态源漂移。
+    const QJsonObject ctx = workspaceContext();
+    applyContextToBar(ctx);
     const QString target = aiOutDir() + QStringLiteral("/ai/context.json");
     QDir().mkpath(QFileInfo(target).absolutePath());
     const QString tmp = target + QStringLiteral(".tmp");
     QFile f(tmp);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
-    f.write(QJsonDocument(workspaceContext()).toJson(QJsonDocument::Compact));
+    f.write(QJsonDocument(ctx).toJson(QJsonDocument::Compact));
     f.close();
     QFile::remove(target);
     QFile::rename(tmp, target);
+}
+
+void MainWindow::applyContextToBar(const QJsonObject& ctx) {
+    if (!m_contextBar) return;
+    const QJsonArray ents = ctx.value(QStringLiteral("entities")).toArray();
+    const QString selId = ctx.value(QStringLiteral("selected_entity")).toString();
+    const QLocale loc(QLocale::C);
+    if (ents.isEmpty()) {
+        m_contextBar->setDataset(QStringLiteral("未导入数据集 · 拖入点云或「导入点云」"));
+    } else {
+        quint64 total = 0;
+        QJsonObject sel;
+        for (const QJsonValue& v : ents) {
+            const QJsonObject e = v.toObject();
+            total += static_cast<quint64>(e.value(QStringLiteral("points")).toDouble());
+            if (e.value(QStringLiteral("id")).toString() == selId) sel = e;
+        }
+        if (!sel.isEmpty()) {
+            const QString name = sel.value(QStringLiteral("name")).toString();
+            const QString points = loc.toString(
+                static_cast<qulonglong>(sel.value(QStringLiteral("points")).toDouble()));
+            QString text = QStringLiteral("%1 · %2 点").arg(name, points);
+            if (ents.size() > 1)
+                text += QStringLiteral(" · 共 %1 个实体").arg(ents.size());
+            m_contextBar->setDataset(text);
+        } else {
+            m_contextBar->setDataset(QStringLiteral("场景 %1 个实体 · 合计 %2 点")
+                                         .arg(ents.size())
+                                         .arg(loc.toString(static_cast<qulonglong>(total))));
+        }
+    }
+    const QJsonObject tab = ctx.value(QStringLiteral("tab")).toObject();
+    const QJsonObject algo = ctx.value(QStringLiteral("algorithm")).toObject();
+    const QString tabTitle = tab.value(QStringLiteral("title")).toString(QStringLiteral("文件"));
+    const QString algoId = algo.value(QStringLiteral("algo_id")).toString();
+    m_contextBar->setAlgorithm(QStringLiteral("%1 · %2")
+                                   .arg(tabTitle, algoId.isEmpty() ? QStringLiteral("未选择算法")
+                                                                   : algoId));
+    const QJsonObject be = ctx.value(QStringLiteral("backend")).toObject();
+    if (!be.isEmpty()) {
+        QString bt = be.value(QStringLiteral("label")).toString();
+        const QString dev = be.value(QStringLiteral("device")).toString();
+        if (!dev.isEmpty()) bt += QStringLiteral(" · ") + dev;
+        const bool ready = be.value(QStringLiteral("status")).toString() == QStringLiteral("ready");
+        if (!ready) bt += QStringLiteral("（未就绪）");
+        m_contextBar->setBackend(bt, ready);
+    }
+    const QJsonObject lr = ctx.value(QStringLiteral("last_run")).toObject();
+    if (lr.isEmpty()) {
+        m_contextBar->setLastRun(QStringLiteral("尚无运行记录"), QStringLiteral("none"));
+    } else {
+        const QString v = lr.value(QStringLiteral("verdict")).toString();
+        const QString word = v == QStringLiteral("pass") ? QStringLiteral("合格")
+                             : v == QStringLiteral("fail") ? QStringLiteral("不合格")
+                             : v == QStringLiteral("unknown") ? QStringLiteral("未判定")
+                                                              : QStringLiteral("—");
+        m_contextBar->setLastRun(QStringLiteral("%1 · %2").arg(lr.value(QStringLiteral("run_id")).toString(), word), v);
+    }
+}
+
+void MainWindow::openShortcuts() {
+    if (!m_shortcutsPanel) return;
+    if (m_shortcutsPanel->isVisible()) {
+        m_shortcutsPanel->hide();
+        return;
+    }
+    m_shortcutsPanel->popupCentered(m_central ? static_cast<QWidget*>(m_central) : this);
+    m_shortcutsPanel->raise();
+}
+
+void MainWindow::showToast(const QString& text, const QString& level) {
+    if (!m_toastHost) return;
+    layoutOverlays();
+    m_toastHost->showMessage(text, level);
+    m_toastHost->raise();
+}
+
+void MainWindow::layoutOverlays() {
+    if (!m_central) return;
+    if (m_toastHost) {
+        // 顶部居中：避开右侧色标条与左上 HUD 读数（toast 只做瞬时反馈，不遮数据）。
+        const int w = qBound(260, m_central->width() / 3, 420);
+        const int top = (m_contextBar ? m_contextBar->height() : 28) + 12;
+        m_toastHost->setGeometry((m_central->width() - w) / 2, top, w, 300);
+        m_toastHost->raise();
+    }
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    SARibbonMainWindow::resizeEvent(event);
+    layoutOverlays();
+    if (m_shortcutsPanel && m_shortcutsPanel->isVisible() && m_central) {
+        m_shortcutsPanel->popupCentered(m_central);
+    }
 }
 
 QJsonObject MainWindow::handleAiUiTool(const QString& tool, const QJsonObject& args) {
@@ -895,6 +1062,11 @@ void MainWindow::applyFeatureHighlight(const QString& entityId, int label) {    
 void MainWindow::showRunHistory(bool show) {
     if (!m_runHistoryDock) return;
     if (show) {
+        // 历史 Dock 高度随窗口高度伸缩（至少取 Token 320px）：对比面板展开时表格与 Δ 表都读得全。
+        const ThemeTokens& t = ThemeTokens::instance();
+        const double base = t.number(QStringLiteral("run-history-panel-height"));
+        m_runHistoryDock->setFixedHeight(
+            static_cast<int>(qMax(base > 0 ? base : 320.0, height() * 0.40)));
         if (m_runHistoryPanel) m_runHistoryPanel->refresh();
         m_runHistoryDock->show();
         m_runHistoryDock->raise();

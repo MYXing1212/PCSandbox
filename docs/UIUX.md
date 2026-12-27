@@ -523,6 +523,25 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 | 交互约束 | 对话进行中禁止切换/删除会话（桥侧同样拒绝并发，返回 `BUSY` 事件）；`--uitest` 以 `PCDV_AI_MOCK_FILE` 脚本化内核，断言 6 项（Dock 结构 14 控件、开关联动、mock 对话、`ui_action→view.grid` 生效、拒绝不落盘、`ui_capture_view` 整窗截图）；`--docshots` 新增 `17_ai_assistant.png`、`18_ai_approval.png`（共 22 张） |
 | 禁止项 | 不在面板内嵌任何密钥明文（只显示掩码）；不在 Ribbon 新增页签；不引入新图标库/新 SVG；不完全透传桥事件到 UI（`ui_request` 由主窗口白名单执行）；错误不得静默（必须有错误气泡或状态栏提示） |
 
+## 9.4 工业级工作台细节（2026-12-27，v1.6，10 轮迭代）
+
+> 用 `--panelshots` 逐面板截图后对照工业计量/AOI 惯例补齐的 10 处；完整前后对比与截图索引见 `docs/panel-audit.md`。
+
+| 区域 | 规范 |
+|---|---|
+| HUD 空态 | 视口中央引导卡（600×274 上限，小视口 `qBound(280, w-64, 600)`）：标题 + 支持格式 + ①导入数据 ②配置算法 ③执行读结论 三步 + 快捷键脚注；仍为纯 QPainter 绘制，不进 GL、不拦鼠标 |
+| 数据树 | `dbTreeDock` 内为 `dbTreePane`：顶部 `dbTreeFilter`（`scan-search` 前导图标 + 清除按钮，占位「筛选名称…」）+ `DBTreeWidget` 三列（`名称 / 点数 / 显`，列宽 Stretch / 68 / 30；第 3 列 `eye` / `eye-off` 点击切换可见性，禁选中）；分组行 `场景 (n)` / `结果 (n)`；结果行图标用 accent；筛选时不匹配子行隐藏、空组隐藏、命中组自动展开；`modelReset` 排队后恢复筛选与选中 |
+| 工作上下文条 | `WorkContextBar`（`workContextBar`，28px，位于 Ribbon 下视口上）：数据集（选中实体·点数 或 实体数·合计点）/ 当前（页签标题 · 算法 id 或「未选择算法」）/ 后端（显示名 · 设备；未就绪 warn 色 +「（未就绪）」）/ 最近运行（`run_id · 合格/不合格/未判定`，按判定着色）/ 右端「单位 mm · 视口坐标 X/Y/Z」；值标签 `QSizePolicy::Ignored + setMinimumWidth(0)`，横向压缩不改窗口宽；与 `out/ai/context.json` 同一 `workspaceContext()` 快照 |
+| 指标读数 | `MetricsPanel` L2 改两行式：主行 `key (unit)`（12px fg-2，超长省略带 tooltip）+ 实测值（`metricValue/metricPass/metricFail` 22px 等宽，纯数值不带单位）；次行 `metricVerdictIcon`（✓ success / ✗ danger / · muted，16px）+ `metricThreshold`「判据 ≥ 0.75 · 达标 / ≤ … · 超差 / 判据 — · 仅记录」；结论卡追加 `metricCounts`「判据 N · 达标 a · 超差 b · 仅记录 c」；指标卡底 `metricFoot`「耗时 N ms · 设备 ort/cpu · 来源 …」；保留 `metricBadgePass/Fail/Warn`、`metricDimHint`、`metricPrimitiveHint` 契约 |
+| 运行历史 | 工具栏新增结论筛选 `runFilterVerdict`（全部结论 / 合格 / 不合格 / 已出结果 / 失败中止）与计数 `runCountsLabel`「共 N 条 · 合格 a · 不合格 b · 已出结果 c」；列语义色只染文字（合格 success、不合格 danger、失败/中止 danger/warn、已出结果 fg-2）；对比区与运行列表**左右并排**（列表:对比 = 3:2，对比最小宽 360，Δ 表 200px 上限）；Dock 打开高度 `max(Token 320, 窗口高×40%)` |
+| 快捷键帮助 | `ShortcutsPanel`（`shortcutsPanel`，内嵌浮层 820px 宽，`Qt::Popup` 之外不新建顶层窗）：`shortcutsTitle`「快捷键与操作帮助」+ `shortcutsCloseBtn`；四组卡：文件与数据 4 / 执行与面板 6 / 视图与相机 8 / AI 助手 4 = 22 条（键帽 `shortcutKey` 150px 等宽 + 说明 `shortcutDesc`）；入口：`F1`、`Ctrl+/`、命令面板「快捷键与操作帮助」（`help.shortcuts`，Palette 分类「帮助」）；`Esc` 或关闭按钮收起 |
+| Toast | `ToastHost`（`toastHost`，中央容器子控件、`WA_TransparentForMouseEvents`）：顶部居中（`w = qBound(260, 中央宽/3, 420)`，y=上下文条下 12），最多 3 条；单卡 `toastCard`（`surface-warm` 底 + 1px `border-soft` + 左侧 3px 语义条 + `circle-check/circle-x/circle-dot` 图标 + `toastText` 12px fg）；分级：失败/错误/无效/无法/不存在/未就绪/拒绝→error，已/完成/成功/就绪/通过→success，其余 info；3.2s 自动消失（QPointer 守卫），同文案 1s 去重，「推理中」进度不弹；来源：文件页与四个算法页 `statusMessage` |
+| 参数表单 | `AlgorithmParamForm` 标题行 = `sectionTitle` + `paramCountLabel`「N 项」+ `paramResetDefaults`「重置默认」（`history` 14px 图标，schema 为空时隐藏禁用）；`resetToDefaults()` 用 `m_defaults`（schema default）经 `applyValues` 回填 |
+| AI 助手 | 转录区下方新增三枚快捷 chips `aiQuickExplain`「解释最近运行」/`aiQuickCompare`「对比最近两次」/`aiQuickState`「工作区状态」（11px，Ignored+最小宽 0，三枚平分），点击 = 填入输入框并发送；busy 时与发送按钮一起禁用 |
+| 面板巡检与自检 | `--panelshots=<dir>` 13 张（`01_empty_state` … `13_console_expanded`）；`--uitest` 新增 6 项断言：上下文条（切页签随动）、数据树三列/筛选/显隐、指标读数（独立 `MetricsPanel` 合成数据）、参数重置（真实 schema）、快捷键浮层、Toast 分级；空场景 35 项、带点云 36 项 |
+
+**禁止项（沿用并新增）**：新颜色只用 Token（success/danger/warn/accent/muted/fg-2）；不新增 SVG；toast 不得遮挡色标条/左上 HUD 读数（固定顶部居中）；任何新面板必须把横向最小宽度压到不把主窗口顶宽（打开 AI 面板仍 1600 逻辑宽 → 2400×1440 截图）；不用 emoji 作图标。
+
 ## 10. 组件状态基线（QSS 落地检查表）
 
 每个交互控件至少覆盖：default / hover / pressed / focus / disabled / loading / error。
@@ -587,5 +606,6 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 
 | 2026-12-24 | 测量页签「特征自动识别抽取 / 逆向建模」UI（迭代 5） | 测量页签 6 Panel（算法选择/测量输出/参数配置/推理后端/执行/评估），无特征列表；渲染无实例高亮通道 | 新增 §9.2：测量页签保持 6 Panel，新增「特征识别」Panel（特征抽取 / 逆向建模 / 特征列表 / 导出 STEP，复用 `scan-search/box/list-tree/upload`，零新增 SVG），原「测量输出」并入「评估与输出」；右侧新增「特征列表」Dock（上下分栏、4 列 + 详情条 + 空态 + 清除高亮），选中行经 `highlightLabel` 着色器通道高亮对应特征、其余点压暗；长状态栏文案不再撑宽窗口 | §9.2、§6.1、§6.5、§13 |
 | 2026-12-27 | 内置 AI 助手面板与写操作审批条（v1.5，参考 MossFlow） | 仅文件页签「智能助手」一行指令框（`nlCommandEdit`，本地 CommandIntent） | 新增 §9.3：`aiAssistantDock` 右栏 320px（与属性面板横向分栏、默认隐藏）、文件页签「智能助手」新增「AI 助手」动作（`wand-sparkles`，`Ctrl+J`），会话/配置/对话/审批/输入五段结构；写操作弹审批条，拒绝回填 `USER_REJECTED` 不落盘；无密钥走离线指令；uitest 新增 6 项（29/30 PASS），docshots 新增 2 张（22/22） | §9.3、§6.1、§13 |
+| 2026-12-27 | 工业级工作台细节改造（v1.6，10 轮迭代） | 空态两行字；数据树两列无筛选；无全局上下文条；指标 key/阈值拼串且 22px 带单位溢出；运行历史无结论筛选/无计数/对比挤列表；无快捷键帮助/Toast；参数无重置；AI 无快捷问题；仅 docshots 业务截图 | 新增 §9.4：HUD 空态三步卡；数据树三列（眼睛显隐 + 名称筛选 + 分组计数）；28px `WorkContextBar`；指标两行式读数（判据统计 + 耗时/设备脚注）；运行历史结论筛选/计数/语义色/并排对比；`ShortcutsPanel`（F1/Ctrl+/，22 条）；`ToastHost`（顶部居中 3.2s）；参数 `N 项` + 重置默认；AI 三枚快捷 chips；`--panelshots` 13 张面板巡检 + uitest 新增 6 项（35/36 PASS） | §9.4、§6.1、§13 |
 
 **下游同步状态（已闭环）**：后端枚举与 `backend_status()` 接口已由架构在 ARCHITECTURE.md v1.2 §5.2/§5.5 + ADR-020 确认落地；Lucide 扩展图标 QRC 归属已在架构 §2.4 补齐。UIUX 本轮已按架构标识统一口径，Phase 1 一致性检查对齐完成，无遗留待确认项。

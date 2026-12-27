@@ -24,6 +24,10 @@ add_executable(pcdv_app WIN32
     CommandPalette.cpp
     FeatureListPanel.cpp
     AiAssistantPanel.cpp
+    WorkContextBar.cpp
+    ToastHost.cpp
+    ShortcutsPanel.cpp
+    PanelTour.cpp
     RunHistoryPanel.cpp
     ViewportControlsWidget.cpp
     UiSelfCheck.cpp

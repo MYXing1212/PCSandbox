@@ -104,6 +104,7 @@ QAction* RibbonSetup::action(const QString& key) const {
 QList<RibbonSetup::PaletteEntry> RibbonSetup::paletteEntries() const {
     static const QList<QPair<QString, QString>> kPrefixes{
         {QStringLiteral("ai."), QStringLiteral("智能助手")},
+        {QStringLiteral("help."), QStringLiteral("帮助")},
         {QStringLiteral("file."), QStringLiteral("文件")},
         {QStringLiteral("record."), QStringLiteral("记录")},
         {QStringLiteral("view."), QStringLiteral("视图")},
@@ -254,6 +255,10 @@ void RibbonSetup::registerViewportActions() {
               QStringLiteral("contrast"), btn, QString(), true);
     addAction(QStringLiteral("theme.neutral"), QStringLiteral("视口中性背景"),
               QStringLiteral("contrast"), btn, QString(), true);
+    // 帮助浮层（F1 / Ctrl+/）：只注册动作供快捷键、命令面板与主窗口触发，不占 Ribbon 面板。
+    addAction(QStringLiteral("help.shortcuts"), QStringLiteral("快捷键与操作帮助"),
+              QStringLiteral("file-text"), btn,
+              QStringLiteral("查看快捷键与操作指南（F1 / Ctrl+/）"));
 }
 
 /** 在视口悬浮面板容器内创建渲染控件（原 buildRenderPanels 的控件部分）。 */

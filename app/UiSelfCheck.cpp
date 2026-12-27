@@ -1,8 +1,17 @@
 #include "UiSelfCheck.h"
 
 #include "AiAssistantPanel.h"
+#include "AlgorithmParamForm.h"
+#include "DBTreeWidget.h"
 #include "FeatureListPanel.h"
+#include "MetricsPanel.h"
+#include "SceneDocument.h"
+#include "ShortcutsPanel.h"
+#include "ToastHost.h"
+#include "WorkContextBar.h"
 
+#include "../algo_sdk/ProviderRegistry.h"
+#include "../common/PointCloud.h"
 #include "../renderer/Camera.h"
 #include "../renderer/GlViewportWidget.h"
 #include "../renderer/RenderObject.h"
@@ -693,6 +702,182 @@ QString runUiSelfCheck(QWidget* window) {
         record(uiToolOk, QStringLiteral("AI 助手 界面工具执行 ui_action→view.grid 生效"));
         record(approvalOk, QStringLiteral("AI 助手 写操作审批 拒绝后不落盘且对话继续"));
         record(captureOk, QStringLiteral("AI 助手 界面工具 ui_capture_view 抓取整窗截图"));
+    }
+
+    // ---- v1.6：工业级工作台打磨（上下文条 / 数据树筛选与显隐 / 指标四列表 / 参数重置 / 帮助浮层 / Toast）----
+    {
+        // A. 工作上下文条：常驻显示数据集 / 算法 / 后端 / 单位；切页签随动。
+        auto* ctxBar = window->findChild<WorkContextBar*>(QStringLiteral("workContextBar"));
+        auto* ribbonBar = window->findChild<SARibbonBar*>();
+        bool ctxOk = false;
+        QString ctxDetail;
+        if (ctxBar && ribbonBar) {
+            const bool base = ctxBar->height() > 0 && ctxBar->height() <= 34 &&
+                              !ctxBar->datasetText().isEmpty() && !ctxBar->backendText().isEmpty() &&
+                              ctxBar->unitsText().contains(QStringLiteral("mm")) &&
+                              ctxBar->algorithmText().contains(QStringLiteral("文件"));
+            ribbonBar->setCurrentIndex(4);
+            for (int i = 0; i < 8; ++i) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                QThread::msleep(15);
+            }
+            const bool switched = ctxBar->algorithmText().contains(QStringLiteral("点云测量"));
+            ribbonBar->setCurrentIndex(0);
+            for (int i = 0; i < 8; ++i) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                QThread::msleep(15);
+            }
+            ctxOk = base && switched;
+            ctxDetail = QStringLiteral("高=%1 数据集=%2 算法=%3 后端=%4 切页签=%5")
+                            .arg(ctxBar->height())
+                            .arg(ctxBar->datasetText().isEmpty() ? 0 : 1)
+                            .arg(switched ? 1 : 0)
+                            .arg(ctxBar->backendText().isEmpty() ? 0 : 1)
+                            .arg(switched ? QStringLiteral("随动") : QStringLiteral("未动"));
+        }
+        record(ctxOk, QStringLiteral("上下文条 工作区信息 %1").arg(ctxDetail));
+
+        // B. 数据树：三列（名称/点数/显隐）+ 名称筛选 + 眼睛切换可见性（独立文档合成验证）。
+        bool treeOk = false;
+        QString treeDetail;
+        {
+            SceneDocument doc;
+            auto c1 = std::make_shared<pcdv::PointCloud>();
+            auto c2 = std::make_shared<pcdv::PointCloud>();
+            doc.addPointCloud(QStringLiteral("flange_pipe.xyz"), c1);
+            doc.addPointCloud(QStringLiteral("cube_rgb.asc"), c2);
+            DBTreeWidget probeTree(&doc);
+            const bool cols = probeTree.model()->columnCount() == DBTreeModel::ColCountTotal;
+            probeTree.setFilter(QStringLiteral("flange"));
+            const bool filtered = probeTree.visibleEntityCount() == 1 &&
+                                  probeTree.visibleEntityNames() == QStringList{QStringLiteral("flange_pipe.xyz")};
+            probeTree.setFilter(QString());
+            const bool unfiltered = probeTree.visibleEntityCount() == 2;
+            const QString firstId = doc.ids().isEmpty() ? QString() : doc.ids().first();
+            const bool hidden = probeTree.toggleVisibility(firstId) == false &&
+                                doc.find(firstId) && doc.find(firstId)->visible == false;
+            const bool shown = probeTree.toggleVisibility(firstId) == true &&
+                               doc.find(firstId) && doc.find(firstId)->visible == true;
+            auto* liveTree = window->findChild<DBTreeWidget*>(QStringLiteral("dbTree"));
+            auto* filterEdit = window->findChild<QLineEdit*>(QStringLiteral("dbTreeFilter"));
+            treeOk = cols && filtered && unfiltered && hidden && shown && liveTree && filterEdit &&
+                     liveTree->model()->columnCount() == DBTreeModel::ColCountTotal;
+            treeDetail = QStringLiteral("列=%1 筛选=%2/%3 显隐=%4/%5 真实树=%6")
+                             .arg(probeTree.model()->columnCount())
+                             .arg(filtered ? 1 : 0).arg(unfiltered ? 1 : 0)
+                             .arg(hidden ? 1 : 0).arg(shown ? 1 : 0)
+                             .arg(liveTree && filterEdit ? 1 : 0);
+        }
+        record(treeOk, QStringLiteral("数据树 三列/筛选/显隐 %1").arg(treeDetail));
+
+        // C. 指标表格：四列（指标/实测/判据/判定）+ 判据统计 + 耗时设备脚注（独立面板合成验证）。
+        bool metricsOk = false;
+        {
+            MetricsPanel mp;
+            const QJsonArray arr{
+                QJsonObject{{QStringLiteral("key"), QStringLiteral("f1")}, {QStringLiteral("value"), 0.82},
+                            {QStringLiteral("unit"), QString()}, {QStringLiteral("threshold"), 0.75},
+                            {QStringLiteral("higher_is_better"), true}, {QStringLiteral("pass"), true}},
+                QJsonObject{{QStringLiteral("key"), QStringLiteral("precision")}, {QStringLiteral("value"), 0.6},
+                            {QStringLiteral("threshold"), 0.75}, {QStringLiteral("higher_is_better"), true},
+                            {QStringLiteral("pass"), false}},
+                QJsonObject{{QStringLiteral("key"), QStringLiteral("recall")}, {QStringLiteral("value"), 0.9},
+                            {QStringLiteral("higher_is_better"), true}},
+                QJsonObject{{QStringLiteral("key"), QStringLiteral("elapsed_ms")}, {QStringLiteral("value"), 1234.0}},
+            };
+            const QJsonObject root{{QStringLiteral("algorithm_id"), QStringLiteral("defect.surface-residual")},
+                                   {QStringLiteral("metrics"), arr},
+                                   {QStringLiteral("device"), QJsonObject{{QStringLiteral("backend"), QStringLiteral("ort")},
+                                                                          {QStringLiteral("device"), QStringLiteral("cpu")}}}};
+            mp.showResult(QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)),
+                          QStringLiteral("defect.surface-residual"), QStringLiteral("ORT · CPU"), false);
+            auto* counts = mp.findChild<QLabel*>(QStringLiteral("metricCounts"));
+            auto* foot = mp.findChild<QLabel*>(QStringLiteral("metricFoot"));
+            auto* failBadge = mp.findChild<QLabel*>(QStringLiteral("metricBadgeFail"));
+            auto* failValue = mp.findChild<QLabel*>(QStringLiteral("metricFail"));
+            auto* passValue = mp.findChild<QLabel*>(QStringLiteral("metricPass"));
+            const auto thresholds = mp.findChildren<QLabel*>(QStringLiteral("metricThreshold"));
+            const auto icons = mp.findChildren<QLabel*>(QStringLiteral("metricVerdictIcon"));
+            const bool thrOk = thresholds.size() == 3;
+            const bool passThr = !thresholds.isEmpty() &&
+                                 thresholds.at(0)->text().contains(QStringLiteral("≥ 0.75")) &&
+                                 thresholds.at(0)->text().contains(QStringLiteral("达标"));
+            metricsOk = counts && foot && failBadge && failValue && passValue &&
+                        counts->text().contains(QStringLiteral("判据 2")) &&
+                        counts->text().contains(QStringLiteral("达标 1")) &&
+                        counts->text().contains(QStringLiteral("超差 1")) &&
+                        counts->text().contains(QStringLiteral("仅记录 1")) &&
+                        icons.size() == 3 && thrOk && passThr &&
+                        foot->text().contains(QStringLiteral("耗时 1234 ms")) &&
+                        foot->text().contains(QStringLiteral("ort/cpu")) &&
+                        !failValue->text().isEmpty() && !passValue->text().isEmpty();
+            mp.showEmpty();
+        }
+        record(metricsOk, QStringLiteral("指标表格 指标/实测/判据/判定 + 统计 + 脚注"));
+
+        // D. 参数表单：参数计数 + 重置默认（schema 默认值回填）。
+        bool paramOk = false;
+        QString paramDetail;
+        {
+            AlgorithmParamForm form;
+            const QString schema =
+                pcdv::ProviderRegistry::instance().paramSchema(QStringLiteral("measure.feature-extract"));
+            const bool setOk = !schema.isEmpty() && form.setSchema(schema) && form.fieldCount() >= 3;
+            auto* resetBtn = form.findChild<QPushButton*>(QStringLiteral("paramResetDefaults"));
+            auto* countLabel = form.findChild<QLabel*>(QStringLiteral("paramCountLabel"));
+            if (setOk && resetBtn && countLabel) {
+                const QJsonObject defs = form.defaults();
+                QString pick;
+                for (auto it = defs.constBegin(); it != defs.constEnd(); ++it) {
+                    if (it.value().isDouble() || it.value().isBool()) { pick = it.key(); break; }
+                }
+                QJsonObject mod = defs;
+                if (mod.value(pick).isDouble()) mod.insert(pick, mod.value(pick).toDouble() + 1.0);
+                else mod.insert(pick, !mod.value(pick).toBool());
+                const int applied = form.applyValues(mod);
+                const bool changed = applied > 0 && form.values().value(pick) != defs.value(pick);
+                const bool reset = form.resetToDefaults() && form.values() == defs;
+                paramOk = changed && reset && resetBtn->isEnabled() && !resetBtn->isHidden() &&
+                          countLabel->text().contains(QStringLiteral("项"));
+                paramDetail = QStringLiteral("字段=%1 计数=%2 修改=%3 重置=%4")
+                                  .arg(form.fieldCount())
+                                  .arg(countLabel->text())
+                                  .arg(changed ? 1 : 0).arg(reset ? 1 : 0);
+            }
+        }
+        record(paramOk, QStringLiteral("参数表单 计数与重置默认 %1").arg(paramDetail));
+
+        // E. 快捷键与操作帮助浮层（动作命中 / 弹出 / 行数 / 再次触发收起）。
+        bool shortcutsOk = false;
+        {
+            QAction* help = actionByKey(window, QStringLiteral("help.shortcuts"));
+            auto* panel = window->findChild<ShortcutsPanel*>(QStringLiteral("shortcutsPanel"));
+            if (help && panel && help->isEnabled()) {
+                help->trigger();
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                bool hasCtrlK = false;
+                for (const QString& k : panel->keys())
+                    if (k.contains(QStringLiteral("Ctrl+K"))) hasCtrlK = true;
+                const bool shown = panel->isVisible() && panel->rowCount() >= 20 &&
+                                   panel->titleText().contains(QStringLiteral("快捷键")) && hasCtrlK;
+                help->trigger();
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                shortcutsOk = shown && !panel->isVisible();
+            }
+        }
+        record(shortcutsOk, QStringLiteral("快捷键帮助 浮层弹出/收起与条目"));
+
+        // F. Toast 轻提示：语义分级（success / error）+ 计数 + 清空。
+        bool toastOk = false;
+        if (auto* toast = window->findChild<ToastHost*>(QStringLiteral("toastHost"))) {
+            const bool s1 = toast->showMessage(QStringLiteral("已加载测试数据"), QStringLiteral("success"));
+            const bool c1 = toast->visibleCount() == 1 && toast->lastLevel() == QStringLiteral("success");
+            const bool s2 = toast->showMessage(QStringLiteral("导出失败：无权限"), QStringLiteral("auto"));
+            const bool c2 = toast->visibleCount() == 2 && toast->lastLevel() == QStringLiteral("error");
+            toast->dismissAll();
+            toastOk = s1 && c1 && s2 && c2 && toast->visibleCount() == 0;
+        }
+        record(toastOk, QStringLiteral("Toast 轻提示 语义分级与自动消失宿主"));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

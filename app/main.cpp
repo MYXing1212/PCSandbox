@@ -5,6 +5,7 @@
 
 #include "MainWindow.h"
 #include "DocShots.h"
+#include "PanelTour.h"
 #include "ReportProbe.h"
 #include "ThemeManager.h"
 #include "UiSelfCheck.h"
@@ -78,10 +79,12 @@ int main(int argc, char* argv[]) {
     QString probeDir;
     QString probeDataDir;
     QString aiContextPath;
+    QString panelShotsDir;
     for (const QString& a : args) {
         if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--docshots="))) docShotsDir = a.mid(11);
+        else if (a.startsWith(QStringLiteral("--panelshots="))) panelShotsDir = a.mid(13);
         else if (a.startsWith(QStringLiteral("--probe="))) probeDir = a.mid(8);
         else if (a.startsWith(QStringLiteral("--probe-data="))) probeDataDir = a.mid(13);
         else if (a == QStringLiteral("--ai-context")) aiContextPath = QStringLiteral("default");
@@ -116,6 +119,15 @@ int main(int argc, char* argv[]) {
         int code = 0;
         QTimer::singleShot(300, &window, [&window, &docShotsDir, &code]() {
             code = pcdv::app::runDocShots(&window, docShotsDir);
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
+    }
+    // 功能面板巡检截图：逐面板状态切换并落盘（与 --docshots 的文档全流程互补）。
+    if (!panelShotsDir.isEmpty() && !uiTest) {
+        int code = 0;
+        QTimer::singleShot(300, &window, [&window, &panelShotsDir, &code]() {
+            code = pcdv::app::runPanelTour(&window, panelShotsDir);
             QCoreApplication::exit(code);
         });
         return app.exec();

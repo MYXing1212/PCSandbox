@@ -187,24 +187,89 @@ void HudOverlay::paintEvent(QPaintEvent*) {
     const int w = width();
     const int h = height();
 
-    // 空场景引导：居中浅灰提示，提升产品完成度（不遮挡忙态）。
+    // 空场景引导：中央引导卡（标题 + 支持格式 + 3 步上手流程 + 快捷入口），比两行散字更像成品软件。
     if (m_empty && !m_busy && m_showHud) {
-        // 比 meta 亮一档：既保持"未导入"的低调，又要能在深灰视口上真正读出来。
-        const QColor hint = tokenOr(m_style.meta, QColor(130, 140, 150)).lighter(80);
-        QFont hintFont = p.font();
-        hintFont.setPointSizeF(15.0);
-        hintFont.setWeight(QFont::DemiBold);
-        p.setFont(hintFont);
-        p.setPen(hint);
-        QRectF hintRect(0, h * 0.5 - 46, w, 30);
-        p.drawText(hintRect, Qt::AlignCenter, QStringLiteral("拖拽点云文件至此"));
-        hintFont.setPointSizeF(11.0);
-        hintFont.setWeight(QFont::Normal);
-        p.setFont(hintFont);
-        p.setPen(hint.darker(105));
-        QRectF subRect(0, h * 0.5 - 10, w, 24);
-        p.drawText(subRect, Qt::AlignCenter,
-                   QStringLiteral("或点击「文件 → 导入点云」选择 txt / asc / xyz / pcd / ply"));
+        const QColor fg = tokenOr(m_style.text, QColor(210, 216, 224));
+        const QColor meta = tokenOr(m_style.meta, QColor(130, 140, 150));
+        const QColor accent = tokenOr(m_style.accent, QColor(120, 180, 210));
+        const int cardW = qBound(280, w - 64, 600);
+        const int cardH = 274;
+        const QRectF card(static_cast<double>(w - cardW) * 0.5, static_cast<double>(h) * 0.5 - cardH * 0.5,
+                          cardW, cardH);
+        QColor bg = tokenOr(m_style.boxFill, QColor(42, 143, 189, 38));
+        bg.setAlpha(24);
+        QColor border = tokenOr(m_style.boxBorder, QColor(120, 180, 210));
+        border.setAlpha(78);
+        p.setBrush(bg);
+        p.setPen(QPen(border, 1.0));
+        p.drawRoundedRect(card, 8.0, 8.0);
+
+        QFont titleFont = p.font();
+        titleFont.setFamily(QFont().family());
+        titleFont.setPointSizeF(15.0);
+        titleFont.setWeight(QFont::DemiBold);
+        p.setFont(titleFont);
+        p.setPen(fg);
+        p.drawText(QRectF(card.left(), card.top() + 20.0, card.width(), 30.0), Qt::AlignCenter,
+                   QStringLiteral("导入点云，开始算法验证"));
+        QFont subFont = titleFont;
+        subFont.setPointSizeF(9.5);
+        subFont.setWeight(QFont::Normal);
+        p.setFont(subFont);
+        p.setPen(meta);
+        p.drawText(QRectF(card.left() + 20.0, card.top() + 52.0, card.width() - 40.0, 24.0),
+                   Qt::AlignCenter,
+                   w >= 520
+                       ? QStringLiteral("拖拽文件到视口 · 或 文件 → 导入点云 · 支持 PLY / PCD / ASC / XYZ / OBJ / STL 与深度图 PNG / TIFF")
+                       : QStringLiteral("拖拽文件到视口 · 或 文件 → 导入点云"));
+
+        struct Step { const char* num; const char* title; const char* desc; };
+        const Step steps[] = {
+            {"1", "导入数据", "拖入点云或深度图，数据树自动分组"},
+            {"2", "配置算法", "页签 2–5 选算法与后端，右侧调参"},
+            {"3", "执行读结论", "执行后看判定/指标/运行对比"},
+        };
+        const double pad = 18.0;
+        const double colW = (card.width() - pad * 2.0) / 3.0;
+        const double top = card.top() + 94.0;
+        for (int i = 0; i < 3; ++i) {
+            const double cx = card.left() + pad + colW * i + colW * 0.5;
+            QColor ring = accent;
+            ring.setAlpha(58);
+            p.setPen(QPen(accent, 1.2));
+            p.setBrush(ring);
+            p.drawEllipse(QPointF(cx, top + 13.0), 12.0, 12.0);
+            QFont numFont = titleFont;
+            if (!m_style.monoFamily.isEmpty()) numFont.setFamily(m_style.monoFamily);
+            numFont.setPointSizeF(10.0);
+            numFont.setWeight(QFont::Bold);
+            p.setFont(numFont);
+            p.setPen(accent);
+            p.drawText(QRectF(cx - 12.0, top + 13.0 - 10.0, 24.0, 20.0), Qt::AlignCenter,
+                       QString::fromLatin1(steps[i].num));
+
+            QFont stepTitle = titleFont;
+            stepTitle.setPointSizeF(10.5);
+            stepTitle.setWeight(QFont::DemiBold);
+            p.setFont(stepTitle);
+            p.setPen(fg);
+            p.drawText(QRectF(cx - colW * 0.5 + 4.0, top + 32.0, colW - 8.0, 22.0), Qt::AlignCenter,
+                       QString::fromUtf8(steps[i].title));
+            p.setFont(subFont);
+            p.setPen(meta);
+            p.drawText(QRectF(cx - colW * 0.5 + 6.0, top + 56.0, colW - 12.0, 48.0),
+                       Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                       QString::fromUtf8(steps[i].desc));
+        }
+        QFont footFont = subFont;
+        footFont.setPointSizeF(8.5);
+        if (!m_style.monoFamily.isEmpty()) footFont.setFamily(m_style.monoFamily);
+        p.setFont(footFont);
+        p.setPen(meta.darker(108));
+        p.drawText(QRectF(card.left() + 16.0, card.bottom() - 34.0, card.width() - 32.0, 22.0),
+                   Qt::AlignCenter,
+                   w >= 520 ? QStringLiteral("Ctrl+K 命令面板 · F1 快捷键 · F 贴合 · G 网格 · Ctrl+J AI 助手")
+                            : QStringLiteral("F1 快捷键 · Ctrl+K 命令面板"));
         p.setFont(mono);
     }
 
