@@ -144,3 +144,34 @@ python tools/mcp/selftest.py
 - **只读模式**：写工具被拒不会创建任何 `out/runs/<id>`、`out/mcp_jobs/<id>` 目录（自检断言目录数不变）。
 - **未包含（后续轮次）**：F8 MCP **ui server**（无头 UI 验证：`pcdv.exe --uitest/--probe/--shot` + `--result-json`，5 个工具）不在本轮；运行中窗口实时接管按 PRD §12 仍是 P1 out-of-scope。
 - **Job 取消语义**：取消是终止子进程，`pcdv_cli` 尚未来得及写 run 工单，因此取消的任务只留 `job.json`（`state=cancelled`），不出现在 `out/runs` 与历史页。
+
+---
+
+## 8. 第二个 MCP server：AI 服务（v1.5，`tools/mcp/pcdv_ai_mcp.py`）
+
+与上面的「数据/执行面」正交，本 server 把 AI 子系统的上下文与产物暴露给外部 Agent（VS Code / Cline / Claude Desktop 等）。
+实现见 `docs/ai-features.md` §9；纯标准库、stdio JSON-RPC 2.0、`initialize / tools/list / tools/call / ping / notifications/*`。
+
+```bash
+python tools/mcp/pcdv_ai_mcp.py --read-only --caller vscode    # 只读：写工具一律 -32012 并留审计
+python tools/mcp/pcdv_ai_mcp.py --caller my-agent              # 可写：create_report / create_skill / update_skill
+python tools/mcp/ai_selftest.py                                 # AI_MCP_SELFTEST 25 PASS 0 FAIL
+```
+
+| # | 工具 | 读/写 | 说明 |
+|---|---|---|---|
+| 1 | `get_workspace` | read | 读 `out/ai/context.json`（`pcdv.exe --ai-context` 或桌面端实时写入）；`text_only=true` 只回紧凑文本 |
+| 2 | `explain_run` | read | 解释运行（省略 `run_id` 取最新）：判定/关键指标/digest/基线/`summary_zh` |
+| 3 | `list_snapshots` | read | 参数快照历史（可按 `algo_id` 过滤） |
+| 4 | `diff_snapshots` | read | 两版参数差异（省略 `a/b` 对比 active 与上一版） |
+| 5 | `create_report` | write | 生成 `reports/ai_report_<时间戳>.html`（自包含、最多 6 张内嵌截图、可用语言按钮） |
+| 6 | `read_report` | read | 读 AI 报告纯文本（`page/query/max_chars`） |
+| 7 | `list_skills` | read | `skills/` 下领域技能清单 |
+| 8 | `read_skill` | read | 技能全文 + `sha256` + 引用影响文件 |
+| 9 | `create_skill` | write | 新建技能（校验 name/frontmatter/四章节，原子写） |
+| 10 | `update_skill` | write | 修改技能（`expected_sha256` 不匹配 → `SKILL_HASH_MISMATCH`；被引用需 `confirmed_impact=true`） |
+
+- `tools/list` 每个工具带 `annotations.readOnlyHint`（写工具为 `false`）；工具级失败用 `result.isError=true` + 结构化载荷（`SKILL_HASH_MISMATCH` / `SKILL_IMPACT_UNCONFIRMED` / `RUN_NOT_FOUND` 等）。
+- 只读模式拒绝写工具用 JSON-RPC 错误 `-32012 READ_ONLY`（与 `pcdv_mcp.py` 同码）；不落盘（自检断言 reports/skills 无新增）。
+- 审计 `out/ai/mcp_audit.jsonl`：`caller / tool / risk / args（截断，密钥脱敏）/ ok / error_code / duration_ms`。
+- 桌面端内置助手 = 同一个 `tools/ai` 内核（`pcdv_ai.py --bridge`），因此 CLI、桌面桥、外部 MCP 三处工具行为与错误码一致。

@@ -83,7 +83,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **四个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect` / `pcdv_measure`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
 - **异步执行**：推理在后台线程，长任务可中止（Esc / 按钮），UI 不冻结。
 - **分块推理**：大点云按块喂给网络，避免一次性占满显存。
-- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动（空场景 23 项、导入点云后 24 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 20 张 UI 截图（含特征列表与高亮、逆向建模预览）。
+- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动、AI 助手 Dock/桥/工具/审批/截图（空场景 29 项、导入点云后 30 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 22 张 UI 截图（含特征列表与高亮、逆向建模预览、AI 助手对话与写操作审批条）。
 
 ---
 
@@ -156,7 +156,7 @@ out\bin\pcdv.exe
 
 `run_pcdv.bat` 是作者机器上的一键启动脚本，同样需要按本机路径修改。
 
-启动后：文件页签导入点云 → 左侧数据树选中对象 → 切到算法页签（点云去噪 / 点云配准 / 缺陷检测 / 点云测量，数字键 1–5 可切页签含文件）→ 选算法与后端 → 执行 → 看指标面板与视口高亮 → 导出结果。文件页签的"智能助手"输入框支持自然语言/短指令（如：俯视、等轴测、去噪推理、测量推理、缺陷高亮、导出指标、回流训练样本、中止）。
+启动后：文件页签导入点云 → 左侧数据树选中对象 → 切到算法页签（点云去噪 / 点云配准 / 缺陷检测 / 点云测量，数字键 1–5 可切页签含文件）→ 选算法与后端 → 执行 → 看指标面板与视口高亮 → 导出结果。文件页签的"智能助手"输入框支持自然语言/短指令（如：俯视、等轴测、去噪推理、测量推理、缺陷高亮、导出指标、回流训练样本、中止）；**「AI 助手」（Ctrl+J）** 打开右栏助手面板：可配置 OpenAI 兼容模型或直接用离线指令，让 AI 读工作区、解释/对比运行、快照参数、生成报告与技能（写操作先弹审批条，详见 `docs/ai-features.md`）。
 
 仓库自带 4 份可直接导入的样例（`samples/`，mm 量级，2000–3000 点）：
 
@@ -175,21 +175,24 @@ out\bin\pcdv.exe
 
 ```bat
 out\bin\pcdv.exe --selftest                                :: 四个 DLL 的 ABI 握手 + 模型清点
-out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 23 项）
-out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（24 项）
-out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 20 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模）
+out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 29 项，含 6 项 AI 助手断言）
+out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（30 项）
+out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 22 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模 / AI 助手与审批条）
+out\bin\pcdv.exe --ai-context                              :: 导出 out\ai\context.json（实时工作区快照）后退出
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
 out\bin\pcdv_tests.exe                                     :: gtest 套件（73 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
 ```
 
-`--uitest` 输出形如 `RESULT 23 PASS 0 FAIL`（空场景）/ `RESULT 24 PASS 0 FAIL`（带点云），退出码 0 表示全过。
+`--uitest` 输出形如 `RESULT 29 PASS 0 FAIL`（空场景）/ `RESULT 30 PASS 0 FAIL`（带点云），退出码 0 表示全过。
 
 Python 侧自检与报告生成（Python 3 标准库，无需安装依赖）：
 
 ```bash
 python tools/mcp/selftest.py          # MCP 端到端自检（48 项：工具清单/作业/只读/审计/埋点）
 python tools/agent/selftest.py        # Agent 自检（73 项：Plan 零写入/审批拒绝/检查点恢复/--json 退出码）
+python tools/ai/selftest.py           # AI 内核自检（74 项：配置掩码/重试/会话/工作区/28 工具/快照/技能/报告/工具循环/桥）
+python tools/mcp/ai_selftest.py       # AI MCP server 自检（25 项：10 工具/只读拒绝/技能哈希守卫/审计）
 python tools/reportgen/eval_metrics.py && python tools/reportgen/build_reports.py  # 重算评测并重建 11 页 HTML 报告
 ```
 
@@ -257,6 +260,27 @@ python tools/agent/pcdv_agent.py --restore cp-01 --json                       # 
 - 领域技能（Markdown 流程，不含代码）：`skills/defect-eval/SKILL.md`（缺陷评测）、`skills/param-sweep/SKILL.md`（参数扫描）、`skills/failure-review/SKILL.md`（失败实例回流）。
 - 完整参数、摘要字段、退出码与恢复语义见 [`docs/agent.md`](docs/agent.md)，技能索引见 [`skills/README.md`](skills/README.md)。
 
+### 9. 内置 AI 助手（v1.5，参考目思 MossFlow）
+
+`tools/ai/` 提供 OpenAI 兼容的助手机制（纯标准库）：**28 个工具** + 多会话 + 参数快照 + 技能守卫 + AI 报告 + AI MCP server（`tools/mcp/pcdv_ai_mcp.py`，10 工具），
+桌面端在文件页签「AI 助手」（Ctrl+J）以右栏 Dock 打开，参考 <https://www.pointscloud.com.cn/> 的「AI 是能操作工作区的 Agent」设计。
+
+```bash
+python tools/ai/pcdv_ai.py --list-tools            # 28 个工具（read / ui / write 与需审批标注）
+python tools/ai/pcdv_ai.py -m "解释最近一次运行"   # 单轮：读工作区 + 工具调用 + 回答（无密钥自动走离线指令）
+python tools/ai/pcdv_ai.py -m "对比最近两次运行" --json
+python tools/ai/pcdv_ai.py --config                # 当前配置（密钥只显示掩码）
+python tools/mcp/pcdv_ai_mcp.py --read-only        # 外部 Agent：AI MCP server（工作区/解释/快照/技能/报告）
+```
+
+- **模型接入**：默认 `https://api.deepseek.com/v1` + `deepseek-flash`；配置在 `out/ai/config.json`，环境变量 `PCDV_AI_API_KEY` / `PCDV_AI_BASE_URL` / `PCDV_AI_MODEL` / `PCDV_AI_VISION` 优先；密钥只显示掩码（`sk-7****fb9d`），界面「测试连接」真实发一条最短请求，临时错误重试一次；无密钥时为**离线指令模式**（俯视/四视口/切页签/解释/对比/快照/技能/配置等确定性路由）。
+- **读得懂**：`out/ai/context.json` 是桌面端实时工作区快照（页签、实体、算法与参数、视图、特征摘要、最近运行、日志尾），`get_workspace` / `workspace_text` 读取；也可 `pcdv.exe --ai-context` 手工导出。
+- **改得动**：`ui_action`（白名单 Ribbon 动作）、`ui_select_entity`、`ui_capture_view`（抓整窗到 `out/ai/shots/`）、`ui_set_params`、`snapshot_params` / `restore_snapshot` / `undo_snapshot`、`run_algorithm`（`pcdv_cli run`，`source=batch`、`session=ai-*`）。
+- **审批**：`needs_approval` 的写工具（运行推理、写回参数、恢复/撤销快照、重建报告、新建/修改技能）先在面板弹出**审批条**展示影响面，点「批准」才执行；拒绝回填 `USER_REJECTED` 且不产生任何写入。
+- **完整性守卫**：`update_skill` 必须带 `read_skill` 给出的 `expected_sha256`；被引用时先返回影响文件清单、需 `confirmed_impact=true`；写入原子化、失败回滚；所有工具调用记 `out/ai/audit.jsonl`（脱敏，不含密钥与点云）。
+- **报告**：`create_report` 生成 `reports/ai_report_<时间戳>.html`（自包含、内嵌最多 6 张 Base64 截图、zh/en/ko 按可用译文启用、亮/暗主题切换）。
+- 完整内容（架构图、28 工具表、桥协议、十轮迭代记录、限制）见 [`docs/ai-features.md`](docs/ai-features.md)。
+
 ---
 
 ## 目录结构
@@ -274,7 +298,7 @@ samples/      示例点云
 tests/        gtest 套件
 docs/         产品/架构/规格文档与 ADR
 skills/       领域技能说明（defect-eval / param-sweep / failure-review）
-tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数据服务与自检、agent 确定性 Agent（Plan/Act + 审批 + 检查点）、synth 样例合成
+tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数据服务与自检、agent 确定性 Agent（Plan/Act + 审批 + 检查点）、synth 样例合成、ai AI 内核（助手/工具/快照/技能/报告/桥）
 3rdparty/     eigen / glm / spdlog / rapidjson / SARibbon
 ```
 
@@ -295,6 +319,7 @@ tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数�
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
 | `docs/agent.md` | 确定性 Agent：Plan/Act 路由模板、审批语义、检查点与恢复、摘要字段与退出码、埋点、自检 73 项 |
+| `docs/ai-features.md` | **内置 AI 助手（v1.5，参考 MossFlow）**：28 工具、桥协议、模型接入与掩码、工作区上下文、参数快照、技能 SHA-256 守卫、AI 报告、AI MCP server（10 工具）、10 轮迭代与验收 |
 | `skills/README.md` | 领域技能（缺陷评测 defect-eval / 参数扫描 param-sweep / 失败实例回流 failure-review）索引与约定 |
 | `docs/decisions/` | 架构决策记录（ADR）与未决项登记册 |
 | `models/README.md` | 模型清单、权重来源与校验方式 |
@@ -316,6 +341,7 @@ python tools\docgen\build_docs.py
 - 随附权重为合成数据训练，见上文"模型"一节；`measure.feature-extract` 的 DL 先验仅用于置信度校准与边界补全，不替代经典几何拟合。
 - `measure.reverse-model` 的 OCCT 为可选依赖（默认探测 `E:/3rdparty/OpenCascade/occt_vc14-64`，可用 `-DPCDV_OCCT_ROOT=<路径>` 覆盖）；未找到时该算法明确回退报错，其余测量算法不受影响。当前按识别特征生成独立面片/缝合壳，尚未做面-面求交裁剪，法兰类样例的 STEP 通常为未闭合面片 Compound（`shells/solids=0`）。
 - 解析 CAD 文档（`docs/modules/*.html`）由 `tools/docgen/` 生成；本轮迭代 5 的新增设计/调研先落在 `docs/feature-extraction.md` 与 `docs/UIUX.md`，HTML 文档中心待下次统一重生成。
+- 内置 AI 助手（`docs/ai-features.md`）：回归测试用脚本化响应（`PCDV_AI_MOCK_FILE`）与本地 mock HTTP，未用真实外部模型做质量回归；桌面桥依赖 `python`（可用 `PCDV_PYTHON` 指定，缺失时回退本地离线指令）；`get_workspace` 读的是桌面端写出的 `out/ai/context.json`（应用未运行时可能过期）；`ui_capture_view` 抓整窗含侧栏。
 
 ## 许可
 

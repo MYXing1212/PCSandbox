@@ -21,6 +21,8 @@ public:
     bool setSchema(const QString& schemaJson);
     void clear();
     QJsonObject values() const;
+    /** 按 key 写回已有字段（AI 工具 ui_set_params / 快照恢复用）；返回实际写入字段数。 */
+    int applyValues(const QJsonObject& values);
 
 private:
     struct Field {

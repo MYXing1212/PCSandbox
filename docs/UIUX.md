@@ -509,6 +509,20 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 
 ---
 
+## 9.3 AI 助手面板与写操作审批条（2026-12-27，v1.5，参考 MossFlow）
+
+> 参考 <https://www.pointscloud.com.cn/>（MossFlow v4.2.7）的 AI 助手界面：把「AI 是能操作工作区的 Agent」落成右栏对话面板，写操作先审批。
+
+| 项 | 规范 |
+|---|---|
+| 入口 | 文件页签「智能助手」Panel（保持 5 Panel、零新增 SVG）：large action「AI 助手」（`ai.assistant`，图标 `wand-sparkles`，checkable）；快捷键 `Ctrl+J`；原指令框 `nlCommandEdit` 保留做本地短指令 |
+| 容器 | `aiAssistantDock`（右栏，与属性面板**横向分栏**、同宽 `property-panel-width` 320px、默认隐藏、可拖出浮动）；`aiAssistantPanel` 宽 320、`QSizePolicy::Ignored`、`minimumWidth(0)`；Dock 宽度不再顶大主窗口 |
+| 结构（自上而下） | 状态条 `aiStatusLabel`（`模式 · 模型 · 密钥掩码（来源）`）+「配置」`aiConfigBtn` → 会话条 `aiSessionCombo` / `aiNewSessionBtn` / `aiDeleteSessionBtn` → 配置面板 `aiConfigPanel`（默认折叠：`aiBaseUrlEdit` / `aiModelEdit` / `aiKeyEdit`(Password，占位显示当前掩码) / `aiVisionCheck` / `aiSaveBtn` / `aiTestBtn` / `aiResetKeyBtn` / `aiConfigStatus`）→ 对话记录 `aiTranscript`（QTextBrowser，气泡：你=fg、AI=accent、工具/提示=muted、错误=warn，背景 `surface-warm`；只允许四类角色，不用 emoji）→ 审批条 `aiApprovalBar`（默认隐藏：`aiApprovalLabel` 写 `写操作需批准：<tool>` + 影响面；`aiApproveBtn` 批准 / `aiRejectBtn` 拒绝）→ 输入区 `aiInput`（58px `QPlainTextEdit`）+ `aiSendBtn`（`scan-search` 图标） |
+| 状态与空态 | 未启动：`AI 助手未启动`；启动中：`AI 内核启动中…`；就绪：`在线模型/离线指令/脚本化测试 · <model> · 密钥 <mask>（<source>）`，处理中追加 ` · 思考中…`；会话空：一行 muted 提示可问的示例；内核缺失/启动失败：状态条明示并回退本地 `CommandIntent`（并发 `statusHint` 到状态栏） |
+| 审批 | 写工具（`run_algorithm` / `ui_set_params` / `restore_snapshot` / `undo_snapshot` / `build_reports` / `create_skill` / `update_skill`）触发 `need_approval` 事件后显示审批条；点「批准」才发 `approval allow=true`，点「拒绝」回填 `USER_REJECTED` 且不产生任何写入；审批条出现期间不阻塞输入但单飞行（发送按钮禁用、`思考中…`） |
+| 交互约束 | 对话进行中禁止切换/删除会话（桥侧同样拒绝并发，返回 `BUSY` 事件）；`--uitest` 以 `PCDV_AI_MOCK_FILE` 脚本化内核，断言 6 项（Dock 结构 14 控件、开关联动、mock 对话、`ui_action→view.grid` 生效、拒绝不落盘、`ui_capture_view` 整窗截图）；`--docshots` 新增 `17_ai_assistant.png`、`18_ai_approval.png`（共 22 张） |
+| 禁止项 | 不在面板内嵌任何密钥明文（只显示掩码）；不在 Ribbon 新增页签；不引入新图标库/新 SVG；不完全透传桥事件到 UI（`ui_request` 由主窗口白名单执行）；错误不得静默（必须有错误气泡或状态栏提示） |
+
 ## 10. 组件状态基线（QSS 落地检查表）
 
 每个交互控件至少覆盖：default / hover / pressed / focus / disabled / loading / error。
@@ -572,5 +586,6 @@ CloudCompare 用户手册明确 3D 视图含 6 类标准元素（Scale / Orienta
 | 2026-12-23 | 运行历史 Dock 与表结构定稿（架构拍板） | 曾考虑 `tabifyDockWidget(consoleDock, runHistoryDock)` 合并页签；历史表 6 列无 run 级结论 | 运行历史为**独立底部 Dock、默认隐藏**（不与 Console 合并；Console objectName/折叠高度/`Ctrl+\`` 行为零改动）；历史表 **7 列**：时间/算法/后端/输入/状态/**结论**/主指标，列 id 固定 `col_*`，结论列词表与 §6.5.0 同源（`合格/不合格/已出结果`，`status != succeeded` 显示 `—`）；新增 6 个布局 token（`layout.runHistoryPanelHeight / agentPanelHeight / compareDialogWidth / compareDialogHeight / commandPaletteWidth / commandPaletteMaxRows`，最后一个为**计数**不是 px），四处镜像同改；`runHistoryDock`/`agentDock` 子树禁用 `floatTool`/`segmented` 作 objectName | §6.1、§6.5.0、§13 |
 
 | 2026-12-24 | 测量页签「特征自动识别抽取 / 逆向建模」UI（迭代 5） | 测量页签 6 Panel（算法选择/测量输出/参数配置/推理后端/执行/评估），无特征列表；渲染无实例高亮通道 | 新增 §9.2：测量页签保持 6 Panel，新增「特征识别」Panel（特征抽取 / 逆向建模 / 特征列表 / 导出 STEP，复用 `scan-search/box/list-tree/upload`，零新增 SVG），原「测量输出」并入「评估与输出」；右侧新增「特征列表」Dock（上下分栏、4 列 + 详情条 + 空态 + 清除高亮），选中行经 `highlightLabel` 着色器通道高亮对应特征、其余点压暗；长状态栏文案不再撑宽窗口 | §9.2、§6.1、§6.5、§13 |
+| 2026-12-27 | 内置 AI 助手面板与写操作审批条（v1.5，参考 MossFlow） | 仅文件页签「智能助手」一行指令框（`nlCommandEdit`，本地 CommandIntent） | 新增 §9.3：`aiAssistantDock` 右栏 320px（与属性面板横向分栏、默认隐藏）、文件页签「智能助手」新增「AI 助手」动作（`wand-sparkles`，`Ctrl+J`），会话/配置/对话/审批/输入五段结构；写操作弹审批条，拒绝回填 `USER_REJECTED` 不落盘；无密钥走离线指令；uitest 新增 6 项（29/30 PASS），docshots 新增 2 张（22/22） | §9.3、§6.1、§13 |
 
 **下游同步状态（已闭环）**：后端枚举与 `backend_status()` 接口已由架构在 ARCHITECTURE.md v1.2 §5.2/§5.5 + ADR-020 确认落地；Lucide 扩展图标 QRC 归属已在架构 §2.4 补齐。UIUX 本轮已按架构标识统一口径，Phase 1 一致性检查对齐完成，无遗留待确认项。

@@ -77,12 +77,28 @@ int main(int argc, char* argv[]) {
     QString docShotsDir;
     QString probeDir;
     QString probeDataDir;
+    QString aiContextPath;
     for (const QString& a : args) {
         if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--docshots="))) docShotsDir = a.mid(11);
         else if (a.startsWith(QStringLiteral("--probe="))) probeDir = a.mid(8);
         else if (a.startsWith(QStringLiteral("--probe-data="))) probeDataDir = a.mid(13);
+        else if (a == QStringLiteral("--ai-context")) aiContextPath = QStringLiteral("default");
+        else if (a.startsWith(QStringLiteral("--ai-context="))) aiContextPath = a.mid(13);
+    }
+    // AI 工作区快照导出：--ai-context[=<file>]（缺省 out/ai/context.json），供外部 MCP/CLI 读取；导出后退出。
+    if (!aiContextPath.isEmpty()) {
+        int code = 0;
+        const QString target = aiContextPath == QStringLiteral("default") ? QString() : aiContextPath;
+        QTimer::singleShot(500, &window, [&window, &target, &code]() {
+            const bool ok = window.writeAiContext(target);
+            QTextStream(stdout) << "AI_CONTEXT " << (ok ? "WROTE " : "FAILED ")
+                                << (target.isEmpty() ? QStringLiteral("out/ai/context.json") : target) << "\n";
+            code = ok ? 0 : 1;
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
     }
     if (!openPath.isEmpty()) {
         QTimer::singleShot(400, &window, [&window, &openPath]() { window.importPath(openPath); });

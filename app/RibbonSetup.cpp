@@ -103,6 +103,7 @@ QAction* RibbonSetup::action(const QString& key) const {
 
 QList<RibbonSetup::PaletteEntry> RibbonSetup::paletteEntries() const {
     static const QList<QPair<QString, QString>> kPrefixes{
+        {QStringLiteral("ai."), QStringLiteral("智能助手")},
         {QStringLiteral("file."), QStringLiteral("文件")},
         {QStringLiteral("record."), QStringLiteral("记录")},
         {QStringLiteral("view."), QStringLiteral("视图")},
@@ -188,8 +189,12 @@ void RibbonSetup::buildFileTab() {
     pseudoAct->setChecked(true);
     depthPanel->addLargeAction(pseudoAct);
 
-    // 自然语言指令：输入一句话映射到动作键（P2 智能交互，离线规则解析见 common/CommandIntent）。
+    // 自然语言指令 + AI 助手面板（v1.5）：指令框走本地 CommandIntent；「AI 助手」打开工具调用面板。
     auto* assistantPanel = file->addPanel(QStringLiteral("智能助手"));
+    assistantPanel->addLargeAction(addAction(QStringLiteral("ai.assistant"),
+        QStringLiteral("AI 助手"), QStringLiteral("wand-sparkles"), big,
+        QStringLiteral("打开/收起 AI 助手面板（Ctrl+J）：模型配置、多会话、工具调用、写操作审批；无密钥时走离线指令"),
+        true));
     m_commandEdit = new QLineEdit;
     m_commandEdit->setObjectName(QStringLiteral("nlCommandEdit"));
     m_commandEdit->setMinimumWidth(Icons::size(QStringLiteral("icon-ribbon-lg")) * 9);

@@ -63,6 +63,14 @@ QString AlgorithmPageController::currentAlgoId() const {
     return combo ? combo->currentData(Qt::UserRole).toString() : QString();
 }
 
+QJsonObject AlgorithmPageController::currentParams() const {
+    return m_form ? m_form->values() : QJsonObject();
+}
+
+int AlgorithmPageController::applyParams(const QJsonObject& values) {
+    return m_form ? m_form->applyValues(values) : 0;
+}
+
 void AlgorithmPageController::onAlgoChanged() {
     const QString algoId = currentAlgoId();
     if (algoId.isEmpty()) {

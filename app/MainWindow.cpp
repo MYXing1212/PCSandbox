@@ -3,6 +3,8 @@
 #include "../algo_sdk/ProviderRegistry.h"
 #include "../common/CommandIntent.h"
 #include "../common/Log.h"
+#include "AiAssistantPanel.h"
+#include "BackendStatusSource.h"
 #include "CommandPalette.h"
 #include "ConsoleWidget.h"
 #include "FeatureListPanel.h"
@@ -11,6 +13,7 @@
 #include "Icons.h"
 #include "MetricsPanel.h"
 #include "PropertiesPanel.h"
+#include "StatusBarWidget.h"
 #include "ThemeManager.h"
 #include "ViewportControlsWidget.h"
 
@@ -21,20 +24,29 @@
 #include <SARibbonBar.h>
 #include <SARibbonSystemButtonBar.h>
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
 #include <QDockWidget>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QFrame>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QLineEdit>
 #include <QMimeData>
+#include <QPixmap>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QShortcut>
 #include <QSlider>
+#include <QSpinBox>
 #include <QStringList>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -211,6 +223,26 @@ void MainWindow::setupDockLayout() {
                 });
     }
 
+    // AI 助手 Dock（v1.5）：停靠在属性栏右侧（右栏横向分栏，同宽 320），默认隐藏；
+    // 文件页签「AI 助手」/ Ctrl+J 打开。模型配置、多会话、工具调用与写审批都在面板内完成。
+    m_aiPanel = new AiAssistantPanel(this);
+    m_aiDock = new QDockWidget(QStringLiteral("AI 助手  ·  Ctrl+J"), this);
+    m_aiDock->setObjectName(QStringLiteral("aiAssistantDock"));
+    m_aiDock->setWidget(m_aiPanel);
+    addDockWidget(Qt::RightDockWidgetArea, m_aiDock);
+    splitDockWidget(m_propertiesDock, m_aiDock, Qt::Horizontal);
+    m_aiDock->setFixedWidth(static_cast<int>(t.number(QStringLiteral("property-panel-width"))));
+    m_aiDock->hide();
+    if (QAction* toggle = m_ribbon->action(QStringLiteral("ai.assistant"))) {
+        connect(toggle, &QAction::toggled, this, &MainWindow::showAiDock);
+        connect(m_aiDock, &QDockWidget::visibilityChanged, this, [this, toggle](bool visible) {
+            if (!visible || !m_aiDock || m_aiDock->isHidden()) {
+                const QSignalBlocker block(toggle);
+                toggle->setChecked(visible);
+            }
+        });
+    }
+
     auto* console = new ConsoleWidget(this);
     m_consoleDock = new QDockWidget(QStringLiteral("Console  ·  Ctrl+` 展开"), this);
     m_consoleDock->setObjectName(QStringLiteral("consoleDock"));
@@ -368,6 +400,18 @@ void MainWindow::setupControllers() {
     connect(m_measureController, &MeasurePageController::featurePanelRequested, this,
             [this]() { showFeatureDock(true); });
 
+    // AI 助手（v1.5）：面板 ↔ 主窗口。上下文提供实时工作区快照；界面类工具由 handleAiUiTool 执行；
+    // 内核不可用时回退本地离线指令（CommandIntent）。
+    if (m_aiPanel) {
+        m_aiPanel->setContextProvider([this]() { return workspaceContext(); });
+        m_aiPanel->setUiToolHandler(
+            [this](const QString& tool, const QJsonObject& args) { return handleAiUiTool(tool, args); });
+        connect(m_aiPanel, &AiAssistantPanel::statusHint, this,
+                [this](const QString& msg) { m_status->setModeText(msg); });
+        connect(m_aiPanel, &AiAssistantPanel::fallbackCommand, this,
+                [this](const QString& text) { runCommandText(text); });
+    }
+
     // 导入完成后再灌一次渲染设置：新对象默认值可能与 Ribbon 当前选中项不一致
     // （着色模式/色带/点大小），不补这一步就会出现"界面说 RGB、画面按 LUT 近黑"。
     connect(m_fileController, &FilePageController::importFinished, this,
@@ -389,9 +433,11 @@ void MainWindow::setupControllers() {
     connect(m_fileController, &FilePageController::importFinished, this,
             [this](bool) { updateSceneStats(); });
     connect(m_document, &SceneDocument::entityAdded, this,
-            [this](const QString&) { updateSceneStats(); });
+            [this](const QString&) { updateSceneStats(); refreshAiContextFile(); });
     connect(m_document, &SceneDocument::entityRemoved, this,
-            [this](const QString&) { updateSceneStats(); });
+            [this](const QString&) { updateSceneStats(); refreshAiContextFile(); });
+    connect(m_document, &SceneDocument::selectionChanged, this,
+            [this](const QString&) { refreshAiContextFile(); });
     // 实体移除后同步释放其 RenderObject（它持有 PointCloud 引用，实体销毁后即成悬垂引用；
     // 视口若还握着该对象会在下一次重绘时访问已释放内存）。注意要主动 take，不能 qDeleteAll。
     connect(m_document, &SceneDocument::entityRemoved, this, [this](const QString& id) {
@@ -441,40 +487,34 @@ void MainWindow::setupControllers() {
     // 自然语言/短指令交互（P2）：文件页签「智能助手」输入框 → 意图键 → 页签/动作/中止。
     if (QLineEdit* edit = m_ribbon->commandEdit()) {
         connect(edit, &QLineEdit::returnPressed, this, [this, edit]() {
-            const std::string key = pcdv::matchCommandIntent(edit->text().toStdString());
-            if (key.empty()) {
-                m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
-                return;
-            }
-            const QString qkey = QString::fromStdString(key);
-            if (qkey == QStringLiteral("abort.active")) {
-                if (AlgorithmPageController* c = activeController()) c->abort();
-                edit->clear();
-                return;
-            }
-            if (qkey.startsWith(QStringLiteral("tab."))) {
-                static const QStringList order{QStringLiteral("tab.file"),
-                                               QStringLiteral("tab.denoise"),
-                                               QStringLiteral("tab.register"),
-                                               QStringLiteral("tab.defect"),
-                                               QStringLiteral("tab.measure")};
-                const int idx = order.indexOf(qkey);
-                if (idx >= 0) {
-                    ribbonBar()->setCurrentIndex(idx);
-                    edit->clear();
-                } else {
-                    m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
-                }
-                return;
-            }
-            if (QAction* a = m_ribbon->action(qkey)) {
-                a->trigger();
-                edit->clear();
-            } else {
-                m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
-            }
+            runCommandText(edit->text());
+            edit->clear();
         });
     }
+}
+
+void MainWindow::runCommandText(const QString& text) {
+    const std::string key = pcdv::matchCommandIntent(text.toStdString());
+    const QString qkey = QString::fromStdString(key);
+    if (qkey.isEmpty()) {
+        m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
+        return;
+    }
+    if (qkey == QStringLiteral("abort.active")) {
+        if (AlgorithmPageController* c = activeController()) c->abort();
+        return;
+    }
+    if (qkey.startsWith(QStringLiteral("tab."))) {
+        static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
+                                       QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
+                                       QStringLiteral("tab.measure")};
+        const int idx = order.indexOf(qkey);
+        if (idx >= 0) ribbonBar()->setCurrentIndex(idx);
+        else m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
+        return;
+    }
+    if (QAction* a = m_ribbon->action(qkey)) a->trigger();
+    else m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
 }
 
 void MainWindow::setupShortcuts() {
@@ -516,6 +556,11 @@ void MainWindow::setupShortcuts() {
     connect(historyShortcut, &QShortcut::activated, this, [this]() {
         showRunHistory(!m_runHistoryDock->isVisible());
     });
+    // Ctrl+J：打开/收起 AI 助手面板（与 Ribbon「AI 助手」同一个开关动作）。
+    auto* aiShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+J")), this);
+    connect(aiShortcut, &QShortcut::activated, this, [this]() {
+        showAiDock(!m_aiDock || !m_aiDock->isVisible());
+    });
     // QLineEdit 默认把 Ctrl+K 当 kill-line：指令框上装过滤器拦截后交给命令面板。
     if (QLineEdit* edit = m_ribbon ? m_ribbon->commandEdit() : nullptr) edit->installEventFilter(this);
 }
@@ -541,8 +586,292 @@ void MainWindow::showFeatureDock(bool show) {
     }
 }
 
-void MainWindow::applyFeatureHighlight(const QString& entityId, int label) {
-    // 全局同一时刻只允许一个特征高亮：先清掉所有对象上的旧标签。
+void MainWindow::showAiDock(bool show) {
+    if (!m_aiDock) return;
+    if (QAction* toggle = m_ribbon ? m_ribbon->action(QStringLiteral("ai.assistant")) : nullptr) {
+        const QSignalBlocker block(toggle);
+        toggle->setChecked(show);
+    }
+    if (show) {
+        if (m_aiPanel) m_aiPanel->ensureBridge();
+        m_aiDock->show();
+        m_aiDock->raise();
+        refreshAiContextFile();
+    } else {
+        m_aiDock->hide();
+    }
+}
+
+namespace {
+
+QString aiOutDir() {
+    return QDir::cleanPath(QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("..")));
+}
+
+/** 取文件尾部最多 maxBytes 字节并按行返回最后 maxLines 行（日志/索引读取用）。 */
+QStringList tailLines(const QString& path, int maxBytes, int maxLines) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const qint64 size = f.size();
+    if (size > maxBytes) f.seek(size - maxBytes);
+    const QList<QByteArray> raw = f.readAll().split('\n');
+    QStringList out;
+    for (int i = raw.size() - 1; i >= 0 && out.size() < maxLines; --i) {
+        const QString line = QString::fromUtf8(raw.at(i)).trimmed();
+        if (!line.isEmpty()) out.prepend(line);
+    }
+    return out;
+}
+
+QString layoutModeText(pcdv::render::ViewportLayout mode) {
+    switch (mode) {
+        case pcdv::render::ViewportLayout::Split: return QStringLiteral("split");
+        case pcdv::render::ViewportLayout::Quad: return QStringLiteral("quad");
+        default: return QStringLiteral("single");
+    }
+}
+
+}  // namespace
+
+QJsonObject MainWindow::workspaceContext() const {
+    QJsonObject o;
+    o.insert(QStringLiteral("schema"), QStringLiteral("pcdv.ai.workspace/1"));
+    o.insert(QStringLiteral("updated_at"), QDateTime::currentDateTime().toString(Qt::ISODate));
+
+    static const char* const kIds[] = {"file", "denoise", "register", "defect", "measure"};
+    static const char* const kTitles[] = {"文件", "点云去噪", "点云配准", "缺陷检测", "点云测量"};
+    const int tabIdx = ribbonBar() ? qBound(0, ribbonBar()->currentIndex(), 4) : 0;
+    o.insert(QStringLiteral("tab"),
+             QJsonObject{{QStringLiteral("index"), tabIdx},
+                         {QStringLiteral("id"), QString::fromLatin1(kIds[tabIdx])},
+                         {QStringLiteral("title"), QString::fromUtf8(kTitles[tabIdx])}});
+
+    QString backendStatus = QStringLiteral("unknown");
+    QString backendDevice;
+    const BackendViewList bvs = BackendStatusSource::refresh();
+    for (const BackendView& v : bvs) {
+        if (v.id == m_backendId) {
+            backendStatus = v.ready ? QStringLiteral("ready") : QStringLiteral("unavailable");
+            backendDevice = v.device;
+            break;
+        }
+    }
+    o.insert(QStringLiteral("backend"),
+             QJsonObject{{QStringLiteral("id"), m_backendId},
+                         {QStringLiteral("label"), BackendStatusSource::displayName(m_backendId)},
+                         {QStringLiteral("status"), backendStatus},
+                         {QStringLiteral("device"), backendDevice}});
+
+    QJsonArray ents;
+    if (m_document) {
+        for (const QString& id : m_document->ids()) {
+            const SceneEntity* e = m_document->find(id);
+            if (!e) continue;
+            QString kind = QStringLiteral("pointcloud");
+            if (e->kind == EntityKind::Result) kind = QStringLiteral("result");
+            else if (e->kind == EntityKind::DepthImage) kind = QStringLiteral("depth");
+            QJsonObject jo{{QStringLiteral("id"), e->id},
+                           {QStringLiteral("name"), e->name},
+                           {QStringLiteral("kind"), kind},
+                           {QStringLiteral("group"), e->group},
+                           {QStringLiteral("points"),
+                            e->cloud ? static_cast<double>(e->cloud->count()) : 0.0}};
+            if (!e->algoId.isEmpty()) jo.insert(QStringLiteral("algo_id"), e->algoId);
+            if (!e->parentId.isEmpty()) jo.insert(QStringLiteral("parent_id"), e->parentId);
+            if (!e->metricsJson.isEmpty()) jo.insert(QStringLiteral("has_metrics"), true);
+            ents.append(jo);
+        }
+    }
+    o.insert(QStringLiteral("entities"), ents);
+    o.insert(QStringLiteral("selected_entity"), m_document ? m_document->selectedId() : QString());
+
+    QJsonObject views;
+    if (m_ribbon) {
+        if (QComboBox* sc = m_ribbon->shadingCombo()) views.insert(QStringLiteral("shading"), sc->currentText());
+        if (QComboBox* cm = m_ribbon->colorMapCombo()) views.insert(QStringLiteral("color_map"), cm->currentText());
+        if (QSlider* ps = m_ribbon->pointSizeSlider()) views.insert(QStringLiteral("point_size"), ps->value());
+        if (QSlider* rg = m_ribbon->rgbGainSlider())
+            views.insert(QStringLiteral("rgb_gain"), rg->value() / 100.0);
+        if (QSpinBox* lod = m_ribbon->lodBudgetSpin())
+            views.insert(QStringLiteral("lod_budget_millions"), lod->value());
+    }
+    if (m_views) views.insert(QStringLiteral("layout"), layoutModeText(m_views->layoutMode()));
+    o.insert(QStringLiteral("views"), views);
+
+    QJsonObject algo;
+    algo.insert(QStringLiteral("page"), QString::fromLatin1(kIds[tabIdx]));
+    if (AlgorithmPageController* c = activeController()) {
+        algo.insert(QStringLiteral("algo_id"), c->currentAlgoId());
+        algo.insert(QStringLiteral("params"), c->currentParams());
+        algo.insert(QStringLiteral("input_entity"), c->inputEntity());
+        algo.insert(QStringLiteral("secondary_entity"), c->secondaryEntity());
+    }
+    o.insert(QStringLiteral("algorithm"), algo);
+
+    if (m_featurePanel && m_featurePanel->rowCount() > 0) {
+        o.insert(QStringLiteral("features"),
+                 QJsonObject{{QStringLiteral("entity_id"), m_featurePanel->resultEntityId()},
+                             {QStringLiteral("count"), m_featurePanel->rowCount()},
+                             {QStringLiteral("summary"), m_featurePanel->summaryText()}});
+    }
+
+    // 最近一次界面/批处理运行（读 out/runs/index.jsonl 最后一行；缺失则省略）
+    const QStringList runLines = tailLines(aiOutDir() + QStringLiteral("/runs/index.jsonl"), 32768, 1);
+    if (!runLines.isEmpty()) {
+        const QJsonDocument rd = QJsonDocument::fromJson(runLines.last().toUtf8());
+        if (rd.isObject()) {
+            const QJsonObject ro = rd.object();
+            o.insert(QStringLiteral("last_run"),
+                     QJsonObject{{QStringLiteral("run_id"), ro.value(QStringLiteral("run_id")).toString()},
+                                 {QStringLiteral("algo_id"), ro.value(QStringLiteral("algo_id")).toString()},
+                                 {QStringLiteral("status"), ro.value(QStringLiteral("status")).toString()},
+                                 {QStringLiteral("verdict"), ro.value(QStringLiteral("verdict")).toString()}});
+        }
+    }
+    const QStringList logLines = tailLines(aiOutDir() + QStringLiteral("/logs/pcdv.log"), 8192, 5);
+    if (!logLines.isEmpty()) {
+        QJsonArray logs;
+        for (const QString& line : logLines) logs.append(line.left(180));
+        o.insert(QStringLiteral("recent_log"), logs);
+    }
+    return o;
+}
+
+bool MainWindow::writeAiContext(const QString& path) {
+    const QString target = path.isEmpty() ? (aiOutDir() + QStringLiteral("/ai/context.json")) : path;
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    QFile f(target);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    const QJsonObject ctx = workspaceContext();
+    f.write(QJsonDocument(ctx).toJson(QJsonDocument::Compact));
+    f.close();
+    return true;
+}
+
+void MainWindow::refreshAiContextFile() {
+    // 小文件（数 KB）原子覆盖；外部 MCP/CLI 读同一份 out/ai/context.json。
+    const QString target = aiOutDir() + QStringLiteral("/ai/context.json");
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    const QString tmp = target + QStringLiteral(".tmp");
+    QFile f(tmp);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+    f.write(QJsonDocument(workspaceContext()).toJson(QJsonDocument::Compact));
+    f.close();
+    QFile::remove(target);
+    QFile::rename(tmp, target);
+}
+
+QJsonObject MainWindow::handleAiUiTool(const QString& tool, const QJsonObject& args) {
+    if (tool == QStringLiteral("ui_action")) {
+        const QString key = args.value(QStringLiteral("key")).toString();
+        if (key.startsWith(QStringLiteral("tab."))) {
+            static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
+                                           QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
+                                           QStringLiteral("tab.measure")};
+            const int idx = order.indexOf(key);
+            if (idx < 0) {
+                return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("UI_ACTION_DENIED")},
+                                   {QStringLiteral("error"), QStringLiteral("未知页签：") + key}};
+            }
+            ribbonBar()->setCurrentIndex(idx);
+            return QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("key"), key},
+                               {QStringLiteral("summary"), QStringLiteral("已切换页签：") + key}};
+        }
+        QAction* a = m_ribbon ? m_ribbon->action(key) : nullptr;
+        if (!a || !a->isEnabled()) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("UI_ACTION_NOT_FOUND")},
+                               {QStringLiteral("error"), QStringLiteral("界面动作不存在或不可用：") + key}};
+        }
+        a->trigger();
+        refreshAiContextFile();
+        return QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("key"), key},
+                           {QStringLiteral("summary"), QStringLiteral("已执行：") + a->text()}};
+    }
+    if (tool == QStringLiteral("ui_select_entity")) {
+        const QString target = args.value(QStringLiteral("entity")).toString().trimmed();
+        QString hit;
+        if (m_document) {
+            for (const QString& id : m_document->ids()) {
+                if (id == target) { hit = id; break; }
+            }
+            if (hit.isEmpty()) {
+                for (const QString& id : m_document->ids()) {
+                    const SceneEntity* e = m_document->find(id);
+                    if (e && e->name == target) { hit = id; break; }
+                }
+            }
+            if (hit.isEmpty()) {
+                for (const QString& id : m_document->ids()) {
+                    const SceneEntity* e = m_document->find(id);
+                    if (e && e->name.contains(target, Qt::CaseInsensitive)) { hit = id; break; }
+                }
+            }
+        }
+        if (hit.isEmpty()) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("ENTITY_NOT_FOUND")},
+                               {QStringLiteral("error"), QStringLiteral("未找到实体：") + target}};
+        }
+        const SceneEntity* e = m_document->find(hit);
+        const QString name = e ? e->name : hit;
+        m_document->setSelected(hit);
+        if (auto* tree = m_treeDock ? m_treeDock->findChild<DBTreeWidget*>() : nullptr) tree->selectEntity(hit);
+        else onEntitySelected(hit);
+        refreshAiContextFile();
+        return QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("entity_id"), hit},
+                           {QStringLiteral("name"), name},
+                           {QStringLiteral("summary"), QStringLiteral("已选中实体：") + name}};
+    }
+    if (tool == QStringLiteral("ui_capture_view")) {
+        QString label = args.value(QStringLiteral("label")).toString(QStringLiteral("view"));
+        label.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")), QStringLiteral("_"));
+        if (label.isEmpty()) label = QStringLiteral("view");
+        const QPixmap pix = grab();
+        if (pix.isNull()) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("CAPTURE_FAILED")},
+                               {QStringLiteral("error"), QStringLiteral("窗口抓取失败")}};
+        }
+        const QString name = QStringLiteral("%1_%2.png")
+                                 .arg(label, QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")));
+        const QString dir = aiOutDir() + QStringLiteral("/ai/shots");
+        QDir().mkpath(dir);
+        const QString file = dir + QLatin1Char('/') + name;
+        if (!pix.save(file)) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("CAPTURE_SAVE_FAILED")},
+                               {QStringLiteral("error"), QStringLiteral("截图保存失败")}};
+        }
+        return QJsonObject{{QStringLiteral("ok"), true},
+                           {QStringLiteral("path"), QStringLiteral("out/ai/shots/") + name},
+                           {QStringLiteral("width"), pix.width()}, {QStringLiteral("height"), pix.height()},
+                           {QStringLiteral("bytes"), static_cast<double>(QFileInfo(file).size())},
+                           {QStringLiteral("summary"), QStringLiteral("已抓取视口截图 ") + name}};
+    }
+    if (tool == QStringLiteral("ui_set_params")) {
+        AlgorithmPageController* c = activeController();
+        if (!c) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("NO_ACTIVE_ALGO")},
+                               {QStringLiteral("error"), QStringLiteral("当前页签没有算法参数表单")}};
+        }
+        const QString algoId = args.value(QStringLiteral("algo_id")).toString();
+        if (c->currentAlgoId() != algoId) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("ALGO_MISMATCH")},
+                               {QStringLiteral("error"), QStringLiteral("界面当前算法是 ") + c->currentAlgoId() + QStringLiteral("，不是 ") + algoId},
+                               {QStringLiteral("current_algo_id"), c->currentAlgoId()}};
+        }
+        const int n = c->applyParams(args.value(QStringLiteral("params")).toObject());
+        if (n == 0) {
+            return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("NO_MATCHING_PARAMS")},
+                               {QStringLiteral("error"), QStringLiteral("没有匹配的参数键被写入")}};
+        }
+        refreshAiContextFile();
+        return QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("algo_id"), algoId},
+                           {QStringLiteral("applied"), n},
+                           {QStringLiteral("summary"), QStringLiteral("已写回 %1 个参数").arg(n)}};
+    }
+    return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("UI_TOOL_UNKNOWN")},
+                       {QStringLiteral("error"), QStringLiteral("未知界面工具：") + tool}};
+}
+
+void MainWindow::applyFeatureHighlight(const QString& entityId, int label) {    // 全局同一时刻只允许一个特征高亮：先清掉所有对象上的旧标签。
     for (auto* obj : m_renderObjects) {
         if (obj) obj->highlightLabel = 0;
     }
@@ -599,6 +928,7 @@ void MainWindow::onTabChanged(int index) {
         case 4: m_measureController->activate(); break;
         default: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
     }
+    refreshAiContextFile();
 }
 
 void MainWindow::onEntitySelected(const QString& id) {
@@ -608,6 +938,7 @@ void MainWindow::onEntitySelected(const QString& id) {
     // 文件页控制器负责深度图二维叠加层显示/隐藏（选中深度图显示，选回点云撤掉）。
     if (m_fileController) m_fileController->onEntitySelected(id);
     if (auto* controller = activeController()) controller->setInputEntity(id);
+    refreshAiContextFile();
 }
 
 void MainWindow::onBackendChanged(const QString& id) {
@@ -616,6 +947,7 @@ void MainWindow::onBackendChanged(const QString& id) {
         if (selector->currentBackend() != id) selector->setBackend(id);
     }
     refreshBackendStatus();
+    refreshAiContextFile();
 }
 
 void MainWindow::refreshBackendStatus() {
@@ -645,6 +977,7 @@ void MainWindow::onRenderSettingsChanged() {
     // 之前这里只改字段不请求重绘，于是拖点大小滑块画面纹丝不动，
     // 必须在视口里点一下（触发一次重绘）才看到效果——这就是"不即时生效"的根因。
     repaintViewports();
+    refreshAiContextFile();
 }
 
 void MainWindow::repaintViewports() {

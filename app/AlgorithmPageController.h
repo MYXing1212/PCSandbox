@@ -41,6 +41,10 @@ public:
     void setSecondaryEntity(const QString& id);
     QString inputEntity() const { return m_inputId; }
     QString secondaryEntity() const { return m_secondaryId; }
+    /** 当前页算法表单的参数值快照（供 AI 工作区上下文读取）。 */
+    QJsonObject currentParams() const;
+    /** 把参数写回当前页表单（AI 恢复快照 / ui_set_params）；返回实际写入字段数。 */
+    int applyParams(const QJsonObject& values);
 
 public slots:
     void onAlgoChanged();

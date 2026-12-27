@@ -14,6 +14,7 @@
 #include "RegisterPageController.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <SARibbonMainWindow.h>
@@ -29,6 +30,7 @@ class ViewportControlsWidget;
 class RunHistoryPanel;
 class CommandPalette;
 class FeatureListPanel;
+class AiAssistantPanel;
 }
 
 namespace pcdv::app {
@@ -47,6 +49,14 @@ public:
     /** 特征列表 Dock（底部 Dock 标签组，默认隐藏；测量页签「特征列表」开关 / 特征结果产生后自动显示）。 */
     void showFeatureDock(bool show);
     FeatureListPanel* featurePanel() const { return m_featurePanel; }
+    /** AI 助手 Dock（右栏 320px，默认隐藏；文件页签「AI 助手」/ Ctrl+J 打开）。 */
+    void showAiDock(bool show);
+    AiAssistantPanel* aiAssistantPanel() const { return m_aiPanel; }
+    /** 把当前工作区状态写成 JSON 快照（默认 out/ai/context.json），供 AI 内核与外部 MCP 读取。 */
+    bool writeAiContext(const QString& path = QString());
+    QJsonObject workspaceContext() const;
+    /** 执行 AI 请求的界面类工具（ui_action / ui_select_entity / ui_capture_view / ui_set_params）。 */
+    QJsonObject handleAiUiTool(const QString& tool, const QJsonObject& args);
     /** 命令面板（Ctrl+K / Ctrl+Shift+P）；探针与自动化可直接打开并注入查询。 */
     void openCommandPalette();
     RunHistoryPanel* runHistoryPanel() const { return m_runHistoryPanel; }
@@ -77,6 +87,10 @@ private:
     void repaintViewports();
     /** 特征实例高亮：entityId 对应结果对象的 label 高亮，其余对象/点压暗；label<=0 清除。 */
     void applyFeatureHighlight(const QString& entityId, int label);
+    /** 自然语言/短指令文本 → 动作键（本地规则，供 Ribbon 指令框与 AI 离线回退共用）。 */
+    void runCommandText(const QString& text);
+    /** 状态变化后刷新 out/ai/context.json（文件小、开销低，让外部 MCP/CLI 看到实时工作区）。 */
+    void refreshAiContextFile();
     void updateSceneStats();
     AlgorithmPageController* activeController() const;
 
@@ -89,6 +103,8 @@ private:
     RunHistoryPanel* m_runHistoryPanel = nullptr;
     QDockWidget* m_featureDock = nullptr;
     FeatureListPanel* m_featurePanel = nullptr;
+    QDockWidget* m_aiDock = nullptr;
+    AiAssistantPanel* m_aiPanel = nullptr;
     CommandPalette* m_commandPalette = nullptr;
     QStackedWidget* m_rightStack = nullptr;
     pcdv::render::ViewportLayoutWidget* m_views = nullptr;

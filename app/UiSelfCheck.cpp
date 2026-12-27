@@ -1,5 +1,6 @@
 #include "UiSelfCheck.h"
 
+#include "AiAssistantPanel.h"
 #include "FeatureListPanel.h"
 
 #include "../renderer/Camera.h"
@@ -9,25 +10,37 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDockWidget>
+#include <QElapsedTimer>
 #include <QEvent>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
 #include <QList>
 #include <QMouseEvent>
 #include <QPair>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSize>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStringList>
+#include <QThread>
 #include <QWheelEvent>
 #include <QWindow>
 #include <SARibbonBar.h>
 #include <SARibbonSystemButtonBar.h>
 
 #include <cmath>
+#include <functional>
 
 namespace pcdv::app {
 namespace {
@@ -507,6 +520,179 @@ QString runUiSelfCheck(QWidget* window) {
                               .arg(cleared ? 1 : 0);
         }
         record(parseOk, QStringLiteral("特征 表解析（类型/几何/置信/摘要） %1").arg(parseDetail));
+    }
+
+    // ---- v1.5：AI 助手面板（Dock 结构 / 会话与配置控件 / 脚本化内核工具调用 / 写操作审批）----
+    {
+        auto* aiDock = window->findChild<QDockWidget*>(QStringLiteral("aiAssistantDock"));
+        auto* aiPanel = window->findChild<AiAssistantPanel*>(QStringLiteral("aiAssistantPanel"));
+        QAction* aiToggle = actionByKey(window, QStringLiteral("ai.assistant"));
+        const bool widgetOk =
+            window->findChild<QComboBox*>(QStringLiteral("aiSessionCombo")) &&
+            window->findChild<QPlainTextEdit*>(QStringLiteral("aiInput")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiSendBtn")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiConfigBtn")) &&
+            window->findChild<QWidget*>(QStringLiteral("aiConfigPanel")) &&
+            window->findChild<QLineEdit*>(QStringLiteral("aiBaseUrlEdit")) &&
+            window->findChild<QLineEdit*>(QStringLiteral("aiModelEdit")) &&
+            window->findChild<QLineEdit*>(QStringLiteral("aiKeyEdit")) &&
+            window->findChild<QCheckBox*>(QStringLiteral("aiVisionCheck")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiTestBtn")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiSaveBtn")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiResetKeyBtn")) &&
+            window->findChild<QWidget*>(QStringLiteral("aiApprovalBar")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiApproveBtn")) &&
+            window->findChild<QPushButton*>(QStringLiteral("aiRejectBtn"));
+        const bool structOk = aiDock && aiPanel && aiToggle && aiToggle->isCheckable() &&
+                              aiToggle->isEnabled() && aiDock->isHidden() && !aiToggle->isChecked() && widgetOk;
+        record(structOk,
+               QStringLiteral("AI 助手 Dock 结构 停靠=%1 默认隐藏=%2 配置/审批控件=%3 动作=%4")
+                   .arg(aiDock ? 1 : 0)
+                   .arg(aiDock && aiDock->isHidden() ? 1 : 0)
+                   .arg(widgetOk ? 1 : 0)
+                   .arg(aiToggle ? 1 : 0));
+
+        bool toggleOk = false;
+        bool bridgeOk = false;
+        bool chatOk = false;
+        bool uiToolOk = false;
+        bool approvalOk = false;
+        bool captureOk = false;
+        QString detail;
+        if (aiDock && aiPanel && aiToggle) {
+            // 脚本化内核响应（PCDV_AI_MOCK_FILE）：1) 读工作区 → 回答；2) ui_action 改界面；3) 写操作待审批。
+            const QString mockPath =
+                QDir::cleanPath(QDir(QCoreApplication::applicationDirPath())
+                                    .absoluteFilePath(QStringLiteral("../ai/_uitest_mock.json")));
+            QDir().mkpath(QFileInfo(mockPath).absolutePath());
+            QFile mf(mockPath);
+            if (mf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                const QJsonArray script{
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("u1")},
+                                    {QStringLiteral("name"), QStringLiteral("workspace_text")},
+                                    {QStringLiteral("arguments"), QJsonObject{}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"), QStringLiteral("工作区上下文已读取，当前页签为文件。")}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("u2")},
+                                    {QStringLiteral("name"), QStringLiteral("ui_action")},
+                                    {QStringLiteral("arguments"), QJsonObject{{QStringLiteral("key"), QStringLiteral("view.grid")}}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"), QStringLiteral("已切换网格显示。")}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("u3")},
+                                    {QStringLiteral("name"), QStringLiteral("create_skill")},
+                                    {QStringLiteral("arguments"), QJsonObject{
+                                        {QStringLiteral("name"), QStringLiteral("uitest-forbidden")},
+                                        {QStringLiteral("description"), QStringLiteral("不应被创建")}}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"), QStringLiteral("已取消该写操作。")}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("u4")},
+                                    {QStringLiteral("name"), QStringLiteral("ui_capture_view")},
+                                    {QStringLiteral("arguments"), QJsonObject{{QStringLiteral("label"), QStringLiteral("uitest")}}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"), QStringLiteral("已抓取当前视口截图。")}},
+                };
+                mf.write(QJsonDocument(script).toJson(QJsonDocument::Compact));
+                mf.close();
+            }
+            qputenv("PCDV_AI_MOCK_FILE", mockPath.toUtf8());
+
+            const auto waitUntil = [&](const std::function<bool()>& pred, int timeoutMs) {
+                QElapsedTimer t;
+                t.start();
+                while (!pred() && t.elapsed() < timeoutMs) {
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                    QThread::msleep(15);
+                }
+                return pred();
+            };
+
+            // 开关联动（首次打开时惰性启动内核桥）
+            aiToggle->trigger();
+            const bool shown = aiDock->isVisible() && aiToggle->isChecked();
+            aiToggle->trigger();
+            const bool hidden = !aiDock->isVisible() && !aiToggle->isChecked();
+            toggleOk = shown && hidden;
+
+            aiToggle->trigger();  // 重新打开做内核测试
+            bridgeOk = waitUntil([&] { return aiPanel->bridgeReady(); }, 20000);
+            const bool statusOk = bridgeOk && aiPanel->statusText().contains(QStringLiteral("脚本化测试"));
+
+            if (bridgeOk) {
+                aiPanel->sendMessage(QStringLiteral("当前状态？"));
+                const bool answered = waitUntil([&] {
+                    return !aiPanel->isBusy() &&
+                           aiPanel->transcriptText().contains(QStringLiteral("当前页签为文件"));
+                }, 20000);
+                const QString tr = aiPanel->transcriptText();
+                chatOk = answered && statusOk &&
+                         tr.contains(QStringLiteral("已读取工作区上下文")) &&
+                         tr.contains(QStringLiteral("当前页签为文件"));
+
+                bool gridBefore = false;
+                if (QAction* g = actionByKey(window, QStringLiteral("view.grid"))) gridBefore = g->isChecked();
+                aiPanel->sendMessage(QStringLiteral("切换网格"));
+                const bool uiAnswered = waitUntil([&] {
+                    return !aiPanel->isBusy() &&
+                           aiPanel->transcriptText().contains(QStringLiteral("已切换网格显示"));
+                }, 20000);
+                QAction* g = actionByKey(window, QStringLiteral("view.grid"));
+                const bool flipped = g && g->isChecked() != gridBefore;
+                if (flipped) g->trigger();  // 还原网格开关
+                uiToolOk = uiAnswered && flipped;
+
+                aiPanel->sendMessage(QStringLiteral("建一个技能"));
+                const bool pending = waitUntil([&] { return aiPanel->hasPendingApproval(); }, 20000);
+                auto* bar = window->findChild<QWidget*>(QStringLiteral("aiApprovalBar"));
+                auto* barLabel = window->findChild<QLabel*>(QStringLiteral("aiApprovalLabel"));
+                const bool barOk = pending && bar && bar->isVisible() && barLabel &&
+                                   barLabel->text().contains(QStringLiteral("写操作需批准")) &&
+                                   barLabel->text().contains(QStringLiteral("create_skill"));
+                if (pending) aiPanel->approvePending(false);
+                const bool finished = waitUntil([&] {
+                    return !aiPanel->isBusy() &&
+                           aiPanel->transcriptText().contains(QStringLiteral("已取消该写操作"));
+                }, 20000);
+                approvalOk = barOk && finished &&
+                             !QDir(QStringLiteral("skills/uitest-forbidden")).exists() &&
+                             aiPanel->transcriptText().contains(QStringLiteral("USER_REJECTED")) &&
+                             !aiPanel->hasPendingApproval();
+                aiPanel->sendMessage(QStringLiteral("截个图"));
+                const bool captured = waitUntil([&] {
+                    return !aiPanel->isBusy() &&
+                           aiPanel->transcriptText().contains(QStringLiteral("已抓取视口截图"));
+                }, 20000);
+                const QString shotsDir =
+                    QDir::cleanPath(QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../ai/shots")));
+                const QStringList shots = QDir(shotsDir).entryList({QStringLiteral("uitest_*.png")}, QDir::Files);
+                captureOk = captured && !shots.isEmpty();
+                for (const QString& f : shots) QFile::remove(shotsDir + QLatin1Char('/') + f);
+                detail = QStringLiteral("就绪=%1 对话=%2 界面工具=%3 审批=%4 抓图=%5")
+                             .arg(bridgeOk ? 1 : 0).arg(chatOk ? 1 : 0).arg(uiToolOk ? 1 : 0)
+                             .arg(approvalOk ? 1 : 0).arg(captureOk ? 1 : 0);
+            }
+            aiToggle->trigger();  // 收起
+            qputenv("PCDV_AI_MOCK_FILE", QByteArray());
+            QFile::remove(mockPath);
+            if (!chatOk) {
+                detail += QStringLiteral(" | status=%1 | tr=%2")
+                              .arg(aiPanel->statusText().left(60),
+                                   aiPanel->transcriptText().right(160).simplified());
+            }
+        }
+        record(toggleOk, QStringLiteral("AI 助手 开关联动 显示/隐藏=%1")
+                             .arg(toggleOk ? QStringLiteral("正常") : QStringLiteral("失效")));
+        record(bridgeOk && chatOk, QStringLiteral("AI 助手 内核桥与工具对话（mock 响应） %1").arg(detail));
+        record(uiToolOk, QStringLiteral("AI 助手 界面工具执行 ui_action→view.grid 生效"));
+        record(approvalOk, QStringLiteral("AI 助手 写操作审批 拒绝后不落盘且对话继续"));
+        record(captureOk, QStringLiteral("AI 助手 界面工具 ui_capture_view 抓取整窗截图"));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

@@ -142,4 +142,33 @@ QJsonObject AlgorithmParamForm::values() const {
     return out;
 }
 
+int AlgorithmParamForm::applyValues(const QJsonObject& values) {
+    int applied = 0;
+    for (const Field& f : m_fields) {
+        if (!f.widget || !values.contains(f.key)) continue;
+        const QJsonValue v = values.value(f.key);
+        if (f.type == QStringLiteral("bool")) {
+            qobject_cast<QCheckBox*>(f.widget)->setChecked(v.toBool(v.toDouble() != 0.0));
+            ++applied;
+        } else if (f.type == QStringLiteral("enum")) {
+            auto* box = qobject_cast<QComboBox*>(f.widget);
+            const int idx = box->findText(v.toString());
+            if (idx >= 0) {
+                box->setCurrentIndex(idx);
+                ++applied;
+            }
+        } else if (f.type == QStringLiteral("string")) {
+            qobject_cast<QLineEdit*>(f.widget)->setText(v.toString());
+            ++applied;
+        } else if (f.type == QStringLiteral("int")) {
+            qobject_cast<QSpinBox*>(f.widget)->setValue(v.toInt());
+            ++applied;
+        } else {
+            qobject_cast<QDoubleSpinBox*>(f.widget)->setValue(v.toDouble());
+            ++applied;
+        }
+    }
+    return applied;
+}
+
 }  // namespace pcdv::app

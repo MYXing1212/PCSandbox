@@ -1,6 +1,7 @@
 #include "DocShots.h"
 
 #include "AlgoJobRunner.h"
+#include "AiAssistantPanel.h"
 #include "FeatureListPanel.h"
 #include "MainWindow.h"
 #include "RibbonSetup.h"
@@ -12,7 +13,11 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QMetaObject>
 #include <QPixmap>
@@ -194,6 +199,64 @@ public:
         }
         pump(450);
         grab(QStringLiteral("16_console.png"));
+
+        // ---- v1.5：AI 助手面板（脚本化内核：读工作区解释运行；写操作弹出审批条） ----
+        switchTab(0);
+        if (auto* aiPanel = m_window->findChild<AiAssistantPanel*>(QStringLiteral("aiAssistantPanel"))) {
+            const QString mockPath = QDir::cleanPath(
+                QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../ai/_docshots_mock.json")));
+            QDir().mkpath(QFileInfo(mockPath).absolutePath());
+            QFile mf(mockPath);
+            if (mf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                const QJsonArray script{
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("d1")},
+                                    {QStringLiteral("name"), QStringLiteral("explain_run")},
+                                    {QStringLiteral("arguments"), QJsonObject{}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"),
+                                 QStringLiteral("最近一次运行是 measure.reverse-model：在 flange_pipe.xyz（37180 点）上识别 11 个特征、"
+                                                "写出 STEP 58010 字节（面 11 / 边 44，OCCT 7.9.1）。判定为「未判定」（原因 no_acceptance），"
+                                                "与同算法上一条运行结果一致（严格）。")}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")}, {QStringLiteral("content"), QString()},
+                                {QStringLiteral("tool_calls"), QJsonArray{QJsonObject{
+                                    {QStringLiteral("id"), QStringLiteral("d2")},
+                                    {QStringLiteral("name"), QStringLiteral("run_algorithm")},
+                                    {QStringLiteral("arguments"), QJsonObject{
+                                        {QStringLiteral("algo_id"), QStringLiteral("measure.feature-extract")},
+                                        {QStringLiteral("input"), QStringLiteral("samples/industrial/flange_pipe.xyz")}}}}}}},
+                    QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                {QStringLiteral("content"), QStringLiteral("已取消该写操作，未提交推理。")}},
+                };
+                mf.write(QJsonDocument(script).toJson(QJsonDocument::Compact));
+                mf.close();
+            }
+            qputenv("PCDV_AI_MOCK_FILE", mockPath.toUtf8());
+            trigger(QStringLiteral("ai.assistant"));
+            const bool ready = waitFor([&] { return aiPanel->bridgeReady(); }, 20000);
+            if (ready) {
+                aiPanel->sendMessage(QStringLiteral("解释最近一次运行"));
+                waitFor([&] {
+                    return !aiPanel->isBusy() &&
+                           aiPanel->transcriptText().contains(QStringLiteral("STEP 58010"));
+                }, 20000);
+                pump(350);
+                grab(QStringLiteral("17_ai_assistant.png"));
+
+                aiPanel->sendMessage(QStringLiteral("用特征抽取跑一次法兰管件"));
+                waitFor([&] { return aiPanel->hasPendingApproval(); }, 20000);
+                pump(350);
+                grab(QStringLiteral("18_ai_approval.png"));
+                aiPanel->approvePending(false);
+                waitFor([&] { return !aiPanel->isBusy(); }, 20000);
+                pump(250);
+            }
+            trigger(QStringLiteral("ai.assistant"));
+            qputenv("PCDV_AI_MOCK_FILE", QByteArray());
+            QFile::remove(mockPath);
+            pump(250);
+        }
 
         m_out << "DOCSHOTS DONE " << m_saved << "/" << m_total << "\n";
         return m_saved == m_total ? 0 : 1;

@@ -179,3 +179,10 @@ python tools/agent/selftest.py
 - **恢复范围**：只回灌检查点备份的文件（构建报告 19 个）；不删除恢复后新增的 run/job 目录，不截断 `out/runs/index.jsonl`（刻意保持审计可追溯）。
 - **Qt 运行时**：`pcdv_cli.exe` 依赖 `Qt6Core.dll`，MCP 会从 `scripts/build.sh` 的 `QT="..."` 或 `PCDV_QT_BIN` 找 Qt `bin` 目录注入子进程 PATH；若报 `exit 127`，检查 `out/bin/pcdv_cli.exe` 是否存在、Qt 路径是否变化。
 - **作业失败与超时的区别**：`submit_run` 成功只代表作业已提交。作业终态 `failed`（如 CLI `PARAM_INVALID` / `ALGO_FAILED`）时 `job` 步骤为 `error`、退出码 4，`pcdv_cli` 已落一条 `status=failed` 工单（摘要里带 `run_id`，`verdict=null`）。而 `--wait-seconds` 到时仍在 `running` 不算失败：`job` 步骤仍 `ok`、`result.run_id` 为空、`current_run_id` 未推进——稍后用 `python tools/agent/pcdv_agent.py --goal "最近有什么运行记录" --json` 或 MCP `job poll` 继续看，不要重复提交（会触发 `-32011 BUSY`）。
+
+## 10. 与内置 AI 助手 / AI MCP 的关系（v1.5）
+
+- `pcdv_agent.py`（本文档）是**无模型**的确定性 Agent：关键词 → 固定模板，所有调用经 `tools/mcp/pcdv_mcp.py`。
+- `tools/ai/pcdv_ai.py` 是**可带模型**的 AI 助手内核（OpenAI 兼容工具调用 + 离线确定性路由 + 审批 + 审计），桌面端经 `--bridge` 使用；没有密钥时同样可跑确定性指令。
+- 两者共享：只读实现口径（`tools/ai/runs.py` 直接复用 `pcdv_mcp.py` 的 run 读取与 `canonicalDigest`）、写操作必须审批、审计只记参数键不记密钥/点云。
+- 外部 Agent 可用第二个 MCP server `tools/mcp/pcdv_ai_mcp.py`（10 工具：工作区/解释运行/参数快照/技能/报告，见 `docs/mcp.md` §8 与 `docs/ai-features.md`）。
