@@ -19,7 +19,7 @@ target_link_libraries(pcdv_inference PUBLIC pcdv_common pcdv_algo_sdk)
 
 # ---- OrtBackend：完整实现 or 缺失桩 ----
 if(PCDV_ONNXRUNTIME_FOUND)
-    target_sources(pcdv_inference PRIVATE OrtBackend.cpp)
+    target_sources(pcdv_inference PRIVATE OrtBackend.cpp SegOnnxRunner.cpp)
     if(PCDV_ONNXRUNTIME_INCLUDE)
         target_include_directories(pcdv_inference PRIVATE ${PCDV_ONNXRUNTIME_INCLUDE})
     endif()
@@ -40,7 +40,7 @@ if(PCDV_ONNXRUNTIME_FOUND)
     endif()
     message(STATUS "PCDV: OrtBackend = 完整实现")
 else()
-    target_sources(pcdv_inference PRIVATE OrtBackendStub.cpp)
+    target_sources(pcdv_inference PRIVATE OrtBackendStub.cpp SegOnnxRunnerStub.cpp)
     message(STATUS "PCDV: OrtBackend = 缺失桩（fetch_deps -OnnxRuntime 后重编）")
 endif()
 

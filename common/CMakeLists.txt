@@ -16,6 +16,8 @@ add_library(pcdv_common STATIC
     NormalEstimator.cpp
     CommandIntent.cpp
     Telemetry.cpp
+    ImageFrame.cpp
+    ImageSegmentation.cpp
 )
 
 target_include_directories(pcdv_common PUBLIC
@@ -29,6 +31,9 @@ target_include_directories(pcdv_common PUBLIC
 target_include_directories(pcdv_common SYSTEM PUBLIC ${PCDV_SPDLOG_INCLUDE})
 
 set_target_properties(pcdv_common PROPERTIES UNITY_BUILD ON)
+# 分割引擎/图像帧单独编译：Unity 合并编译会隐藏 .cpp 自身时间戳（/showIncludes 中文前缀导致
+# 依赖追踪失效），这两份高频迭代文件跳过 Unity 才能被增量构建正确感知。
+set_source_files_properties(ImageSegmentation.cpp ImageFrame.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 # 安装：头文件供算法 DLL 外部集成（AOI 集成方）
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/ DESTINATION include/pcdv/common

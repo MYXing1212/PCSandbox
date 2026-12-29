@@ -48,6 +48,9 @@ public:
     QSlider* lodBudgetSlider() const { return m_lodSlider; }
     QSpinBox* lodBudgetSpin() const { return m_lodSpin; }
     QSlider* rgbGainSlider() const { return m_rgbGainSlider; }
+    /** 智能分割页签：主模型 / 传统辅助 下拉（由 SegmentationPageController 填充）。 */
+    QComboBox* segModelCombo() const { return m_segModelCombo; }
+    QComboBox* segAssistCombo() const { return m_segAssistCombo; }
     QList<BackendSelector*> backendSelectors() const { return m_backendSelectors; }
     /** 文件页签「智能助手」自然语言指令输入框（MainWindow 接线到 CommandIntent）。 */
     QLineEdit* commandEdit() const { return m_commandEdit; }
@@ -81,6 +84,8 @@ private:
     SARibbonCategory* addCategory(const QString& title);
     void buildFileTab();
     void buildAlgorithmTab(const QString& kind);
+    /** 智能分割页签（第 6 页签）：图像输入 / 提示工具 / 主模型与执行 / 传统辅助 / 结果导出。 */
+    void buildSegTab();
     /** 注册视图/布局/主题相关的 QAction（不再挂到 Ribbon 面板，供视口悬浮层与快捷键触发）。 */
     void registerViewportActions();
     /** 小控件加一行 token 化标签，避免看起来像不可点的纯文本。 */
@@ -101,6 +106,8 @@ private:
     QSpinBox* m_lodSpin = nullptr;
     QSlider* m_rgbGainSlider = nullptr;
     QLineEdit* m_commandEdit = nullptr;
+    QComboBox* m_segModelCombo = nullptr;
+    QComboBox* m_segAssistCombo = nullptr;
 };
 
 }  // namespace pcdv::app

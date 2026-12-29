@@ -34,6 +34,7 @@ add_executable(pcdv_tests
     test_normal_estimator.cpp
     test_mesh_reader.cpp
     test_depth_image.cpp
+    test_image_segmentation.cpp
     test_provider_execute.cpp
     test_command_intent.cpp
     ${PCDV_TEST_RUN_SRCS}
@@ -46,6 +47,7 @@ target_link_libraries(pcdv_tests PRIVATE
     pcdv_common
     pcdv_algo_common
     pcdv_io
+    pcdv_inference
     ${PCDV_TEST_RUN_LIBS}
     GTest::gtest
     GTest::gtest_main

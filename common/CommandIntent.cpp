@@ -30,7 +30,7 @@ bool isRunVerb(const std::string& t) {
 
 const char* commandIntentHint() {
     return "示例：俯视 / 等轴测 / 单视口 / 导入点云 / 导出指标 / 去噪推理 / 配准推理 / "
-           "缺陷推理 / 测量推理 / 缺陷高亮 / 类别列表 / 回流训练样本 / 中止";
+           "缺陷推理 / 测量推理 / 缺陷高亮 / 智能分割 / 类别列表 / 回流训练样本 / 中止";
 }
 
 std::string matchCommandIntent(const std::string& raw) {
@@ -85,6 +85,9 @@ std::string matchCommandIntent(const std::string& raw) {
     // 6) 页签切换 / 执行推理
     const bool run = isRunVerb(t);
     const bool tabWord = hasAny(t, {"页签", "页面", "切换到", "切到", "tab"});
+    if (hasAny(t, {"智能分割", "图像分割", "分割推理", "segment", "seg"})) {
+        return run ? std::string("seg.run") : std::string("tab.seg");
+    }
     if (hasAny(t, {"测量", "measure"}) || t == "4") {
         return run ? std::string("exec.measure") : std::string("tab.measure");
     }

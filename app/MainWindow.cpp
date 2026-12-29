@@ -9,6 +9,9 @@
 #include "ConsoleWidget.h"
 #include "FeatureListPanel.h"
 #include "RunHistoryPanel.h"
+#include "SegCanvasWidget.h"
+#include "SegmentationPageController.h"
+#include "SegmentationPanel.h"
 #include "DBTreeWidget.h"
 #include "Icons.h"
 #include "MetricsPanel.h"
@@ -236,6 +239,14 @@ void MainWindow::setupDockLayout() {
     m_rightStack = new QStackedWidget(this);
     m_rightStack->addWidget(properties);
     m_rightStack->addWidget(algorithmStack);
+    // 智能分割页签右栏（第 3 页，切到第 6 页签时显示；参数/实例列表/导出提示）。
+    m_segPanel = new SegmentationPanel(m_rightStack);
+    m_rightStack->addWidget(m_segPanel);
+    // 智能分割画布：覆盖在 3D 视口上的子控件（仅第 6 页签可见），尺寸随 m_views 同步。
+    m_segCanvas = new SegCanvasWidget(m_views);
+    m_segCanvas->setObjectName(QStringLiteral("segCanvas"));
+    m_segCanvas->setVisible(false);
+    m_views->installEventFilter(this);
     // 右栏内容（属性表 / 参数表单 / 指标卡片）高度随选中实体与算法变化：
     // 之前直接把 QStackedWidget 塞进 QDockWidget，参数一多（如基元分割 5 个参数）
     // 面板最小高度就把 1440 的主窗口顶到 1574，窗口"自己长高"且视口被挤变形。
@@ -451,6 +462,16 @@ void MainWindow::setupControllers() {
     connect(m_measureController, &MeasurePageController::featurePanelRequested, this,
             [this]() { showFeatureDock(true); });
 
+    // 智能分割页签（v1.7）：DL 模型（PromptUNet/PromptASPP/SaliencyNet）+ 传统方法（图割/区域生长/分水岭）
+    // + 传统辅助（引导滤波/区域生长/分水岭/图割融合/DeepRefine），画布覆盖 3D 视口。
+    m_segController = new SegmentationPageController(m_ribbon, m_segCanvas, m_segPanel, m_status, this);
+    connect(m_segController, &SegmentationPageController::statusMessage,
+            m_status, &StatusBarWidget::setModeText);
+    connect(m_segController, &SegmentationPageController::toastMessage, this,
+            [this](const QString& text) { if (m_toastHost) m_toastHost->showMessage(text); });
+    connect(m_segController, &SegmentationPageController::stateChanged, this,
+            [this]() { refreshAiContextFile(); });
+
     // AI 助手（v1.5）：面板 ↔ 主窗口。上下文提供实时工作区快照；界面类工具由 handleAiUiTool 执行；
     // 内核不可用时回退本地离线指令（CommandIntent）。
     if (m_aiPanel) {
@@ -572,7 +593,7 @@ void MainWindow::runCommandText(const QString& text) {
     if (qkey.startsWith(QStringLiteral("tab."))) {
         static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
                                        QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
-                                       QStringLiteral("tab.measure")};
+                                       QStringLiteral("tab.measure"), QStringLiteral("tab.seg")};
         const int idx = order.indexOf(qkey);
         if (idx >= 0) ribbonBar()->setCurrentIndex(idx);
         else m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
@@ -594,6 +615,7 @@ void MainWindow::setupShortcuts() {
     bind(QStringLiteral("3"), 2);
     bind(QStringLiteral("4"), 3);
     bind(QStringLiteral("5"), 4);
+    bind(QStringLiteral("6"), 5);
     auto* fit = new QShortcut(QKeySequence(QStringLiteral("F")), this);
     connect(fit, &QShortcut::activated, m_views, &pcdv::render::ViewportLayoutWidget::fitAll);
     auto* grid = new QShortcut(QKeySequence(QStringLiteral("G")), this);
@@ -708,9 +730,9 @@ QJsonObject MainWindow::workspaceContext() const {
     o.insert(QStringLiteral("schema"), QStringLiteral("pcdv.ai.workspace/1"));
     o.insert(QStringLiteral("updated_at"), QDateTime::currentDateTime().toString(Qt::ISODate));
 
-    static const char* const kIds[] = {"file", "denoise", "register", "defect", "measure"};
-    static const char* const kTitles[] = {"文件", "点云去噪", "点云配准", "缺陷检测", "点云测量"};
-    const int tabIdx = ribbonBar() ? qBound(0, ribbonBar()->currentIndex(), 4) : 0;
+    static const char* const kIds[] = {"file", "denoise", "register", "defect", "measure", "seg"};
+    static const char* const kTitles[] = {"文件", "点云去噪", "点云配准", "缺陷检测", "点云测量", "智能分割"};
+    const int tabIdx = ribbonBar() ? qBound(0, ribbonBar()->currentIndex(), 5) : 0;
     o.insert(QStringLiteral("tab"),
              QJsonObject{{QStringLiteral("index"), tabIdx},
                          {QStringLiteral("id"), QString::fromLatin1(kIds[tabIdx])},
@@ -798,6 +820,7 @@ QJsonObject MainWindow::workspaceContext() const {
                                  {QStringLiteral("verdict"), ro.value(QStringLiteral("verdict")).toString()}});
         }
     }
+    if (m_segController) o.insert(QStringLiteral("segmentation"), m_segController->contextObject());
     const QStringList logLines = tailLines(aiOutDir() + QStringLiteral("/logs/pcdv.log"), 8192, 5);
     if (!logLines.isEmpty()) {
         QJsonArray logs;
@@ -867,9 +890,13 @@ void MainWindow::applyContextToBar(const QJsonObject& ctx) {
     const QJsonObject algo = ctx.value(QStringLiteral("algorithm")).toObject();
     const QString tabTitle = tab.value(QStringLiteral("title")).toString(QStringLiteral("文件"));
     const QString algoId = algo.value(QStringLiteral("algo_id")).toString();
-    m_contextBar->setAlgorithm(QStringLiteral("%1 · %2")
-                                   .arg(tabTitle, algoId.isEmpty() ? QStringLiteral("未选择算法")
-                                                                   : algoId));
+    if (tab.value(QStringLiteral("id")).toString() == QStringLiteral("seg") && m_segController) {
+        m_contextBar->setAlgorithm(QStringLiteral("智能分割 · ") + m_segController->statusLine());
+    } else {
+        m_contextBar->setAlgorithm(QStringLiteral("%1 · %2")
+                                       .arg(tabTitle, algoId.isEmpty() ? QStringLiteral("未选择算法")
+                                                                       : algoId));
+    }
     const QJsonObject be = ctx.value(QStringLiteral("backend")).toObject();
     if (!be.isEmpty()) {
         QString bt = be.value(QStringLiteral("label")).toString();
@@ -926,6 +953,7 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
     if (m_shortcutsPanel && m_shortcutsPanel->isVisible() && m_central) {
         m_shortcutsPanel->popupCentered(m_central);
     }
+    syncSegCanvasGeometry();
 }
 
 QJsonObject MainWindow::handleAiUiTool(const QString& tool, const QJsonObject& args) {
@@ -934,7 +962,7 @@ QJsonObject MainWindow::handleAiUiTool(const QString& tool, const QJsonObject& a
         if (key.startsWith(QStringLiteral("tab."))) {
             static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
                                            QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
-                                           QStringLiteral("tab.measure")};
+                                           QStringLiteral("tab.measure"), QStringLiteral("tab.seg")};
             const int idx = order.indexOf(key);
             if (idx < 0) {
                 return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("UI_ACTION_DENIED")},
@@ -1081,7 +1109,11 @@ void MainWindow::openCommandPalette() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::KeyPress) {
+    if (m_views && watched == m_views && event &&
+        (event->type() == QEvent::Resize || event->type() == QEvent::Move || event->type() == QEvent::Show)) {
+        syncSegCanvasGeometry();
+    }
+    if (event && event->type() == QEvent::KeyPress) {
         auto* ke = static_cast<QKeyEvent*>(event);
         if (ke->key() == Qt::Key_K && (ke->modifiers() & Qt::ControlModifier)) {
             openCommandPalette();
@@ -1092,15 +1124,33 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void MainWindow::onTabChanged(int index) {
-    m_rightStack->setCurrentIndex(index == 0 ? 0 : 1);
+    const bool segTab = (index == 5);
+    m_rightStack->setCurrentIndex(index == 0 ? 0 : (segTab ? 2 : 1));
+    if (m_propertiesDock)
+        m_propertiesDock->setWindowTitle(segTab ? QStringLiteral("智能分割") : QStringLiteral("属性 / 算法参数"));
+    if (m_segController) m_segController->setActive(segTab);
+    if (m_segCanvas) {
+        m_segCanvas->setVisible(segTab);
+        if (segTab) {
+            syncSegCanvasGeometry();
+            m_segCanvas->raise();
+        }
+    }
     switch (index) {
         case 1: m_denoiseController->activate(); break;
         case 2: m_registerController->activate(); break;
         case 3: m_defectController->activate(); break;
         case 4: m_measureController->activate(); break;
+        case 5: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
         default: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
     }
     refreshAiContextFile();
+}
+
+void MainWindow::syncSegCanvasGeometry() {
+    if (!m_segCanvas || !m_views) return;
+    m_segCanvas->setGeometry(m_views->rect());
+    if (m_segCanvas->isVisible()) m_segCanvas->raise();
 }
 
 void MainWindow::onEntitySelected(const QString& id) {

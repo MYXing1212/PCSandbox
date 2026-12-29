@@ -5,7 +5,11 @@
 #include "DBTreeWidget.h"
 #include "FeatureListPanel.h"
 #include "MetricsPanel.h"
+#include "MainWindow.h"
 #include "SceneDocument.h"
+#include "SegCanvasWidget.h"
+#include "SegmentationPageController.h"
+#include "SegmentationPanel.h"
 #include "ShortcutsPanel.h"
 #include "ToastHost.h"
 #include "WorkContextBar.h"
@@ -16,6 +20,7 @@
 #include "../renderer/GlViewportWidget.h"
 #include "../renderer/RenderObject.h"
 #include "../renderer/ViewportLayoutWidget.h"
+#include "../inference/SegOnnxRunner.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -30,7 +35,10 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QImage>
+#include <QItemSelectionModel>
 #include <QJsonObject>
+#include <QTreeWidget>
 #include <QLabel>
 #include <QLineEdit>
 #include <QList>
@@ -878,6 +886,258 @@ QString runUiSelfCheck(QWidget* window) {
             toastOk = s1 && c1 && s2 && c2 && toast->visibleCount() == 0;
         }
         record(toastOk, QStringLiteral("Toast 轻提示 语义分级与自动消失宿主"));
+    }
+
+    // ---- v1.7：智能分割页签（Ribbon 第 6 页签 / 画布覆盖层 / DL+传统模型 / 导出）----
+    {
+        auto* bar = window->findChild<SARibbonBar*>();
+        auto* mw = qobject_cast<MainWindow*>(window);
+        auto* seg = mw ? mw->segmentationController() : nullptr;
+        auto* canvas = mw ? mw->segCanvas() : nullptr;
+        auto* panel = mw ? mw->segPanel() : nullptr;
+        const int winW0 = window->width();
+        const int winH0 = window->height();
+        auto waitUntil = [&](const std::function<bool()>& pred, int timeoutMs) {
+            QElapsedTimer t;
+            t.start();
+            while (!pred() && t.elapsed() < timeoutMs) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                QThread::msleep(15);
+            }
+            return pred();
+        };
+        const auto toggleTab = [&](int idx) {
+            if (bar) bar->setCurrentIndex(idx);
+            for (int i = 0; i < 12; ++i) { QCoreApplication::processEvents(QEventLoop::AllEvents, 25); QThread::msleep(12); }
+        };
+
+        // A. 页签结构 / 模型下拉 / 工具联动
+        bool structOk = false;
+        bool toolsOk = false;
+        QString structDetail;
+        if (bar && seg && canvas && panel) {
+            toggleTab(5);
+            const QStringList keys{"seg.importImage", "seg.importDepth", "seg.sample", "seg.tool.point",
+                                   "seg.tool.rect", "seg.tool.circle", "seg.tool.lasso", "seg.clearPrompt",
+                                   "seg.run", "seg.export", "seg.exportMask", "seg.exportOverlay",
+                                   "seg.showOverlay", "seg.clearResult"};
+            int found = 0, enabled = 0;
+            for (const QString& k : keys) {
+                QAction* a = actionByKey(window, k);
+                if (a) { ++found; if (a->isEnabled()) ++enabled; }
+            }
+            QComboBox* modelCombo = window->findChild<QComboBox*>(QStringLiteral("segModelCombo"));
+            QComboBox* assistCombo = window->findChild<QComboBox*>(QStringLiteral("segAssistCombo"));
+            int dlModels = 0;
+            if (modelCombo) {
+                for (int i = 0; i < modelCombo->count(); ++i) {
+                    const QString id = modelCombo->itemData(i).toString();
+                    if (id == "prompt_unet" || id == "prompt_aspp" || id == "saliency_net" || id == "classic_graphcut" ||
+                        id == "classic_regiongrow" || id == "classic_watershed")
+                        ++dlModels;
+                }
+            }
+            const QString defModel = seg->currentOptions().model == pcdv::seg::SegMainModel::ClassicGraphCut
+                                         ? QStringLiteral("classic_graphcut")
+                                         : QString::fromStdString(pcdv::seg::mainModelId(seg->currentOptions().model));
+            auto& runner = pcdv::seg::SegOnnxRunner::instance();
+            const bool modelsOk = runner.available("prompt_unet") && runner.available("prompt_aspp") &&
+                                  runner.available("saliency_net") && runner.available("boundary_refiner");
+            const bool aligned = canvas->isVisible() && canvas->geometry() == views->rect() &&
+                                 hitTest(window, canvas);
+            structOk = found == keys.size() && enabled == keys.size() && modelCombo && modelCombo->count() >= 7 &&
+                       assistCombo && assistCombo->count() == 6 && dlModels == 6 && modelsOk &&
+                       defModel == QStringLiteral("prompt_aspp") && aligned &&
+                       window->width() == winW0 && window->height() == winH0;
+            structDetail = QStringLiteral("动作=%1/%2 模型项=%3 辅助项=%4 DL就绪=%5 默认=%6 画布对齐=%7 窗口=%8x%9")
+                               .arg(found).arg(enabled).arg(dlModels)
+                               .arg(assistCombo ? assistCombo->count() : -1)
+                               .arg(modelsOk ? 1 : 0).arg(defModel).arg(aligned ? 1 : 0)
+                               .arg(window->width()).arg(window->height());
+
+            // 工具联动：矩形 → 画布工具=Rect 且动作互斥；恢复点提示
+            if (QAction* rectAct = actionByKey(window, "seg.tool.rect")) {
+                rectAct->trigger();
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                toolsOk = seg->tool() == SegTool::Rect && canvas->tool() == SegTool::Rect && rectAct->isChecked();
+                if (QAction* ptAct = actionByKey(window, "seg.tool.point")) {
+                    ptAct->trigger();
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                    toolsOk = toolsOk && seg->tool() == SegTool::Point && ptAct->isChecked() && !rectAct->isChecked();
+                }
+            }
+        }
+        record(structOk, QStringLiteral("智能分割 页签/模型下拉/画布对齐 %1").arg(structDetail));
+        record(toolsOk, QStringLiteral("智能分割 提示工具互斥切换（矩形→点）"));
+
+        // B. 导入 RGB 样例 + 点提示自动分割 + 相似目标 + 实例选择/显隐 + 清除
+        bool segRunOk = false, selectOk = false, clearOk = false;
+        QString runDetail;
+        QString selectDetail;
+        if (seg && canvas && panel && waitUntil([&] { return canvas->isVisible(); }, 500)) {
+            const bool loaded = seg->loadSampleImage();
+            const bool infoOk = loaded && panel->imageInfoText().contains(QStringLiteral("960×640")) &&
+                                panel->imageInfoText().contains(QStringLiteral("RGB"));
+            // 点击铜垫圈 (170,160) 环上点 (170,131)
+            auto clickImage = [&](const QPointF& img, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+                const QPointF local = canvas->widgetPointForImage(img);
+                QWindow* wh = canvas->window() ? canvas->window()->windowHandle() : nullptr;
+                if (!wh) return;
+                const QPointF winPos = canvas->mapTo(canvas->window(), local.toPoint());
+                QMouseEvent press(QEvent::MouseButtonPress, winPos, canvas->mapToGlobal(local.toPoint()),
+                                  Qt::LeftButton, Qt::LeftButton, mods);
+                QCoreApplication::sendEvent(wh, &press);
+                QMouseEvent rel(QEvent::MouseButtonRelease, winPos, canvas->mapToGlobal(local.toPoint()),
+                                Qt::LeftButton, Qt::NoButton, mods);
+                QCoreApplication::sendEvent(wh, &rel);
+            };
+            clickImage(QPointF(170, 131));
+            const bool ran = waitUntil([&] { return seg->result().ok && seg->result().instanceCount() > 0; }, 6000);
+            const auto& r = seg->result();
+            const bool countOk = ran && r.instances.size() == 6 && r.similarCount() == 5 && r.primary() != nullptr;
+            const QString eng = QString::fromStdString(r.engine);
+            const bool engineOk = eng.startsWith(QStringLiteral("dl:")) && r.dlUsed;
+            segRunOk = infoOk && countOk && engineOk && panel->rowCount() == 6 &&
+                       panel->summaryText().contains(QStringLiteral("实例 6")) &&
+                       panel->summaryText().contains(QStringLiteral("深度加权")) == false;
+            runDetail = QStringLiteral("导入=%1 引擎=%2 实例=%3 相似=%4 行=%5")
+                            .arg(loaded ? 1 : 0).arg(eng).arg(r.instances.size()).arg(r.similarCount())
+                            .arg(panel->rowCount());
+
+            // 选中第 2 行 → 画布/面板选中标签一致 + 详情含「相似」
+            auto* table = panel->findChild<QTreeWidget*>(QStringLiteral("segInstanceTable"));
+            if (table && table->topLevelItemCount() >= 2) {
+                panel->selectRow(1);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 60);
+                const int label = panel->rowLabel(1);
+                const bool selSync = seg->selectedLabel() == label && canvas->selectedLabel() == label &&
+                                     panel->selectedRow() == 1;
+                const bool detailOk = panel->detailText().contains(QStringLiteral("相似")) &&
+                                      panel->detailText().contains(QStringLiteral("bbox"));
+                // 取消勾选第 2 行 → 隐藏标签集合 +1，再恢复
+                table->topLevelItem(1)->setCheckState(0, Qt::Unchecked);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+                const bool hidOk = panel->hiddenLabels().contains(label);
+                table->topLevelItem(1)->setCheckState(0, Qt::Checked);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+                const bool showOk = !panel->hiddenLabels().contains(label);
+                selectOk = selSync && detailOk && hidOk && showOk;
+                selectDetail = QStringLiteral("同步=%1 详情=%2 隐藏=%3 恢复=%4 选中标签=%5 行=%6 详情文本=%7")
+                                   .arg(selSync ? 1 : 0).arg(detailOk ? 1 : 0).arg(hidOk ? 1 : 0).arg(showOk ? 1 : 0)
+                                   .arg(seg->selectedLabel()).arg(panel->selectedRow())
+                                   .arg(panel->detailText().left(40));
+                table->clearSelection();
+            }
+            // 清除提示 → 提示/结果/列表清空
+            if (QAction* cp = actionByKey(window, "seg.clearPrompt")) cp->trigger();
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 60);
+            clearOk = seg->prompts().empty() && !seg->result().ok && panel->rowCount() == 0 &&
+                      canvas->prompts().empty();
+        }
+        record(segRunOk, QStringLiteral("智能分割 RGB 导入+点提示自动分割+相似目标 %1").arg(runDetail));
+        record(selectOk, QStringLiteral("智能分割 实例选中联动/逐实例显隐/详情 %1").arg(selectDetail));
+        record(clearOk, QStringLiteral("智能分割 清除提示 清空提示/结果/实例列表"));
+
+        // C. 深度+RGB：自动配对深度 → 深度加权分割 → 通道切换 → 导出结果包
+        bool depthOk = false, exportOk = false;
+        QString depthDetail;
+        if (seg && canvas && panel) {
+            const bool loaded = seg->importImageFile(QStringLiteral("samples/seg/parts_rgb.png"));
+            const bool infoOk = loaded && seg->frame() && seg->frame()->hasDepth() &&
+                                panel->imageInfoText().contains(QStringLiteral("深度+RGB")) &&
+                                panel->imageInfoText().contains(QStringLiteral("标定"));
+            auto clickImage = [&](const QPointF& img) {
+                const QPointF local = canvas->widgetPointForImage(img);
+                QWindow* wh = canvas->window() ? canvas->window()->windowHandle() : nullptr;
+                if (!wh) return;
+                const QPointF winPos = canvas->mapTo(canvas->window(), local.toPoint());
+                QMouseEvent press(QEvent::MouseButtonPress, winPos, canvas->mapToGlobal(local.toPoint()),
+                                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(wh, &press);
+                QMouseEvent rel(QEvent::MouseButtonRelease, winPos, canvas->mapToGlobal(local.toPoint()),
+                                Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(wh, &rel);
+            };
+            clickImage(QPointF(142, 141));
+            const bool ran = waitUntil([&] { return seg->result().ok && seg->result().usedDepth; }, 6000);
+            const auto& r = seg->result();
+            const bool countOk = ran && r.instances.size() == 3 && r.usedDepth &&
+                                 panel->summaryText().contains(QStringLiteral("深度加权"));
+            depthOk = infoOk && countOk;
+            depthDetail = QStringLiteral("深度=%1 实例=%2 深度加权=%3 行=%4")
+                              .arg(infoOk ? 1 : 0).arg(r.instances.size())
+                              .arg(r.usedDepth ? 1 : 0).arg(panel->rowCount());
+            // 显示通道切换
+            auto* disp = panel->findChild<QComboBox*>(QStringLiteral("segDisplayCombo"));
+            if (disp && disp->isEnabled()) {
+                disp->setCurrentIndex(1);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                const bool pseudo = canvas->displayMode() == SegCanvasWidget::DisplayMode::DepthPseudo;
+                disp->setCurrentIndex(2);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                const bool gray = canvas->displayMode() == SegCanvasWidget::DisplayMode::DepthGray;
+                disp->setCurrentIndex(0);
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                depthOk = depthOk && pseudo && gray &&
+                          canvas->displayMode() == SegCanvasWidget::DisplayMode::Source;
+            }
+            // 导出结果包（临时目录，验证文件与掩膜像素数）
+            if (ran) {
+                const QString dir = QDir::cleanPath(QDir(QCoreApplication::applicationDirPath())
+                                                        .absoluteFilePath(QStringLiteral("../exports/_uitest_seg")));
+                QDir(dir).removeRecursively();
+                QString err;
+                const bool exported = seg->exportToDir(dir, &err);
+                const QStringList files{"mask_primary.png", "mask_labels.png", "overlay.png", "result.json"};
+                bool allFiles = exported;
+                for (const QString& f : files) allFiles = allFiles && QFileInfo::exists(dir + "/" + f);
+                bool maskOk = false, jsonOk = false;
+                if (allFiles) {
+                    const QImage mask(dir + "/mask_primary.png");
+                    int nz = 0;
+                    for (int y = 0; y < mask.height(); ++y)
+                        for (int x = 0; x < mask.width(); ++x)
+                            if (qAlpha(mask.pixel(x, y)) > 0 && qRed(mask.pixel(x, y)) > 128) ++nz;
+                    maskOk = mask.width() == 800 && mask.height() == 600 && !r.instances.empty() &&
+                             nz == r.instances[0].area;
+                    QFile jf(dir + "/result.json");
+                    if (jf.open(QIODevice::ReadOnly)) {
+                        const QJsonObject jo = QJsonDocument::fromJson(jf.readAll()).object();
+                        jsonOk = jo.value(QStringLiteral("schema")).toString() == QStringLiteral("pcdv.seg.result/1") &&
+                                 jo.value(QStringLiteral("instances")).toArray().size() == 3 &&
+                                 jo.value(QStringLiteral("used_depth")).toBool();
+                    }
+                }
+                exportOk = allFiles && maskOk && jsonOk;
+                QDir(dir).removeRecursively();
+            }
+        }
+        record(depthOk, QStringLiteral("智能分割 深度+RGB 自动配对/深度加权/通道切换 %1").arg(depthDetail));
+        record(exportOk, QStringLiteral("智能分割 导出结果包（4 文件/掩膜像素数/JSON 元数据）"));
+
+        // D. 传统模型切换（区域生长/分水岭可选）+ 返回文件页签后画布隐藏、标题还原
+        bool classicOk = false;
+        if (seg && canvas && panel) {
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("classic_watershed"));
+            seg->selectAssist(QStringLiteral("guided"));
+            seg->selectAssist(QStringLiteral("watershed"));
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+            seg->addPointPrompt(QPointF(142, 141), true);
+            const bool ran = seg->result().ok && seg->result().engine == "classic:classic_watershed" &&
+                             !seg->result().dlUsed && seg->result().assist == "watershed";
+            const bool countOk = ran && seg->result().instances.size() == 3;
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("prompt_aspp"));
+            seg->selectAssist(QStringLiteral("graphcut"));
+            toggleTab(0);
+            auto* propsDock = window->findChild<QDockWidget*>(QStringLiteral("propertiesDock"));
+            const bool restored = !canvas->isVisible() && propsDock &&
+                                  propsDock->windowTitle().contains(QStringLiteral("属性")) &&
+                                  seg->statusLine().contains(QStringLiteral("parts_rgb.png"));
+            classicOk = countOk && restored;
+        }
+        record(classicOk, QStringLiteral("智能分割 传统模型切换（分水岭+分水岭修边）与页签还原"));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

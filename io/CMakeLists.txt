@@ -9,6 +9,8 @@ add_library(pcdv_io STATIC
     PcdWriter.cpp
     MeshWriter.cpp
     DepthImageIO.cpp
+    ImageIO.cpp
+    SegmentationIO.cpp
     CsvExporter.cpp
 )
 target_include_directories(pcdv_io PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)

@@ -1,0 +1,6 @@
+{
+  "scale": 0.02,
+  "offset": 200.0,
+  "unit": "mm",
+  "note": "depth_mm = raw * scale + offset; raw==0 表示无效"
+}

@@ -122,7 +122,15 @@ endif()
 include(${PCDV_ROOT}/cmake/FindOnnxRuntime.cmake)
 
 # ============================== LibTorch（兜底后端；缺失则编桩） ==============================
-include(${PCDV_ROOT}/cmake/FindLibTorch.cmake)
+# 可选禁用：不链接 LibTorch 导入库（编为缺失桩），避免 exe 加载 c10/torch_cpu 等 1.1GB DLL；
+# 适用于磁盘紧张或只用 ORT 的部署环境（-DPCDV_DISABLE_LIBTORCH=ON）。
+option(PCDV_DISABLE_LIBTORCH "禁用 LibTorch 后端（编译为缺失桩，仅保留 ORT/TensorRT/Open3D）" OFF)
+if(PCDV_DISABLE_LIBTORCH)
+    set(PCDV_LIBTORCH_FOUND OFF)
+    message(STATUS "PCDV: LibTorch 已按 PCDV_DISABLE_LIBTORCH=ON 禁用（编桩）")
+else()
+    include(${PCDV_ROOT}/cmake/FindLibTorch.cmake)
+endif()
 
 # ============================== CUDA（完全可选） ==============================
 set(PCDV_CUDA_FOUND OFF)

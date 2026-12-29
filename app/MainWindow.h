@@ -33,6 +33,9 @@ class RunHistoryPanel;
 class CommandPalette;
 class FeatureListPanel;
 class AiAssistantPanel;
+class SegCanvasWidget;
+class SegmentationPanel;
+class SegmentationPageController;
 class WorkContextBar;
 class ToastHost;
 class ShortcutsPanel;
@@ -69,6 +72,10 @@ public:
     void showToast(const QString& text, const QString& level = QStringLiteral("auto"));
     /** 命令面板（Ctrl+K / Ctrl+Shift+P）；探针与自动化可直接打开并注入查询。 */
     void openCommandPalette();
+    /** 智能分割页签控制器 / 画布 / 右栏面板（自检与巡检脚本可直接驱动）。 */
+    SegmentationPageController* segmentationController() const { return m_segController; }
+    SegCanvasWidget* segCanvas() const { return m_segCanvas; }
+    SegmentationPanel* segPanel() const { return m_segPanel; }
     RunHistoryPanel* runHistoryPanel() const { return m_runHistoryPanel; }
     CommandPalette* commandPalette() const { return m_commandPalette; }
 
@@ -107,6 +114,8 @@ private:
     /** 浮层（toast / 快捷键帮助）随窗口尺寸重新定位。 */
     void layoutOverlays();
     void updateSceneStats();
+    /** 分割画布覆盖层随 3D 视口尺寸同步（子控件铺满 m_views）。 */
+    void syncSegCanvasGeometry();
     AlgorithmPageController* activeController() const;
 
     SceneDocument* m_document = nullptr;
@@ -122,6 +131,9 @@ private:
     FeatureListPanel* m_featurePanel = nullptr;
     QDockWidget* m_aiDock = nullptr;
     AiAssistantPanel* m_aiPanel = nullptr;
+    SegCanvasWidget* m_segCanvas = nullptr;
+    SegmentationPanel* m_segPanel = nullptr;
+    SegmentationPageController* m_segController = nullptr;
     QWidget* m_central = nullptr;
     WorkContextBar* m_contextBar = nullptr;
     ToastHost* m_toastHost = nullptr;

@@ -61,9 +61,10 @@ ShortcutsPanel::ShortcutsPanel(QWidget* parent) : QFrame(parent) {
     grid->setSpacing(10);
     addCard(grid, 0, 0, QStringLiteral("文件与数据"), {
         {QStringLiteral("Ctrl+K / Ctrl+Shift+P"), QStringLiteral("命令面板：搜索全部动作与页签")},
-        {QStringLiteral("1 2 3 4 5"), QStringLiteral("切换页签：文件 / 去噪 / 配准 / 缺陷 / 测量")},
+        {QStringLiteral("1 … 6"), QStringLiteral("切换页签：文件 / 去噪 / 配准 / 缺陷 / 测量 / 智能分割")},
         {QStringLiteral("拖拽到窗口"), QStringLiteral("直接导入点云或深度图（PLY/PCD/ASC/XYZ/OBJ/STL/PNG）")},
         {QStringLiteral("拖拽树节点"), QStringLiteral("配准页签把实体拖到「目标」/「源」输入")},
+        {QStringLiteral("分割：Shift+左键"), QStringLiteral("在画布上添加背景点（排除区域）· 滚轮缩放 / 中键平移 / 双击适应")},
     });
     addCard(grid, 0, 1, QStringLiteral("执行与面板"), {
         {QStringLiteral("Esc"), QStringLiteral("中止当前页签运行中的推理")},

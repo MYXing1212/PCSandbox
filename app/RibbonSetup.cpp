@@ -44,6 +44,7 @@ RibbonSetup::RibbonSetup(SARibbonBar* bar, QObject* parent)
     buildAlgorithmTab(QStringLiteral("register"));
     buildAlgorithmTab(QStringLiteral("defect"));
     buildAlgorithmTab(QStringLiteral("measure"));
+    buildSegTab();
     // 视图/布局/主题 action 不再平铺在 Ribbon，注册后由视口悬浮层与快捷键触发。
     registerViewportActions();
     connect(bar, &SARibbonBar::currentRibbonTabChanged, this, &RibbonSetup::tabChanged);
@@ -114,6 +115,7 @@ QList<RibbonSetup::PaletteEntry> RibbonSetup::paletteEntries() const {
         {QStringLiteral("register."), QStringLiteral("点云配准")},
         {QStringLiteral("defect."), QStringLiteral("缺陷检测")},
         {QStringLiteral("measure."), QStringLiteral("点云测量")},
+        {QStringLiteral("seg."), QStringLiteral("智能分割")},
         {QStringLiteral("params."), QStringLiteral("算法")},
         {QStringLiteral("eval."), QStringLiteral("算法")},
         {QStringLiteral("compare."), QStringLiteral("算法")},
@@ -478,6 +480,77 @@ void RibbonSetup::buildAlgorithmTab(const QString& kind) {
         eval->addSmallAction(addAction(QStringLiteral("transform.export"),
             QStringLiteral("导出 4×4 变换"), QStringLiteral("upload"), btn));
     }
+}
+
+
+void RibbonSetup::buildSegTab() {
+    // 第 6 页签：智能分割（Label Anything 风格交互式实例分割工作台）。
+    // 5 个 Panel（≤6），每组 ≤5 项，仅 1 个 accent 主按钮（seg.run）。
+    SARibbonCategory* category = addCategory(QStringLiteral("智能分割"));
+    const int big = Icons::size(QStringLiteral("icon-ribbon-lg"));
+    const int btn = Icons::size(QStringLiteral("icon-button"));
+
+    auto* input = category->addPanel(QStringLiteral("图像输入"));
+    input->addLargeAction(addAction(QStringLiteral("seg.importImage"), QStringLiteral("导入图像"),
+        QStringLiteral("folder-open"), big,
+        QStringLiteral("导入 RGB / 灰度图（PNG/JPG/BMP/TIFF）；同目录下同名 *_depth 深度图会自动配对为深度+RGB")));
+    input->addLargeAction(addAction(QStringLiteral("seg.importDepth"), QStringLiteral("深度+RGB"),
+        QStringLiteral("import"), big,
+        QStringLiteral("同时选择 RGB/灰度 图像与深度图（8/16bit PNG 或 32F TIFF，尺寸一致）组成深度+RGB 多通道输入")));
+    input->addLargeAction(addAction(QStringLiteral("seg.sample"), QStringLiteral("示例图像"),
+        QStringLiteral("file-text"), big,
+        QStringLiteral("依次载入 samples/seg 样例：RGB（panel_rgb.png）→ 灰度（panel_gray.png）→ 深度+RGB（parts_rgb.png）")));
+
+    auto* tools = category->addPanel(QStringLiteral("提示工具"));
+    tools->addMediumAction(addAction(QStringLiteral("seg.tool.point"), QStringLiteral("点提示"),
+        QStringLiteral("crosshair"), btn,
+        QStringLiteral("左键点击目标添加前景点（可多点）；Shift+左键添加背景点（排除）"), true, true));
+    tools->addMediumAction(addAction(QStringLiteral("seg.tool.rect"), QStringLiteral("矩形"),
+        QStringLiteral("box"), btn, QStringLiteral("按住左键拖出矩形框选目标，松开即分割"), true, true));
+    tools->addMediumAction(addAction(QStringLiteral("seg.tool.circle"), QStringLiteral("圆形"),
+        QStringLiteral("circle-dot"), btn, QStringLiteral("在目标中心按住左键向外拖出半径，松开即分割"), true, true));
+    tools->addMediumAction(addAction(QStringLiteral("seg.tool.lasso"), QStringLiteral("套索"),
+        QStringLiteral("lasso"), btn, QStringLiteral("按住左键沿目标外缘滑动，松开自动闭合即分割"), true, true));
+    tools->addMediumAction(addAction(QStringLiteral("seg.clearPrompt"), QStringLiteral("清除提示"),
+        QStringLiteral("octagon-x"), btn, QStringLiteral("清除全部点/区域提示与分割结果，重新开始标注")));
+
+    auto* modelPanel = category->addPanel(QStringLiteral("模型与执行"));
+    m_segModelCombo = new QComboBox;
+    m_segModelCombo->setObjectName(QStringLiteral("segModelCombo"));
+    m_segModelCombo->setMinimumContentsLength(18);
+    m_segModelCombo->setMinimumWidth(190);
+    m_segModelCombo->setToolTip(QStringLiteral("主分割模型：深度学习（PromptUNet / PromptASPP / SaliencyNet）或传统方法（图割 / 区域生长 / 分水岭）"));
+    modelPanel->addWidget(m_segModelCombo, SARibbonPanelItem::Large);
+    modelPanel->addLargeAction(addAction(QStringLiteral("seg.run"), QStringLiteral("执行分割"),
+        QStringLiteral("play"), big,
+        QStringLiteral("用当前提示与模型执行分割（提示完成/切换模型或参数后也会自动执行）"), false, true, true));
+
+    auto* assistPanel = category->addPanel(QStringLiteral("传统辅助"));
+    m_segAssistCombo = new QComboBox;
+    m_segAssistCombo->setObjectName(QStringLiteral("segAssistCombo"));
+    m_segAssistCombo->setMinimumContentsLength(16);
+    m_segAssistCombo->setMinimumWidth(170);
+    assistPanel->addWidget(m_segAssistCombo, SARibbonPanelItem::Large);
+    QAction* simAct = addAction(QStringLiteral("seg.findSimilar"), QStringLiteral("相似物体"),
+        QStringLiteral("layers-3"), btn,
+        QStringLiteral("同时查找与主目标颜色/深度/形状相似的其它物体（可被负点排除）"), true, true);
+    simAct->setChecked(true);
+    assistPanel->addMediumAction(simAct);
+
+    auto* out = category->addPanel(QStringLiteral("结果导出"));
+    out->addMediumAction(addAction(QStringLiteral("seg.export"), QStringLiteral("导出结果包"),
+        QStringLiteral("upload"), btn,
+        QStringLiteral("导出到 out/exports/seg_<时间戳>/：mask_primary.png、mask_labels.png、overlay.png、result.json")));
+    out->addMediumAction(addAction(QStringLiteral("seg.exportMask"), QStringLiteral("导出掩膜"),
+        QStringLiteral("list-tree"), btn, QStringLiteral("导出主目标掩膜 PNG（多实例时附带标签图 PNG）到 out/exports/")));
+    out->addMediumAction(addAction(QStringLiteral("seg.exportOverlay"), QStringLiteral("导出叠加图"),
+        QStringLiteral("palette"), btn, QStringLiteral("导出原图 + 实例色 55% 混合的叠加图 PNG 到 out/exports/")));
+    QAction* overlayAct = addAction(QStringLiteral("seg.showOverlay"), QStringLiteral("显示叠加"),
+        QStringLiteral("eye"), btn, QStringLiteral("显示/隐藏画布上的分割高亮叠加层"), true, true);
+    overlayAct->setChecked(true);
+    out->addMediumAction(overlayAct);
+    out->addMediumAction(addAction(QStringLiteral("seg.clearResult"), QStringLiteral("清除结果"),
+        QStringLiteral("x"), btn, QStringLiteral("清除分割结果与叠加（保留提示，可再次执行分割）")));
 }
 
 QComboBox* RibbonSetup::algorithmCombo(const QString& kind) const {

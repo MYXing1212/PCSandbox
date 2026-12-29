@@ -22,6 +22,7 @@
     <file alias="import.svg">resources/icons/lucide/import.svg</file>
     <file alias="layers-3.svg">resources/icons/lucide/layers-3.svg</file>
     <file alias="layout-grid.svg">resources/icons/lucide/layout-grid.svg</file>
+    <file alias="lasso.svg">resources/icons/lucide/lasso.svg</file>
     <file alias="link.svg">resources/icons/lucide/link.svg</file>
     <file alias="list-tree.svg">resources/icons/lucide/list-tree.svg</file>
     <file alias="loader.svg">resources/icons/lucide/loader.svg</file>

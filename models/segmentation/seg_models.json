@@ -1,0 +1,58 @@
+{
+  "schema": "pcdv.seg.models/1",
+  "models": [
+    {
+      "id": "prompt_unet",
+      "file": "prompt_unet.onnx",
+      "bytes": 144990,
+      "params": 34641,
+      "in_ch": 7,
+      "val_iou": 0.8759,
+      "input_size": 160,
+      "display": "PromptUNet（U-Net 交互分割）",
+      "short": "PromptUNet",
+      "kind": "prompt",
+      "description": "轻量 U-Net 编码-解码 + 跳跃连接：RGB/灰度 + 深度 + 正/负点 + 区域提示 → 前景概率；训练域为合成工业场景（垫圈/圆盘/矩形/六边形/椭圆/多边形 + 拉丝背景）。"
+    },
+    {
+      "id": "prompt_aspp",
+      "file": "prompt_aspp.onnx",
+      "bytes": 78315,
+      "params": 18277,
+      "in_ch": 7,
+      "val_iou": 0.8399,
+      "input_size": 160,
+      "display": "PromptASPP（多尺度空洞卷积）",
+      "short": "PromptASPP",
+      "kind": "prompt",
+      "description": "多尺度空洞卷积（rate 1/2/4/8 + 全局池化）聚合上下文 + 轻量解码：对小目标与多相似目标更稳。"
+    },
+    {
+      "id": "saliency_net",
+      "file": "saliency_net.onnx",
+      "bytes": 184034,
+      "params": 44801,
+      "in_ch": 4,
+      "val_iou": 0.5242,
+      "input_size": 160,
+      "display": "SaliencyNet（无提示显著性）",
+      "short": "SaliencyNet",
+      "kind": "saliency",
+      "description": "FPN 无提示显著性分割（RGB+深度）：预测画面主目标；有提示时按提示挑选主目标，无提示时可自动给出候选区域。"
+    },
+    {
+      "id": "boundary_refiner",
+      "file": "boundary_refiner.onnx",
+      "bytes": 143838,
+      "params": 34353,
+      "in_ch": 5,
+      "val_iou": 0.9354,
+      "input_size": 160,
+      "display": "DeepRefine（边界细化）",
+      "short": "DeepRefine",
+      "kind": "refiner",
+      "description": "边界细化网络（RGB+粗掩膜+深度）：对任意主模型输出的掩膜做边缘贴合修正，作为后处理辅助。"
+    }
+  ],
+  "updated": "2026-12-29 18:29:31"
+}

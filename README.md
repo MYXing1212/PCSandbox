@@ -67,6 +67,20 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 特征抽取算法、DL 先验训练/融合公式、OCCT 流程、参数 schema 与 ≥10 个开源仓库 + SOTA 论文调研详见 [`docs/feature-extraction.md`](docs/feature-extraction.md)。
 
+### 智能分割工作台（v1.7，Ribbon 第 6 页签，快捷键 `6`）
+
+面向图像 / 深度+RGB 的 **Label Anything 风格交互式实例分割**：导入 RGB / 灰度 / 深度+RGB → 点选（可多点，`Shift+左键` 负点排除）/ 矩形 / 圆形 / 套索提示 → 自动分割主目标并搜索相似物体 → 画布高亮叠加与实例列表联动 → 导出掩膜 / 叠加图 / JSON；支持 **多套深度学习模型与传统方法切换 + 传统辅助组合**。
+
+| 类别 | 可选项 |
+| --- | --- |
+| 主模型（下拉可切换） | 深度学习 ONNX：`PromptUNet`（U-Net 交互分割）、`PromptASPP`（多尺度空洞卷积，**默认**）、`SaliencyNet`（无提示显著性，无提示也可自动分割）；传统：`图割 GraphCut`、`区域生长 RegionGrow`、`分水岭 Watershed` |
+| 传统辅助（后处理，可组合任意主模型） | `无后处理` / `引导滤波细化` / `区域生长精修` / `分水岭修边` / `图割融合`（DL 概率作为图割一元先验）/ `DeepRefine 细化`（ONNX 边界细化网络） |
+| 相似物体 | 颜色 512 维直方图 BC + 深度直方图 BC + 形状相似度综合打分；`相似阈值`（0.50–0.98）、`深度权重`（深度+RGB 用于区分同色不同深物体）、`最小面积比` 可调；负点所在区域不参与匹配 |
+| 交互与显示 | 2D 画布覆盖 3D 视口；滚轮以光标缩放 / 中键平移 / 双击适应；实例色叠加 + 徽标（`1 主`/`2`…）、选中行高亮其余压暗、逐实例勾选显隐；显示通道：原图 / 深度伪彩（Viridis）/ 深度灰度；HUD 与悬停像素 RGB/深度读数 |
+| 导出 | `out/exports/seg_<时间戳>/`：`mask_primary.png`、`mask_labels.png`、`overlay.png`、`result.json`；另有单文件导出主目标掩膜（多实例附标签图）与叠加图 |
+
+算法、4 个 ONNX 模型训练/指标、传统方法、相似目标评分公式、导出 schema、UIUX 规范与 **10 轮开发-审计-修改记录** 详见 [`docs/segmentation.md`](docs/segmentation.md)。
+
 ### 推理后端
 
 | 后端 | 状态 | 说明 |
@@ -83,7 +97,7 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 - **四个算法 DLL**：`pcdv_denoise` / `pcdv_register` / `pcdv_defect` / `pcdv_measure`，导出同一族 7 个 C 函数（ABI 版本查询、provider id、算法清单、参数 schema、execute、free_output、selftest），STL 不跨 DLL 边界，句柄可热替换。
 - **异步执行**：推理在后台线程，长任务可中止（Esc / 按钮），UI 不冻结。
 - **分块推理**：大点云按块喂给网络，避免一次性占满显存。
-- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动、AI 助手 Dock/桥/工具/审批/截图、上下文条/数据树筛选与显隐/指标读数/参数重置/帮助浮层/Toast（空场景 35 项、导入点云后 36 项），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 22 张 UI 截图（含特征列表与高亮、逆向建模预览、AI 助手对话与写操作审批条）；`--panelshots=<dir>` 逐面板采集 13 张巡检截图（空态引导 / 数据树筛选 / 参数表单 / 指标读数 / 运行历史对比 / 命令面板 / 快捷键帮助 / Toast / AI 配置 / Console），改造说明见 [`docs/panel-audit.md`](docs/panel-audit.md)。
+- **无头验收**：`--uitest` 在进程内把鼠标/滚轮事件投递给窗口，逐项断言控件命中、交互副作用、特征列表解析与渲染联动、AI 助手 Dock/桥/工具/审批/截图、上下文条/数据树筛选与显隐/指标读数/参数重置/帮助浮层/Toast（空场景 43 项、导入点云后 44 项，含 8 项智能分割断言），不依赖窗口是否被别的程序遮挡；`--docshots=<dir>` 走完整演示链路采集 22 张 UI 截图（含特征列表与高亮、逆向建模预览、AI 助手对话与写操作审批条）；`--panelshots=<dir>` 逐面板采集 13 张巡检截图（空态引导 / 数据树筛选 / 参数表单 / 指标读数 / 运行历史对比 / 命令面板 / 快捷键帮助 / Toast / AI 配置 / Console），改造说明见 [`docs/panel-audit.md`](docs/panel-audit.md)；`--segshots=<dir>` 驱动智能分割页签真实鼠标交互（点/矩形/圆/套索 → 灰度 → 深度+RGB → PromptASPP/PromptUNet/SaliencyNet 切换 → 导出 → 缩放）采集 14 张巡检截图。
 
 ---
 
@@ -175,17 +189,18 @@ out\bin\pcdv.exe
 
 ```bat
 out\bin\pcdv.exe --selftest                                :: 四个 DLL 的 ABI 握手 + 模型清点
-out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 35 项：含 AI 6 项 + 工业界面 6 项）
-out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（36 项）
+out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自检（空场景 43 项：含 AI 6 项 + 工业界面 6 项 + 智能分割 8 项）
+out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（44 项）
 out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 22 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模 / AI 助手与审批条）
 out\bin\pcdv.exe --panelshots=out\panelshots_iter1         :: 逐功能面板巡检 13 张截图（2400×1440）：空态 / 数据树 / 参数 / 指标 / 运行历史 / 命令面板 / 帮助 / Toast / AI / Console
+out\bin\pcdv.exe --segshots=out\segshots_iter1             :: 智能分割页签实机交互巡检 14 张截图（2400×1440）：空态 / 点·矩形·圆·套索 / 选中高亮 / 灰度 / 深度+RGB / 多模型切换 / 导出 / 缩放
 out\bin\pcdv.exe --ai-context                              :: 导出 out\ai\context.json（实时工作区快照）后退出
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件（73 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟）
+out\bin\pcdv_tests.exe                                     :: gtest 套件（87 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟/图像分割 14 项）
 ```
 
-`--uitest` 输出形如 `RESULT 35 PASS 0 FAIL`（空场景）/ `RESULT 36 PASS 0 FAIL`（带点云），退出码 0 表示全过。
+`--uitest` 输出形如 `RESULT 43 PASS 0 FAIL`（空场景）/ `RESULT 44 PASS 0 FAIL`（带点云），退出码 0 表示全过。
 
 Python 侧自检与报告生成（Python 3 标准库，无需安装依赖）：
 
@@ -199,7 +214,7 @@ python tools/reportgen/eval_metrics.py && python tools/reportgen/build_reports.p
 
 ### 6. 模型
 
-`models/<algo_id>/<version>/` 下每个算法一份 `model.json` 清单（backend、输入输出、指标阈值、许可证），SOTA 算法另有 `model.onnx`。仓库内随附的四个轻量权重（合计约 1.7 MB）分别是 DMR-Denoise 官方 MIT 权重转出的 ONNX、本项目的配准/分割网络，以及 `measure.feature-extract` 的 5 类局部形状先验（`models/measure.feature-extract/1.0.0/model.onnx`，119 956 字节，训练与导出脚本 `tools/train/train_feature_prior.py`）。
+`models/<algo_id>/<version>/` 下每个算法一份 `model.json` 清单（backend、输入输出、指标阈值、许可证），SOTA 算法另有 `model.onnx`。仓库内随附的轻量权重（合计约 2.3 MB）分别是 DMR-Denoise 官方 MIT 权重转出的 ONNX、本项目的配准/分割网络、`measure.feature-extract` 的 5 类局部形状先验（`models/measure.feature-extract/1.0.0/model.onnx`，119 956 字节，训练与导出脚本 `tools/train/train_feature_prior.py`），以及智能分割工作台的 4 个 ONNX 模型（`models/segmentation/`：`prompt_unet.onnx` 145 KB / `prompt_aspp.onnx` 78 KB / `saliency_net.onnx` 184 KB / `boundary_refiner.onnx` 144 KB，清单 `seg_models.json`；训练/导出脚本 `tools/train/train_seg_models.py`，样例生成 `tools/synth/gen_seg_samples.py`）。
 
 > **这些权重是用程序化合成数据训练/转换的，只证明"模型链路真跑通、指标可计算"，不代表工业件精度。** 上真实产线前必须用工业标注数据重训，并重新标定验收阈值。详见 `models/README.md`。
 
@@ -292,14 +307,14 @@ renderer/     OpenGL 渲染引擎：八叉树 LOD、相机、着色、色标条�
 algorithms/   四个算法 DLL（pcdv_denoise / pcdv_register / pcdv_defect / pcdv_measure）+ 公共校验
 inference/    推理后端抽象（ORT / LibTorch / TensorRT / Open3D-ML）+ 模型注册表 + CUDA 上下文
 algo_sdk/     DLL 契约（C ABI 头文件）+ Provider 加载与注册
-common/       点云、标量场、SE(3)、KD 树、法线估计（含加权 PCA）、指标容器、自然语言指令映射、日志
-io/           点云读写（PLY/PCD/ASCII/OBJ/STL）、深度图读写、CSV 指标导出
-models/       模型仓库（manifest + 轻量 ONNX）
-samples/      示例点云
+common/       点云、标量场、SE(3)、KD 树、法线估计（含加权 PCA）、指标容器、自然语言指令映射、日志、图像帧/交互式分割引擎（ImageFrame/ImageSegmentation：DL 主模型 + 图割/区域生长/分水岭 + 传统辅助 + 相似目标）
+io/           点云读写（PLY/PCD/ASCII/OBJ/STL）、深度图读写、图像读入（RGB/灰度/深度+RGB 自动配对）、分割结果导出（掩膜/叠加图/JSON）、CSV 指标导出
+models/       模型仓库（manifest + 轻量 ONNX；segmentation/ 为 4 个分割模型）
+samples/      示例点云；samples/seg/ 为智能分割样例（RGB/灰度/深度+RGB 与深度标定 sidecar）
 tests/        gtest 套件
 docs/         产品/架构/规格文档与 ADR
 skills/       领域技能说明（defect-eval / param-sweep / failure-review）
-tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数据服务与自检、agent 确定性 Agent（Plan/Act + 审批 + 检查点）、synth 样例合成、ai AI 内核（助手/工具/快照/技能/报告/桥）
+tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数据服务与自检、agent 确定性 Agent（Plan/Act + 审批 + 检查点）、synth 样例合成（含 seg_samples 生成）、train 训练脚本（特征先验 / 4 个分割模型）、ai AI 内核（助手/工具/快照/技能/报告/桥）
 3rdparty/     eigen / glm / spdlog / rapidjson / SARibbon
 ```
 
@@ -316,6 +331,7 @@ tools/        依赖拉取脚本、reportgen 报告/评测生成、mcp MCP 数�
 | `docs/SPEC.md` | 规格契约：MVP 范围、接口锁定、验收标准（EARS） |
 | `docs/UIUX.md` | 设计系统、交互表、页面布局（含迭代 5 特征列表 / 特征高亮规范） |
 | `docs/feature-extraction.md` | **点云特征自动识别抽取与逆向建模**：经典+DL 混合算法、融合公式、OCCT/STEP 流程、参数与指标 schema、UI 设计、≥10 个开源仓库与 SOTA 文献调研、五轮迭代验收记录 |
+| `docs/segmentation.md` | **智能分割工作台（v1.7）**：RGB/灰度/深度+RGB 导入、点/矩形/圆/套索提示、4 个可切换 ONNX 模型（PromptUNet/PromptASPP/SaliencyNet/DeepRefine）与传统图割/区域生长/分水岭 + 辅助组合、相似目标评分、导出 schema、UIUX、测试证据与 10 轮迭代记录 |
 | `docs/api/ALGO_SDK.md` | 算法 DLL 的 ABI 与调用约定 |
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
@@ -341,6 +357,7 @@ python tools\docgen\build_docs.py
 - 训练管道、HTML/PDF 报告导出、指标历史库属后续迭代，当前版本不含（测量报告为 JSON）。
 - P0–P2 新增的深度学习算法（`denoise.score-denoise`、`denoise.upsample`、`defect.ptv3-seg`、`defect.anomaly-3d`、`defect.multimodal-seg`、`defect.text-prompt-seg`）尚无随附权重，当前自动回退到确定性经典基线并在日志明示。
 - 随附权重为合成数据训练，见上文"模型"一节；`measure.feature-extract` 的 DL 先验仅用于置信度校准与边界补全，不替代经典几何拟合。
+- 智能分割：4 个 ONNX 模型在合成工业场景上训练（PromptUNet 对区域提示偏保守、SaliencyNet 仅作无提示初筛）；实拍/复杂纹理目标需用工业标注数据重训并微调 `相似阈值/深度权重`；`SegOnnxRunner` 当前 CPU EP，深度图与 RGB 必须同分辨率；详见 `docs/segmentation.md` §12。
 - `measure.reverse-model` 的 OCCT 为可选依赖（默认探测 `E:/3rdparty/OpenCascade/occt_vc14-64`，可用 `-DPCDV_OCCT_ROOT=<路径>` 覆盖）；未找到时该算法明确回退报错，其余测量算法不受影响。当前按识别特征生成独立面片/缝合壳，尚未做面-面求交裁剪，法兰类样例的 STEP 通常为未闭合面片 Compound（`shells/solids=0`）。
 - 解析 CAD 文档（`docs/modules/*.html`）由 `tools/docgen/` 生成；本轮迭代 5 的新增设计/调研先落在 `docs/feature-extraction.md` 与 `docs/UIUX.md`，HTML 文档中心待下次统一重生成。
 - 内置 AI 助手（`docs/ai-features.md`）：回归测试用脚本化响应（`PCDV_AI_MOCK_FILE`）与本地 mock HTTP，未用真实外部模型做质量回归；桌面桥依赖 `python`（可用 `PCDV_PYTHON` 指定，缺失时回退本地离线指令）；`get_workspace` 读的是桌面端写出的 `out/ai/context.json`（应用未运行时可能过期）；`ui_capture_view` 抓整窗含侧栏。

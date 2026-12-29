@@ -6,6 +6,7 @@
 #include "MainWindow.h"
 #include "DocShots.h"
 #include "PanelTour.h"
+#include "SegShots.h"
 #include "ReportProbe.h"
 #include "ThemeManager.h"
 #include "UiSelfCheck.h"
@@ -80,11 +81,13 @@ int main(int argc, char* argv[]) {
     QString probeDataDir;
     QString aiContextPath;
     QString panelShotsDir;
+    QString segShotsDir;
     for (const QString& a : args) {
         if (a.startsWith(QStringLiteral("--shot="))) shotPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--open="))) openPath = a.mid(7);
         else if (a.startsWith(QStringLiteral("--docshots="))) docShotsDir = a.mid(11);
         else if (a.startsWith(QStringLiteral("--panelshots="))) panelShotsDir = a.mid(13);
+        else if (a.startsWith(QStringLiteral("--segshots="))) segShotsDir = a.mid(11);
         else if (a.startsWith(QStringLiteral("--probe="))) probeDir = a.mid(8);
         else if (a.startsWith(QStringLiteral("--probe-data="))) probeDataDir = a.mid(13);
         else if (a == QStringLiteral("--ai-context")) aiContextPath = QStringLiteral("default");
@@ -128,6 +131,15 @@ int main(int argc, char* argv[]) {
         int code = 0;
         QTimer::singleShot(300, &window, [&window, &panelShotsDir, &code]() {
             code = pcdv::app::runPanelTour(&window, panelShotsDir);
+            QCoreApplication::exit(code);
+        });
+        return app.exec();
+    }
+    // 智能分割巡检截图：真实鼠标事件驱动点/矩形/圆形/套索提示 + 多模型切换 + 导出。
+    if (!segShotsDir.isEmpty() && !uiTest) {
+        int code = 0;
+        QTimer::singleShot(300, &window, [&window, &segShotsDir, &code]() {
+            code = pcdv::app::runSegTour(&window, segShotsDir);
             QCoreApplication::exit(code);
         });
         return app.exec();

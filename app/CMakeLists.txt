@@ -24,6 +24,10 @@ add_executable(pcdv_app WIN32
     CommandPalette.cpp
     FeatureListPanel.cpp
     AiAssistantPanel.cpp
+    SegCanvasWidget.cpp
+    SegShots.cpp
+    SegmentationPanel.cpp
+    SegmentationPageController.cpp
     WorkContextBar.cpp
     ToastHost.cpp
     ShortcutsPanel.cpp
