@@ -1,5 +1,5 @@
 {
-  "schema": "pcdv.seg.models/1",
+  "schema": "pcdv.seg.models/2",
   "models": [
     {
       "id": "prompt_unet",
@@ -12,7 +12,9 @@
       "display": "PromptUNet（U-Net 交互分割）",
       "short": "PromptUNet",
       "kind": "prompt",
-      "description": "轻量 U-Net 编码-解码 + 跳跃连接：RGB/灰度 + 深度 + 正/负点 + 区域提示 → 前景概率；训练域为合成工业场景（垫圈/圆盘/矩形/六边形/椭圆/多边形 + 拉丝背景）。"
+      "description": "轻量 U-Net 编码-解码 + 跳跃连接：RGB/灰度 + 深度 + 正/负点 + 区域提示 → 前景概率；训练域为合成工业场景（垫圈/圆盘/矩形/六边形/椭圆/多边形 + 拉丝背景）。",
+      "license": "本项目自训（MIT）",
+      "origin": "tools/train/train_seg_models.py（合成工业场景）"
     },
     {
       "id": "prompt_aspp",
@@ -25,7 +27,9 @@
       "display": "PromptASPP（多尺度空洞卷积）",
       "short": "PromptASPP",
       "kind": "prompt",
-      "description": "多尺度空洞卷积（rate 1/2/4/8 + 全局池化）聚合上下文 + 轻量解码：对小目标与多相似目标更稳。"
+      "description": "多尺度空洞卷积（rate 1/2/4/8 + 全局池化）聚合上下文 + 轻量解码：对小目标与多相似目标更稳。",
+      "license": "本项目自训（MIT）",
+      "origin": "tools/train/train_seg_models.py（合成工业场景）"
     },
     {
       "id": "saliency_net",
@@ -38,7 +42,75 @@
       "display": "SaliencyNet（无提示显著性）",
       "short": "SaliencyNet",
       "kind": "saliency",
-      "description": "FPN 无提示显著性分割（RGB+深度）：预测画面主目标；有提示时按提示挑选主目标，无提示时可自动给出候选区域。"
+      "description": "FPN 无提示显著性分割（RGB+深度）：预测画面主目标；有提示时按提示挑选主目标，无提示时可自动给出候选区域。",
+      "license": "本项目自训（MIT）",
+      "origin": "tools/train/train_seg_models.py（合成工业场景）"
+    },
+    {
+      "id": "slimsam",
+      "file": "sota/slimsam/vision_encoder_quantized.onnx",
+      "decoder_file": "sota/slimsam/prompt_encoder_mask_decoder_quantized.onnx",
+      "kind": "sam1",
+      "prep": "slimsam",
+      "input_size": 1024,
+      "in_ch": 3,
+      "bytes": 8882165,
+      "decoder_bytes": 4903810,
+      "display": "SlimSAM · SAM 蒸馏（8bit）",
+      "short": "SlimSAM",
+      "license": "Apache-2.0",
+      "origin": "Xenova/slimsam-77-uniform（SlimSAM, NeurIPS 2024；源自 Meta SAM ViT-B 结构剪枝 77%）",
+      "description": "SlimSAM-77 uniform（SAM 家族 8bit 量化两段模型，约 14MB）：编码器 1024 长边 letterbox → 图像/位置嵌入；解码器支持多点正/负提示，区域提示自动转「区域内正点网格 + 区域外负点环」；同一图像多次点选复用嵌入。"
+    },
+    {
+      "id": "mobilesam",
+      "file": "sota/mobilesam/mobile_sam_image_encoder.onnx",
+      "decoder_file": "sota/mobilesam/sam_mask_decoder_single.onnx",
+      "kind": "sam1",
+      "prep": "mobilesam",
+      "input_size": 1024,
+      "in_ch": 3,
+      "params_m": 9.7,
+      "bytes": 28157093,
+      "decoder_bytes": 16501323,
+      "display": "MobileSAM · TinyViT",
+      "short": "MobileSAM",
+      "license": "MIT（镜像 comicbox/mobilesam-onnx）",
+      "origin": "ChaoningZhang/MobileSAM（TinyViT 编码器 5.8M + SAM 掩码解码器，2023）",
+      "description": "MobileSAM（10M 参数，约 43MB）：TinyViT 编码器 + 原 SAM 掩码解码器；点/区域（转多点）提示输出单掩膜（已含 IoU 估计），同一图像多次点选复用嵌入。权重较大，克隆后运行 tools/fetch/fetch_seg_sota.py 获取。"
+    },
+    {
+      "id": "sam2_tiny",
+      "file": "sota/sam2_tiny/vision_encoder_uint8.onnx",
+      "decoder_file": "sota/sam2_tiny/prompt_encoder_mask_decoder_uint8.onnx",
+      "kind": "sam2",
+      "input_size": 1024,
+      "in_ch": 3,
+      "params_m": 38.9,
+      "bytes": 53013683,
+      "decoder_bytes": 8952038,
+      "display": "SAM 2.1 Hiera-Tiny（uint8）",
+      "short": "SAM 2.1",
+      "license": "Apache-2.0",
+      "origin": "onnx-community/sam2.1-hiera-tiny-ONNX（Meta SAM 2.1, 2024）",
+      "description": "SAM 2.1 Hiera-Tiny（38.9M 参数，uint8 量化约 61MB）：编码器输出 3 级 FPN 嵌入，解码器原生支持点 + 框提示（矩形/圆/套索直接给包围盒 + 内点）；输出 3 候选掩膜按 IoU 评分取最优。权重较大，克隆后运行 tools/fetch/fetch_seg_sota.py 获取。",
+      "data_file": "sota/sam2_tiny/vision_encoder_uint8.onnx_data",
+      "decoder_data_file": "sota/sam2_tiny/prompt_encoder_mask_decoder_uint8.onnx_data"
+    },
+    {
+      "id": "dinov3_proto",
+      "file": "sota/dinov3_s16/model_quantized.onnx",
+      "kind": "dino_proto",
+      "input_size": 336,
+      "in_ch": 3,
+      "params_m": 21.0,
+      "bytes": 21762048,
+      "display": "DINOv3-Proto · ViT-S/16（免训练）",
+      "short": "DINOv3-Proto",
+      "license": "DINOv3 License（Meta 自定义许可，非商用需查条款）",
+      "origin": "onnx-community/dinov3-vits16-pretrain-lvd1689m-ONNX（Meta DINOv3, 2025；8bit）",
+      "description": "冻结 DINOv3 ViT-S/16 补丁特征（336×336 → 21×21×384）+ 图像均值中心化 + 正/负提示原型余弦匹配（免训练）：点/区域提示选原型，推荐搭配「图割融合」辅助获得像素级边界；支持负点排除。",
+      "data_file": "sota/dinov3_s16/model_quantized.onnx_data"
     },
     {
       "id": "boundary_refiner",
@@ -51,8 +123,10 @@
       "display": "DeepRefine（边界细化）",
       "short": "DeepRefine",
       "kind": "refiner",
-      "description": "边界细化网络（RGB+粗掩膜+深度）：对任意主模型输出的掩膜做边缘贴合修正，作为后处理辅助。"
+      "description": "边界细化网络（RGB+粗掩膜+深度）：对任意主模型输出的掩膜做边缘贴合修正，作为后处理辅助。",
+      "license": "本项目自训（MIT）",
+      "origin": "tools/train/train_seg_models.py（合成工业场景）"
     }
   ],
-  "updated": "2026-12-29 18:29:31"
+  "updated": "2026-12-29 20:35:00"
 }

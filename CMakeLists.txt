@@ -211,11 +211,22 @@ if(PCDV_BUILD_ALGO_DLLS)
                 $<TARGET_FILE:pcdv_defect>
                 $<TARGET_FILE:pcdv_measure>
                 "${PCDV_OUTPUT_DIR}/bin/plugins/"
-        # 模型仓库整目录同步（manifest + 轻量 onnx，约 1.6MB，copy_directory 足够便宜）
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${PCDV_MODEL_DIR}" "${PCDV_OUTPUT_DIR}/models"
         DEPENDS pcdv_denoise pcdv_register pcdv_defect pcdv_measure
-        COMMENT "铺运行期布局：out/bin/plugins + out/models")
+        COMMENT "铺运行期布局：out/bin/plugins")
+    # 模型仓库：Windows 用目录联接（out/models → models/），避免每次构建把上百 MB 权重
+    # （含 SOTA ONNX）再复制一份占满磁盘；其他平台仍整目录复制。
+    if(WIN32)
+        file(TO_NATIVE_PATH "${PCDV_OUTPUT_DIR}/models" _pcdv_models_dst)
+        file(TO_NATIVE_PATH "${PCDV_MODEL_DIR}" _pcdv_models_src)
+        add_custom_command(TARGET pcdv_runtime_layout POST_BUILD
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Test-Path -LiteralPath '${_pcdv_models_dst}')) { New-Item -ItemType Junction -Path '${_pcdv_models_dst}' -Target '${_pcdv_models_src}' | Out-Null }"
+            COMMENT "铺运行期布局：out/models 目录联接 → ${PCDV_MODEL_DIR}")
+    else()
+        add_custom_command(TARGET pcdv_runtime_layout POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${PCDV_MODEL_DIR}" "${PCDV_OUTPUT_DIR}/models"
+            COMMENT "铺运行期布局：out/models")
+    endif()
 endif()
 
 # ============================== 安装布局 ==============================

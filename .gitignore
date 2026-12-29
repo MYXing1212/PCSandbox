@@ -33,3 +33,10 @@ models/**/*.engine
 !models/defect.pointnet2-seg/1.0.0/model.onnx
 !models/measure.feature-extract/1.0.0/model.onnx
 !models/segmentation/*.onnx
+
+# 分割页签开源 SOTA 权重：小权重入库，大权重（MobileSAM/SAM 2.1）由 tools/fetch/fetch_seg_sota.py 拉取
+models/segmentation/sota/mobilesam/
+models/segmentation/sota/sam2_tiny/
+!models/segmentation/sota/slimsam/*.onnx
+!models/segmentation/sota/dinov3_s16/model_quantized.onnx
+!models/segmentation/sota/dinov3_s16/model_quantized.onnx_data

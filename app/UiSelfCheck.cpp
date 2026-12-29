@@ -945,15 +945,28 @@ QString runUiSelfCheck(QWidget* window) {
                                   runner.available("saliency_net") && runner.available("boundary_refiner");
             const bool aligned = canvas->isVisible() && canvas->geometry() == views->rect() &&
                                  hitTest(window, canvas);
-            structOk = found == keys.size() && enabled == keys.size() && modelCombo && modelCombo->count() >= 7 &&
-                       assistCombo && assistCombo->count() == 6 && dlModels == 6 && modelsOk &&
+            // 开源 SOTA 模型条目（SAM 家族 / DINOv3）必须出现在下拉里并带来源/许可提示
+            bool sotaItems = false;
+            if (modelCombo) {
+                const int iSlim = modelCombo->findData(QStringLiteral("slimsam"));
+                const int iDino = modelCombo->findData(QStringLiteral("dinov3_proto"));
+                const int iSam2 = modelCombo->findData(QStringLiteral("sam2_tiny"));
+                const int iMob = modelCombo->findData(QStringLiteral("mobilesam"));
+                sotaItems = iSlim > 0 && iDino > 0 && iSam2 > 0 && iMob > 0 &&
+                            modelCombo->itemText(iSlim).contains(QStringLiteral("SlimSAM")) &&
+                            modelCombo->itemText(iDino).contains(QStringLiteral("DINOv3")) &&
+                            modelCombo->itemData(iSlim, Qt::ToolTipRole).toString().contains(QStringLiteral("许可")) &&
+                            modelCombo->itemData(iDino, Qt::ToolTipRole).toString().contains(QStringLiteral("来源"));
+            }
+            structOk = found == keys.size() && enabled == keys.size() && modelCombo && modelCombo->count() >= 11 &&
+                       assistCombo && assistCombo->count() == 6 && dlModels == 6 && modelsOk && sotaItems &&
                        defModel == QStringLiteral("prompt_aspp") && aligned &&
                        window->width() == winW0 && window->height() == winH0;
-            structDetail = QStringLiteral("动作=%1/%2 模型项=%3 辅助项=%4 DL就绪=%5 默认=%6 画布对齐=%7 窗口=%8x%9")
+            structDetail = QStringLiteral("动作=%1/%2 模型项=%3 辅助项=%4 DL就绪=%5 默认=%6 画布对齐=%7 窗口=%8x%9 SOTA=%10")
                                .arg(found).arg(enabled).arg(dlModels)
                                .arg(assistCombo ? assistCombo->count() : -1)
                                .arg(modelsOk ? 1 : 0).arg(defModel).arg(aligned ? 1 : 0)
-                               .arg(window->width()).arg(window->height());
+                               .arg(window->width()).arg(window->height()).arg(sotaItems ? 1 : 0);
 
             // 工具联动：矩形 → 画布工具=Rect 且动作互斥；恢复点提示
             if (QAction* rectAct = actionByKey(window, "seg.tool.rect")) {
@@ -1138,6 +1151,45 @@ QString runUiSelfCheck(QWidget* window) {
             classicOk = countOk && restored;
         }
         record(classicOk, QStringLiteral("智能分割 传统模型切换（分水岭+分水岭修边）与页签还原"));
+
+        // E. 开源 SOTA 模型实跑：SlimSAM 点提示 / DINOv3-Proto 点提示 + 图割融合（当前图像为 parts_rgb.png）
+        bool sotaOk = false;
+        QString sotaDetail;
+        if (seg && canvas && panel) {
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("slimsam"));
+            seg->selectAssist(QStringLiteral("none"));
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+            seg->addPointPrompt(QPointF(142, 141), true);
+            const bool slimDone = waitUntil([&] {
+                return seg->result().ok && seg->result().engine == "dl:slimsam";
+            }, 20000);
+            const pcdv::seg::SegResult slimRes = seg->result();
+            const bool slimOk = slimDone && slimRes.dlUsed && slimRes.instanceCount() >= 1 &&
+                                slimRes.primary() && slimRes.primary()->area > 2000 &&
+                                slimRes.primary()->area < 14000;
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("dinov3_proto"));
+            seg->selectAssist(QStringLiteral("graphcut"));
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+            seg->addPointPrompt(QPointF(142, 141), true);
+            const bool dinoDone = waitUntil([&] {
+                return seg->result().ok && seg->result().engine == "dl:dinov3_proto";
+            }, 20000);
+            const pcdv::seg::SegResult dinoRes = seg->result();
+            const bool dinoOk = dinoDone && dinoRes.dlUsed && dinoRes.primary() &&
+                                dinoRes.primary()->area > 2000 && dinoRes.primary()->area < 14000;
+            sotaOk = slimOk && dinoOk;
+            sotaDetail = QStringLiteral("SlimSAM=%1(%2px) DINOv3=%3(%4px)")
+                             .arg(slimOk ? 1 : 0)
+                             .arg(slimRes.primary() ? slimRes.primary()->area : -1)
+                             .arg(dinoOk ? 1 : 0)
+                             .arg(dinoRes.primary() ? dinoRes.primary()->area : -1);
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("prompt_aspp"));
+            seg->selectAssist(QStringLiteral("graphcut"));
+        }
+        record(sotaOk, QStringLiteral("智能分割 开源 SOTA 模型（SlimSAM 点提示 / DINOv3-Proto+图割） %1").arg(sotaDetail));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

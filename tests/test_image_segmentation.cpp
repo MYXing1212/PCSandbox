@@ -533,10 +533,17 @@ TEST(SegDlModels, RegistryAndPromptUnet) {
     setModelDirForTest();
     auto& runner = SegOnnxRunner::instance();
     const auto models = runner.models();
-    ASSERT_EQ(models.size(), 4u);
-    for (const auto& m : models) {
-        EXPECT_TRUE(m.fileExists) << m.id << " 缺失: " << m.path;
-        EXPECT_TRUE(runner.available(m.id)) << m.id;
+    // 注册表 = 4 个自训模型 + 4 个开源 SOTA 模型（v1.8 起）；这里校验 4 个自训权重与运行时就绪
+    ASSERT_GE(models.size(), 4u);
+    for (const char* id : {"prompt_unet", "prompt_aspp", "saliency_net", "boundary_refiner"}) {
+        bool found = false;
+        for (const auto& m : models) {
+            if (m.id != id) continue;
+            found = true;
+            EXPECT_TRUE(m.fileExists) << m.id << " 缺失: " << m.path;
+        }
+        EXPECT_TRUE(found) << "注册表缺少 " << id;
+        EXPECT_TRUE(runner.available(id)) << id;
     }
     Truth truth(480, 320);
     ImageFrame f = makeDiscScene(&truth);
@@ -838,4 +845,229 @@ TEST(SegmentationExport, WritesMaskOverlayAndJson) {
     SegResult empty;
     EXPECT_FALSE(writeMaskPng(empty, 0, (dir / "bad.png").string(), err2));
     EXPECT_FALSE(err2.empty());
+}
+
+
+// ---------------- 开源 SOTA 分割模型（SlimSAM / MobileSAM / SAM 2.1 / DINOv3-Proto） ----------------
+
+namespace {
+bool sotaReady(const char* id) {
+    std::string why;
+    const bool ok = SegOnnxRunner::instance().available(id, &why);
+    if (!ok) std::printf("[sota] %s 未就绪，跳过：%s\n", id, why.c_str());
+    return ok;
+}
+}  // namespace
+
+TEST(SegSotaModels, RegistryAndAvailability) {
+    setModelDirForTest();
+    auto& runner = SegOnnxRunner::instance();
+    const auto models = runner.models();
+    ASSERT_GE(models.size(), 8u);
+    const auto findEntry = [&](const char* id) -> const SegModelEntry* {
+        for (const auto& e : models)
+            if (e.id == id) return &e;
+        return nullptr;
+    };
+    const SegModelEntry* slim = findEntry("slimsam");
+    ASSERT_NE(slim, nullptr);
+    EXPECT_EQ(slim->kind, "sam1");
+    EXPECT_EQ(slim->prep, "slimsam");
+    EXPECT_FALSE(slim->decoderFile.empty());
+    EXPECT_FALSE(slim->license.empty());
+    EXPECT_FALSE(slim->origin.empty());
+    const SegModelEntry* mob = findEntry("mobilesam");
+    ASSERT_NE(mob, nullptr);
+    EXPECT_EQ(mob->prep, "mobilesam");
+    const SegModelEntry* s2 = findEntry("sam2_tiny");
+    ASSERT_NE(s2, nullptr);
+    EXPECT_EQ(s2->kind, "sam2");
+    const SegModelEntry* dino = findEntry("dinov3_proto");
+    ASSERT_NE(dino, nullptr);
+    EXPECT_EQ(dino->kind, "dino_proto");
+    EXPECT_EQ(dino->inputSize, 336);
+    // 入库的两个小权重（SlimSAM / DINOv3）必须可就绪；大权重仅提示不失败
+    std::string why;
+    EXPECT_TRUE(runner.filesReady("slimsam", &why)) << why;
+    EXPECT_TRUE(runner.filesReady("dinov3_proto", &why)) << why;
+    // 旧模型仍按注册表顺序在前
+    EXPECT_EQ(models[0].id, "prompt_unet");
+    EXPECT_EQ(models[1].id, "prompt_aspp");
+    EXPECT_EQ(models[2].id, "saliency_net");
+}
+
+TEST(SegSotaModels, SlimSamPointAndRegion) {
+    setModelDirForTest();
+    if (!sotaReady("slimsam")) GTEST_SKIP();
+    auto& runner = SegOnnxRunner::instance();
+    Truth truth(480, 320);
+    ImageFrame f = makeDiscScene(&truth);
+    // 单点提示
+    {
+        PromptSet ps;
+        ps.points.push_back({90.0f, 90.0f, true});
+        SegOptions o;
+        o.model = SegMainModel::SlimSam;
+        o.assist = SegAssist::None;
+        o.findSimilar = true;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        EXPECT_TRUE(r.dlUsed);
+        EXPECT_EQ(r.engine, "dl:slimsam");
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] slimsam point IoU=%.3f instances=%zu elapsed=%dms\n", v, r.instances.size(), r.elapsedMs);
+        EXPECT_GT(v, 0.80);
+        EXPECT_GE(r.instances.size(), 2u);
+    }
+    // 同一图像换提示（嵌入缓存路径）：矩形提示框选绿色矩形
+    {
+        PromptSet ps;
+        ps.region.kind = RegionKind::Rect;
+        ps.region.x = 300.0f; ps.region.y = 210.0f; ps.region.w = 92.0f; ps.region.h = 58.0f;
+        SegOptions o;
+        o.model = SegMainModel::SlimSam;
+        o.assist = SegAssist::None;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        Truth rect(480, 320);
+        rect.rect(300, 210, 392, 268);
+        const double v = iou(to255(r.primaryMask()), truthFull(rect));
+        std::printf("[sota] slimsam rect IoU=%.3f area=%d elapsed=%dms\n", v, r.instances.empty() ? -1 : r.instances[0].area,
+                    r.elapsedMs);
+        EXPECT_GT(v, 0.70);
+    }
+}
+
+TEST(SegSotaModels, MobileSamPoint) {
+    setModelDirForTest();
+    if (!sotaReady("mobilesam")) GTEST_SKIP();
+    auto& runner = SegOnnxRunner::instance();
+    Truth truth(480, 320);
+    ImageFrame f = makeDiscScene(&truth);
+    PromptSet ps;
+    ps.points.push_back({90.0f, 90.0f, true});
+    SegOptions o;
+    o.model = SegMainModel::MobileSam;
+    o.assist = SegAssist::None;
+    o.findSimilar = true;
+    SegResult r = segmentImage(f, ps, o, &runner);
+    ASSERT_TRUE(r.ok) << r.error;
+    EXPECT_TRUE(r.dlUsed);
+    EXPECT_EQ(r.engine, "dl:mobilesam");
+    const double v = iou(to255(r.primaryMask()), truthFull(truth));
+    std::printf("[sota] mobilesam point IoU=%.3f instances=%zu elapsed=%dms\n", v, r.instances.size(), r.elapsedMs);
+    EXPECT_GT(v, 0.80);
+    EXPECT_GE(r.instances.size(), 2u);
+}
+
+TEST(SegSotaModels, Sam2PointAndRegion) {
+    setModelDirForTest();
+    if (!sotaReady("sam2_tiny")) GTEST_SKIP();
+    auto& runner = SegOnnxRunner::instance();
+    Truth truth(480, 320);
+    ImageFrame f = makeDiscScene(&truth);
+    {
+        PromptSet ps;
+        ps.points.push_back({90.0f, 90.0f, true});
+        SegOptions o;
+        o.model = SegMainModel::Sam2Tiny;
+        o.assist = SegAssist::None;
+        o.findSimilar = true;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        EXPECT_TRUE(r.dlUsed);
+        EXPECT_EQ(r.engine, "dl:sam2_tiny");
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] sam2 point IoU=%.3f instances=%zu elapsed=%dms\n", v, r.instances.size(), r.elapsedMs);
+        EXPECT_GT(v, 0.80);
+        EXPECT_GE(r.instances.size(), 2u);
+    }
+    // 矩形提示（走 input_boxes + 内点）
+    {
+        PromptSet ps;
+        ps.region.kind = RegionKind::Rect;
+        ps.region.x = 300.0f; ps.region.y = 210.0f; ps.region.w = 92.0f; ps.region.h = 58.0f;
+        SegOptions o;
+        o.model = SegMainModel::Sam2Tiny;
+        o.assist = SegAssist::None;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        Truth rect(480, 320);
+        rect.rect(300, 210, 392, 268);
+        const double v = iou(to255(r.primaryMask()), truthFull(rect));
+        std::printf("[sota] sam2 rect IoU=%.3f elapsed=%dms area=%d\n", v, r.elapsedMs,
+                    r.instances.empty() ? -1 : r.instances[0].area);
+        EXPECT_GT(v, 0.75);
+    }
+}
+
+TEST(SegSotaModels, DinoV3ProtoPointAndRegion) {
+    setModelDirForTest();
+    if (!sotaReady("dinov3_proto")) GTEST_SKIP();
+    auto& runner = SegOnnxRunner::instance();
+    Truth truth(480, 320);
+    ImageFrame f = makeDiscScene(&truth);
+    {
+        PromptSet ps;
+        ps.points.push_back({90.0f, 90.0f, true});
+        SegOptions o;
+        o.model = SegMainModel::DinoV3Proto;
+        o.assist = SegAssist::GraphCut;
+        o.findSimilar = true;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        EXPECT_TRUE(r.dlUsed);
+        EXPECT_EQ(r.engine, "dl:dinov3_proto");
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] dinov3 point+graphcut IoU=%.3f instances=%zu elapsed=%dms\n", v, r.instances.size(),
+                    r.elapsedMs);
+        EXPECT_GT(v, 0.70);
+        EXPECT_GE(r.instances.size(), 2u);
+    }
+    // 无提示：DINOv3-Proto 应明确报错（非自动分割模型）
+    {
+        PromptSet ps;
+        SegOptions o;
+        o.model = SegMainModel::DinoV3Proto;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        EXPECT_FALSE(r.ok);
+        EXPECT_NE(r.error.find("提示"), std::string::npos);
+    }
+    // 正点 + 负点：负点落在蓝圆盘，不应把蓝圆盘并进主目标
+    {
+        PromptSet ps;
+        ps.points.push_back({90.0f, 90.0f, true});
+        ps.points.push_back({110.0f, 230.0f, false});
+        SegOptions o;
+        o.model = SegMainModel::DinoV3Proto;
+        o.assist = SegAssist::GraphCut;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] dinov3 point+neg IoU=%.3f elapsed=%dms\n", v, r.elapsedMs);
+        EXPECT_GT(v, 0.70);
+        // 蓝圆盘中心不应在主目标掩膜内
+        const auto& mask = r.labelMap;
+        EXPECT_EQ(static_cast<int>(mask[230 * 480 + 110]), 0) << "负点所在蓝圆盘被并入主目标";
+    }
+    // 区域提示（矩形框 S 绿色矩形）
+    {
+        PromptSet ps;
+        ps.region.kind = RegionKind::Rect;
+        ps.region.x = 300.0f; ps.region.y = 210.0f; ps.region.w = 92.0f; ps.region.h = 58.0f;
+        SegOptions o;
+        o.model = SegMainModel::DinoV3Proto;
+        o.assist = SegAssist::GraphCut;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        Truth rect(480, 320);
+        rect.rect(300, 210, 392, 268);
+        const double v = iou(to255(r.primaryMask()), truthFull(rect));
+        std::printf("[sota] dinov3 rect+graphcut IoU=%.3f elapsed=%dms\n", v, r.elapsedMs);
+        EXPECT_GT(v, 0.60);
+    }
 }

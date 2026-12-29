@@ -1115,6 +1115,10 @@ std::string mainModelId(SegMainModel m) {
         case SegMainModel::ClassicGraphCut: return "classic_graphcut";
         case SegMainModel::ClassicRegionGrow: return "classic_regiongrow";
         case SegMainModel::ClassicWatershed: return "classic_watershed";
+        case SegMainModel::SlimSam: return "slimsam";
+        case SegMainModel::MobileSam: return "mobilesam";
+        case SegMainModel::Sam2Tiny: return "sam2_tiny";
+        case SegMainModel::DinoV3Proto: return "dinov3_proto";
     }
     return "classic_graphcut";
 }
@@ -1127,6 +1131,10 @@ std::string mainModelName(SegMainModel m) {
         case SegMainModel::ClassicGraphCut: return "图割 GraphCut";
         case SegMainModel::ClassicRegionGrow: return "区域生长 RegionGrow";
         case SegMainModel::ClassicWatershed: return "分水岭 Watershed";
+        case SegMainModel::SlimSam: return "SlimSAM";
+        case SegMainModel::MobileSam: return "MobileSAM";
+        case SegMainModel::Sam2Tiny: return "SAM 2.1 Tiny";
+        case SegMainModel::DinoV3Proto: return "DINOv3-Proto";
     }
     return "图割 GraphCut";
 }
@@ -1185,7 +1193,7 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
     opt.maxInstances = std::clamp(opt.maxInstances, 1, 32);
     opt.maxWorkingDim = std::clamp(opt.maxWorkingDim, 128, 1024);
     opt.iterations = std::clamp(opt.iterations, 1, 3);
-    if (static_cast<int>(opt.model) < 0 || static_cast<int>(opt.model) > 5)
+    if (static_cast<int>(opt.model) < 0 || static_cast<int>(opt.model) > 9)
         opt.model = SegMainModel::ClassicGraphCut;
     if (static_cast<int>(opt.assist) < 0 || static_cast<int>(opt.assist) > 5)
         opt.assist = SegAssist::GuidedFilter;

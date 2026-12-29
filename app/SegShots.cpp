@@ -7,6 +7,7 @@
 #include "SegCanvasWidget.h"
 #include "SegmentationPageController.h"
 #include "SegmentationPanel.h"
+#include "../inference/SegOnnxRunner.h"
 #include "ToastHost.h"
 
 #include <QAction>
@@ -211,6 +212,53 @@ public:
         grab(QStringLiteral("14_seg_zoom.png"));
         m_canvas->fitToWindow();
         pump(150);
+
+        // 15 开源 SOTA：SlimSAM（SAM 蒸馏，8bit）点提示铜垫圈
+        if (!m_controller->importImageFile(QStringLiteral("samples/seg/panel_rgb.png")))
+            return fail(QStringLiteral("导入 panel_rgb.png 失败"));
+        pump(250);
+        m_controller->clearPrompts();
+        m_controller->selectModel(QStringLiteral("slimsam"));
+        m_controller->selectAssist(QStringLiteral("guided"));
+        pump(200);
+        m_controller->setTool(SegTool::Point);
+        clickImage(QPointF(282, 441));
+        if (!waitFor([&] { return m_controller->result().ok; }, 20000))
+            return fail(QStringLiteral("SlimSAM 分割失败：%1").arg(QString::fromStdString(m_controller->result().error)));
+        pump(550);
+        logResult(QStringLiteral("slimsam_point"));
+        grab(QStringLiteral("15_seg_slimsam.png"));
+
+        // 16 DINOv3-Proto（ViT-S/16 补丁特征原型匹配）+ 图割融合精修
+        m_controller->clearPrompts();
+        m_controller->selectModel(QStringLiteral("dinov3_proto"));
+        m_controller->selectAssist(QStringLiteral("graphcut"));
+        pump(200);
+        clickImage(QPointF(282, 441));
+        if (!waitFor([&] { return m_controller->result().ok; }, 20000))
+            return fail(QStringLiteral("DINOv3-Proto 分割失败：%1").arg(QString::fromStdString(m_controller->result().error)));
+        pump(550);
+        logResult(QStringLiteral("dinov3_proto"));
+        grab(QStringLiteral("16_seg_dinov3_proto.png"));
+
+        // 17 SAM 2.1 Hiera-Tiny（点 + 框原生提示；权重未拉取时跳过）
+        std::string why;
+        if (pcdv::seg::SegOnnxRunner::instance().available("sam2_tiny", &why)) {
+            m_controller->clearPrompts();
+            m_controller->selectModel(QStringLiteral("sam2_tiny"));
+            m_controller->selectAssist(QStringLiteral("none"));
+            pump(200);
+            clickImage(QPointF(282, 441));
+            if (!waitFor([&] { return m_controller->result().ok; }, 30000))
+                return fail(QStringLiteral("SAM 2.1 分割失败：%1").arg(QString::fromStdString(m_controller->result().error)));
+            pump(550);
+            logResult(QStringLiteral("sam2_point"));
+            grab(QStringLiteral("17_seg_sam2.png"));
+        } else {
+            m_out << "SKIP 17_seg_sam2.png (" << QString::fromStdString(why) << ")\n";
+        }
+        m_controller->selectModel(QStringLiteral("prompt_aspp"));
+        m_controller->selectAssist(QStringLiteral("graphcut"));
 
         m_out << "SEGSHOTS DONE " << m_saved << "/" << m_total << "\n";
         return m_saved == m_total ? 0 : 1;

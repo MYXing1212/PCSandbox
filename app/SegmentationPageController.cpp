@@ -40,6 +40,10 @@ pcdv::seg::SegMainModel modelFromIdStr(const QString& id) {
     if (id == QLatin1String("classic_regiongrow")) return pcdv::seg::SegMainModel::ClassicRegionGrow;
     if (id == QLatin1String("classic_watershed")) return pcdv::seg::SegMainModel::ClassicWatershed;
     if (id == QLatin1String("classic_graphcut")) return pcdv::seg::SegMainModel::ClassicGraphCut;
+    if (id == QLatin1String("slimsam")) return pcdv::seg::SegMainModel::SlimSam;
+    if (id == QLatin1String("mobilesam")) return pcdv::seg::SegMainModel::MobileSam;
+    if (id == QLatin1String("sam2_tiny")) return pcdv::seg::SegMainModel::Sam2Tiny;
+    if (id == QLatin1String("dinov3_proto")) return pcdv::seg::SegMainModel::DinoV3Proto;
     return pcdv::seg::SegMainModel::ClassicGraphCut;
 }
 
@@ -155,12 +159,6 @@ void SegmentationPageController::populateCombos() {
         auto* model = qobject_cast<QStandardItemModel*>(modelCombo->model());
         auto& runner = pcdv::seg::SegOnnxRunner::instance();
         const auto entries = runner.models();
-        struct DlItem { const char* id; const char* label; };
-        const DlItem dls[] = {
-            {"prompt_unet", "PromptUNet · U-Net"},
-            {"prompt_aspp", "PromptASPP · 多尺度"},
-            {"saliency_net", "SaliencyNet · 显著性"},
-        };
         const auto addItem = [&](const QString& text, const QString& id, const QString& tip, bool enabled) {
             modelCombo->addItem(text, id);
             const int row = modelCombo->count() - 1;
@@ -169,24 +167,28 @@ void SegmentationPageController::populateCombos() {
                 if (model && model->item(row)) model->item(row)->setEnabled(false);
             }
         };
-        for (const auto& d : dls) {
-            QString label = QString::fromUtf8(d.label);
-            QString tip;
-            bool ok = false;
+        // 按注册表顺序列出：自训 DL（prompt/saliency）→ 开源 SOTA（SAM 家族 / DINOv3）→ 传统
+        const auto addDlGroup = [&](bool sota) {
             for (const auto& e : entries) {
-                if (e.id == d.id) {
-                    tip = QString::fromStdString(e.description);
-                    break;
+                if (e.kind == "refiner") continue;
+                const bool isSota = e.kind == "sam1" || e.kind == "sam2" || e.kind == "dino_proto";
+                if (isSota != sota) continue;
+                QString label = QString::fromStdString(e.displayName);
+                QString tip = QString::fromStdString(e.description);
+                if (!e.origin.empty()) tip += QStringLiteral("\n来源：") + QString::fromStdString(e.origin);
+                if (!e.license.empty()) tip += QStringLiteral("\n许可：") + QString::fromStdString(e.license);
+                std::string why;
+                const bool ok = runner.filesReady(e.id, &why);
+                if (!ok) {
+                    label += QStringLiteral("（未就绪）");
+                    tip = QStringLiteral("模型不可用：") + QString::fromStdString(why) + QStringLiteral("\n") + tip;
                 }
+                addItem(label, QString::fromStdString(e.id), tip, ok);
             }
-            std::string why;
-            ok = runner.available(d.id, &why);
-            if (!ok) {
-                label += QStringLiteral("（未就绪）");
-                tip = QStringLiteral("模型不可用：") + QString::fromStdString(why);
-            }
-            addItem(label, QString::fromLatin1(d.id), tip, ok);
-        }
+        };
+        addDlGroup(false);
+        modelCombo->insertSeparator(modelCombo->count());
+        addDlGroup(true);
         modelCombo->insertSeparator(modelCombo->count());
         addItem(QStringLiteral("图割 GraphCut（传统）"), QStringLiteral("classic_graphcut"),
                 QStringLiteral("Lab+深度直方图数据项 + 对比度敏感平滑项的图割（GrabCut 式），种子来自点/区域提示"), true);
@@ -454,6 +456,8 @@ void SegmentationPageController::updatePromptPanel() {
     QString info = QStringLiteral("工具：%1").arg(toolTxt);
     if (model == pcdv::seg::SegMainModel::SaliencyNet)
         info += QStringLiteral(" · SaliencyNet 可无提示自动分割（点击目标可指定主目标）");
+    else if (model == pcdv::seg::SegMainModel::DinoV3Proto)
+        info += QStringLiteral(" · DINOv3-Proto 需点/区域提示（建议配「图割融合」）");
     const int pos = m_prompts.positiveCount(), neg = m_prompts.negativeCount();
     if (m_prompts.region.kind != pcdv::seg::RegionKind::None) {
         info += QStringLiteral("\n提示：");
