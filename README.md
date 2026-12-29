@@ -73,15 +73,16 @@ CloudSentry 把这条链路固定成一台实验台，用四个"同一个"消除
 
 | 类别 | 可选项 |
 | --- | --- |
-| 主模型（下拉可切换） | **自训 ONNX**：`PromptUNet`（U-Net 交互分割）、`PromptASPP`（多尺度空洞卷积，**默认**）、`SaliencyNet`（无提示显著性，无提示也可自动分割）；**开源 SOTA（v1.8）**：`SlimSAM`（SAM 蒸馏 8bit，13 MB，入库）、`DINOv3-Proto`（DINOv3 ViT-S/16 补丁特征 + 正负原型匹配，免训练，22 MB，入库）、`MobileSAM`、`SAM 2.1 Hiera-Tiny`（uint8，原生框提示，大权重由 `tools/fetch/fetch_seg_sota.py` 拉取）；传统：`图割 GraphCut`、`区域生长 RegionGrow`、`分水岭 Watershed`。下拉按「自训 / 开源 SOTA / 传统」分组并带来源+许可 tooltip，权重缺失显示「（未就绪）」 |
+| 主模型（下拉可切换） | **自训 ONNX**：`PromptUNet`（U-Net 交互分割）、`PromptASPP`（多尺度空洞卷积，**默认**）、`SaliencyNet`（无提示显著性，无提示也可自动分割）；**开源 SOTA（v1.8）**：`SlimSAM`（SAM 蒸馏 8bit，13 MB，入库）、`DINOv3-Proto`（DINOv3 ViT-S/16 补丁特征 + 正负原型匹配，免训练，22 MB，入库）、`PicoSAM3`（1.37M 纯 CNN，仅框提示 ROI，5.5 MB，入库，单框 ~4 ms）、`MobileSAM`、`SAM 2.1 Hiera-Tiny`（uint8，原生框提示，大权重由 `tools/fetch/fetch_seg_sota.py` 拉取）；传统：`图割 GraphCut`、`区域生长 RegionGrow`、`分水岭 Watershed`。下拉按「自训 / 开源 SOTA / 传统」分组并带来源+许可 tooltip，权重缺失显示「（未就绪）」 |
 | 传统辅助（后处理，可组合任意主模型） | `无后处理` / `引导滤波细化` / `区域生长精修` / `分水岭修边` / `图割融合`（DL 概率作为图割一元先验）/ `DeepRefine 细化`（ONNX 边界细化网络） |
 | 相似物体 | 颜色 512 维直方图 BC + 深度直方图 BC + 形状相似度综合打分；`相似阈值`（0.50–0.98）、`深度权重`（深度+RGB 用于区分同色不同深物体）、`最小面积比` 可调；负点所在区域不参与匹配 |
 | 交互与显示 | 2D 画布覆盖 3D 视口；滚轮以光标缩放 / 中键平移 / 双击适应；实例色叠加 + 徽标（`1 主`/`2`…）、选中行高亮其余压暗、逐实例勾选显隐；显示通道：原图 / 深度伪彩（Viridis）/ 深度灰度；HUD 与悬停像素 RGB/深度读数 |
 | 导出 | `out/exports/seg_<时间戳>/`：`mask_primary.png`、`mask_labels.png`、`overlay.png`、`result.json`；另有单文件导出主目标掩膜（多实例附标签图）与叠加图 |
 
 ```bash
-python tools/fetch/fetch_seg_sota.py --verify   # 校验 10 个 SOTA 权重 sha256（入库 2 个 + 按需拉取 2 个）
+python tools/fetch/fetch_seg_sota.py --verify   # 校验 10 个 SOTA 权重 sha256（入库 3 个模型 + 按需拉取 2 个）
 python tools/fetch/fetch_seg_sota.py            # 拉取缺失的 MobileSAM / SAM 2.1 Hiera-Tiny（hf-mirror，失败回退 huggingface）
+python tools/train/export_picosam3_onnx.py --repo <picosam3 源码> --ckpt <LibrePicoSAM3pico.pt> --out models/segmentation/sota/picosam3/picosam3_96.onnx  # 复现 PicoSAM3 ONNX
 ```
 
 算法、自训 4 模型训练/指标、**开源 SOTA 模型接入（SAM 3/3.1、DINOv3、SAM 2.1、SlimSAM、MobileSAM、EfficientSAM3、PicoSAM3、HQ-SAM 等调研与选型，v1.8）**、传统方法、相似目标评分公式、导出 schema、UIUX 规范与 **10 轮开发-审计-修改记录** 详见 [`docs/segmentation.md`](docs/segmentation.md)（v1.8 见 §6.4 与 §13）。
@@ -198,11 +199,11 @@ out\bin\pcdv.exe --uitest                                  :: 进程内 UI 自�
 out\bin\pcdv.exe --uitest --open=samples\cube_rgb.asc      :: 带数据（45 项）
 out\bin\pcdv.exe --docshots=docs\assets\screenshots        :: 采集 HTML 文档使用的 22 张 UI 截图（含特征列表 / 特征高亮 / 逆向建模 / AI 助手与审批条）
 out\bin\pcdv.exe --panelshots=out\panelshots_iter1         :: 逐功能面板巡检 13 张截图（2400×1440）：空态 / 数据树 / 参数 / 指标 / 运行历史 / 命令面板 / 帮助 / Toast / AI / Console
-out\bin\pcdv.exe --segshots=out\segshots_iter1             :: 智能分割页签实机交互巡检 17 张截图（2400×1440）：空态 / 点·矩形·圆·套索 / 选中高亮 / 灰度 / 深度+RGB / 多模型切换 / 导出 / 缩放 / SlimSAM·DINOv3-Proto·SAM 2.1
+out\bin\pcdv.exe --segshots=out\segshots_iter1             :: 智能分割页签实机交互巡检 18 张截图（2400×1440）：空态 / 点·矩形·圆·套索 / 选中高亮 / 灰度 / 深度+RGB / 多模型切换 / 导出 / 缩放 / SlimSAM·DINOv3-Proto·SAM 2.1·PicoSAM3
 out\bin\pcdv.exe --ai-context                              :: 导出 out\ai\context.json（实时工作区快照）后退出
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件（92 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟/图像分割 19 项含 SOTA 5 项）
+out\bin\pcdv_tests.exe                                     :: gtest 套件（93 项：ABI/20 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟/图像分割 20 项含 SOTA 6 项）
 ```
 
 `--uitest` 输出形如 `RESULT 44 PASS 0 FAIL`（空场景）/ `RESULT 45 PASS 0 FAIL`（带点云），退出码 0 表示全过。
@@ -336,7 +337,7 @@ tools/        依赖拉取脚本、fetch 开源权重拉取（fetch_seg_sota.py�
 | `docs/SPEC.md` | 规格契约：MVP 范围、接口锁定、验收标准（EARS） |
 | `docs/UIUX.md` | 设计系统、交互表、页面布局（含迭代 5 特征列表 / 特征高亮规范） |
 | `docs/feature-extraction.md` | **点云特征自动识别抽取与逆向建模**：经典+DL 混合算法、融合公式、OCCT/STEP 流程、参数与指标 schema、UI 设计、≥10 个开源仓库与 SOTA 文献调研、五轮迭代验收记录 |
-| `docs/segmentation.md` | **智能分割工作台（v1.8）**：RGB/灰度/深度+RGB 导入、点/矩形/圆/套索提示、4 个自训 ONNX（PromptUNet/PromptASPP/SaliencyNet/DeepRefine）+ 4 个开源 SOTA（SlimSAM/MobileSAM/SAM 2.1/DINOv3-Proto）+ 传统图割/区域生长/分水岭 + 辅助组合、相似目标评分、导出 schema、UIUX、测试证据；§13 含 SAM 3/3.1、DINOv3、SAM 2.1、EfficientSAM3、PicoSAM3、HQ-SAM 等调研与 v1.8 10 轮迭代记录 |
+| `docs/segmentation.md` | **智能分割工作台（v1.8）**：RGB/灰度/深度+RGB 导入、点/矩形/圆/套索提示、4 个自训 ONNX（PromptUNet/PromptASPP/SaliencyNet/DeepRefine）+ 5 个开源 SOTA（SlimSAM/MobileSAM/SAM 2.1/DINOv3-Proto/PicoSAM3）+ 传统图割/区域生长/分水岭 + 辅助组合、相似目标评分、导出 schema、UIUX、测试证据；§13 含 SAM 3/3.1、DINOv3、SAM 2.1、EfficientSAM3、PicoSAM3、HQ-SAM 等调研与 v1.8（含 §13.6 PicoSAM3 接入）迭代记录 |
 | `docs/api/ALGO_SDK.md` | 算法 DLL 的 ABI 与调用约定 |
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |
@@ -362,7 +363,7 @@ python tools\docgen\build_docs.py
 - 训练管道、HTML/PDF 报告导出、指标历史库属后续迭代，当前版本不含（测量报告为 JSON）。
 - P0–P2 新增的深度学习算法（`denoise.score-denoise`、`denoise.upsample`、`defect.ptv3-seg`、`defect.anomaly-3d`、`defect.multimodal-seg`、`defect.text-prompt-seg`）尚无随附权重，当前自动回退到确定性经典基线并在日志明示。
 - 随附权重为合成数据训练，见上文"模型"一节；`measure.feature-extract` 的 DL 先验仅用于置信度校准与边界补全，不替代经典几何拟合。
-- 智能分割：4 个自训 ONNX 模型在合成工业场景上训练（PromptUNet 对区域提示偏保守、SaliencyNet 仅作无提示初筛）；实拍/复杂纹理目标可改用开源 SOTA 模型（SlimSAM / MobileSAM / SAM 2.1 Hiera-Tiny / DINOv3-Proto，均走本地 ONNX Runtime，需 `tools/fetch/fetch_seg_sota.py` 拉取其中两个大权重）并微调 `相似阈值/深度权重`；`SegOnnxRunner` 默认 CPU EP（`PCDV_SEG_CUDA=1` 尝试 CUDA EP，失败回退），深度图与 RGB 必须同分辨率；DINOv3 为 Meta 自定义许可；SAM 3/3.1 权重 gated 未内置（详见 `docs/segmentation.md` §12、§13）。
+- 智能分割：4 个自训 ONNX 模型在合成工业场景上训练（PromptUNet 对区域提示偏保守、SaliencyNet 仅作无提示初筛）；实拍/复杂纹理目标可改用开源 SOTA 模型（SlimSAM / MobileSAM / SAM 2.1 Hiera-Tiny / DINOv3-Proto / PicoSAM3，均走本地 ONNX Runtime，SlimSAM / DINOv3-Proto / PicoSAM3 随仓库入库，MobileSAM / SAM 2.1 需 `tools/fetch/fetch_seg_sota.py` 拉取）并微调 `相似阈值/深度权重`；PicoSAM3 仅框提示且 ROI 框远大于目标时易过分割；`SegOnnxRunner` 默认 CPU EP（`PCDV_SEG_CUDA=1` 尝试 CUDA EP，失败回退），深度图与 RGB 必须同分辨率；DINOv3 为 Meta 自定义许可；SAM 3/3.1 权重 gated 未内置（详见 `docs/segmentation.md` §12、§13）。
 - `measure.reverse-model` 的 OCCT 为可选依赖（默认探测 `E:/3rdparty/OpenCascade/occt_vc14-64`，可用 `-DPCDV_OCCT_ROOT=<路径>` 覆盖）；未找到时该算法明确回退报错，其余测量算法不受影响。当前按识别特征生成独立面片/缝合壳，尚未做面-面求交裁剪，法兰类样例的 STEP 通常为未闭合面片 Compound（`shells/solids=0`）。
 - 解析 CAD 文档（`docs/modules/*.html`）由 `tools/docgen/` 生成；本轮迭代 5 的新增设计/调研先落在 `docs/feature-extraction.md` 与 `docs/UIUX.md`，HTML 文档中心待下次统一重生成。
 - 内置 AI 助手（`docs/ai-features.md`）：回归测试用脚本化响应（`PCDV_AI_MOCK_FILE`）与本地 mock HTTP，未用真实外部模型做质量回归；桌面桥依赖 `python`（可用 `PCDV_PYTHON` 指定，缺失时回退本地离线指令）；`get_workspace` 读的是桌面端写出的 `out/ai/context.json`（应用未运行时可能过期）；`ui_capture_view` 抓整窗含侧栏。

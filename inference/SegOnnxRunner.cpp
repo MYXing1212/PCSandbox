@@ -5,6 +5,7 @@
  *   sam1（SlimSAM / MobileSAM：编码器 + 提示编码/掩码解码，一次编码多次点选）
  *   sam2（SAM 2.1 Hiera-Tiny：编码器 3 级 FPN 嵌入 + 点/框提示解码）
  *   dino_proto（DINOv3 ViT-S/16 冻结补丁特征 + 正负原型余弦匹配，免训练）
+ *   pico（PicoSAM3：1.37M 纯 CNN，ROI 框提示 → 96×96 推理 → 双线性回填）
  */
 
 #include "SegOnnxRunner.h"
@@ -1118,6 +1119,210 @@ struct SegOnnxRunner::Impl {
         return true;
     }
 
+    /** PicoSAM3（1.37M 纯 CNN）：ROI 框提示分割。
+     *  上游推理协议（pbonazzi/picosam3 demo_picosam3.py）：
+     *    提示框外扩 10% → 取最大边为边长的正方形（越界裁剪、不整体平移）→ 裁剪 ROI →
+     *    双线性缩放到 96×96（ImageNet 均值/方差）→ 前向 → sigmoid → 双线性回填 ROI。
+     *  提示映射：矩形/圆/套索 → 直接取包围盒；仅正点 → 以点为中心 0.2×短边首框，
+     *    再用首遍掩膜包围盒做第二遍自收敛（见 docs/segmentation.md §6.4）。 */
+    bool predictPico(Loaded& l, const ImageFrame& frame, const PromptSet& ps, int outW, int outH,
+                     std::vector<float>& prob, std::string& err) const {
+        const int S = l.entry.inputSize > 0 ? l.entry.inputSize : 96;
+        const float W = static_cast<float>(frame.width), H = static_cast<float>(frame.height);
+
+        // 1. 提示 → ROI 框（图像像素坐标）
+        float bx0 = 0.0f, by0 = 0.0f, bx1 = 0.0f, by1 = 0.0f;
+        bool haveBox = false;
+        const PromptRegion& r = ps.region;
+        if (r.kind != RegionKind::None && r.valid()) {
+            if (r.kind == RegionKind::Rect) {
+                bx0 = r.x; by0 = r.y; bx1 = r.x + r.w; by1 = r.y + r.h;
+            } else if (r.kind == RegionKind::Circle) {
+                bx0 = r.cx - r.r; by0 = r.cy - r.r; bx1 = r.cx + r.r; by1 = r.cy + r.r;
+            } else if (r.kind == RegionKind::Lasso && r.polygon.size() >= 3) {
+                bx0 = bx1 = r.polygon[0].first;
+                by0 = by1 = r.polygon[0].second;
+                for (const auto& q : r.polygon) {
+                    bx0 = std::min(bx0, q.first); bx1 = std::max(bx1, q.first);
+                    by0 = std::min(by0, q.second); by1 = std::max(by1, q.second);
+                }
+            }
+            haveBox = bx1 - bx0 >= 2.0f && by1 - by0 >= 2.0f;
+        }
+        bool pointDerived = false;
+        if (!haveBox) {
+            float px0 = 1e30f, py0 = 1e30f, px1 = -1e30f, py1 = -1e30f;
+            int nPos = 0;
+            for (const auto& p : ps.points) {
+                if (!p.positive) continue;
+                px0 = std::min(px0, p.x); px1 = std::max(px1, p.x);
+                py0 = std::min(py0, p.y); py1 = std::max(py1, p.y);
+                ++nPos;
+            }
+            if (nPos == 0) {
+                err = "PicoSAM3 仅支持框提示：请用矩形/圆/套索框选目标，或点选前景点（无提示自动分割请用 SaliencyNet）";
+                return false;
+            }
+            if (nPos == 1) {
+                const float side = 0.2f * std::min(W, H);
+                bx0 = px0 - side * 0.5f; bx1 = px0 + side * 0.5f;
+                by0 = py0 - side * 0.5f; by1 = py0 + side * 0.5f;
+            } else {
+                const float pad = 0.2f * std::max(px1 - px0, py1 - py0) + 4.0f;
+                bx0 = px0 - pad; bx1 = px1 + pad;
+                by0 = py0 - pad; by1 = py1 + pad;
+            }
+            pointDerived = true;
+        }
+
+        // 2. 上游 pad_bbox_to_square：外扩 10% → 方形 → 越界裁剪（整型 ROI）
+        const auto roiOf = [&](float ax0, float ay0, float ax1, float ay1, int& x1, int& y1, int& x2, int& y2) {
+            float w = ax1 - ax0, h = ay1 - ay0;
+            if (w < 1.0f || h < 1.0f) return false;
+            const float padW = w * 0.1f, padH = h * 0.1f;
+            ax0 -= padW; ay0 -= padH;
+            w += 2.0f * padW; h += 2.0f * padH;
+            const float size = std::max(w, h);
+            const float cx = ax0 + w * 0.5f, cy = ay0 + h * 0.5f;
+            x1 = static_cast<int>(std::max(0.0f, cx - size * 0.5f));
+            y1 = static_cast<int>(std::max(0.0f, cy - size * 0.5f));
+            x2 = static_cast<int>(std::min(W, cx + size * 0.5f));
+            y2 = static_cast<int>(std::min(H, cy + size * 0.5f));
+            return (x2 - x1) >= 2 && (y2 - y1) >= 2;
+        };
+
+        // 3. 裁剪 ROI（全分辨率）→ 96×96 双线性 + ImageNet 归一化 → 推理 → sigmoid 概率网格
+        const float mean[3] = {0.485f, 0.456f, 0.406f};
+        const float sd[3] = {0.229f, 0.224f, 0.225f};
+        const auto inferRoi = [&](int x1, int y1, int x2, int y2, std::vector<float>& grid,
+                                  std::string& e) -> bool {
+            const int rw = x2 - x1, rh = y2 - y1;
+            std::vector<float> inp(static_cast<size_t>(3) * S * S);
+            const double sx = static_cast<double>(rw) / S, sy = static_cast<double>(rh) / S;
+            for (int oy = 0; oy < S; ++oy) {
+                double fy = y1 + (oy + 0.5) * sy - 0.5;
+                fy = std::clamp(fy, static_cast<double>(y1), static_cast<double>(y2 - 1));
+                const int ry0 = static_cast<int>(std::floor(fy));
+                const int ry1 = std::min(y2 - 1, ry0 + 1);
+                const float ty = static_cast<float>(fy - ry0);
+                for (int ox = 0; ox < S; ++ox) {
+                    double fx = x1 + (ox + 0.5) * sx - 0.5;
+                    fx = std::clamp(fx, static_cast<double>(x1), static_cast<double>(x2 - 1));
+                    const int rx0 = static_cast<int>(std::floor(fx));
+                    const int rx1 = std::min(x2 - 1, rx0 + 1);
+                    const float tx = static_cast<float>(fx - rx0);
+                    for (int c = 0; c < 3; ++c) {
+                        const auto px = [&](int xx, int yy) {
+                            return static_cast<float>(
+                                frame.rgb[(static_cast<size_t>(yy) * frame.width + xx) * 3 + c]);
+                        };
+                        const float top = px(rx0, ry0) + (px(rx1, ry0) - px(rx0, ry0)) * tx;
+                        const float bot = px(rx0, ry1) + (px(rx1, ry1) - px(rx0, ry1)) * tx;
+                        const float v = (top + (bot - top) * ty) / 255.0f;
+                        inp[static_cast<size_t>(c) * S * S + static_cast<size_t>(oy) * S + ox] =
+                            (v - mean[c]) / sd[c];
+                    }
+                }
+            }
+            Ort::MemoryInfo mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+            const int64_t shape[4] = {1, 3, S, S};
+            Ort::Value in = Ort::Value::CreateTensor<float>(mem, inp.data(), inp.size(), shape, 4);
+            const char* inNames[] = {"image"};
+            const char* outNames[] = {"logits"};
+            std::vector<Ort::Value> outs =
+                l.session->Run(Ort::RunOptions{nullptr}, inNames, &in, 1, outNames, 1);
+            if (outs.empty() || !outs[0].IsTensor()) {
+                e = "PicoSAM3 无输出张量";
+                return false;
+            }
+            const size_t count = outs[0].GetTensorTypeAndShapeInfo().GetElementCount();
+            if (count != static_cast<size_t>(S) * S) {
+                e = "PicoSAM3 输出张量尺寸不符（期望 1×1×" + std::to_string(S) + "×" +
+                    std::to_string(S) + "）";
+                return false;
+            }
+            const float* p = outs[0].GetTensorData<float>();
+            grid.resize(count);
+            for (size_t i = 0; i < count; ++i) grid[i] = sigmoidf(p[i]);
+            return true;
+        };
+
+        int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        if (!roiOf(bx0, by0, bx1, by1, x1, y1, x2, y2)) {
+            err = "PicoSAM3 ROI 框过小或无效：请框选更大区域";
+            return false;
+        }
+        std::vector<float> grid;
+        if (!inferRoi(x1, y1, x2, y2, grid, err)) return false;
+
+        // 4. 纯点提示：以首遍掩膜包围盒做第二遍自收敛（框提示直接用首遍结果）
+        if (pointDerived) {
+            int mx0 = x2, my0 = y2, mx1 = x1, my1 = y1;
+            const double gx = static_cast<double>(x2 - x1) / S, gy = static_cast<double>(y2 - y1) / S;
+            const auto areaFrac = [](const std::vector<float>& g) {
+                int n = 0;
+                for (float v : g) n += v > 0.5f ? 1 : 0;
+                return static_cast<double>(n) / static_cast<double>(g.size());
+            };
+            for (int oy = 0; oy < S; ++oy)
+                for (int ox = 0; ox < S; ++ox) {
+                    if (grid[static_cast<size_t>(oy) * S + ox] <= 0.5f) continue;
+                    mx0 = std::min(mx0, x1 + static_cast<int>(ox * gx));
+                    my0 = std::min(my0, y1 + static_cast<int>(oy * gy));
+                    mx1 = std::max(mx1, x1 + static_cast<int>((ox + 1) * gx + 0.5));
+                    my1 = std::max(my1, y1 + static_cast<int>((oy + 1) * gy + 0.5));
+                }
+            if (mx1 - mx0 >= 4 && my1 - my0 >= 4) {
+                int nx1 = 0, ny1 = 0, nx2 = 0, ny2 = 0;
+                const float fx0 = static_cast<float>(mx0), fy0 = static_cast<float>(my0);
+                const float fx1 = static_cast<float>(mx1), fy1 = static_cast<float>(my1);
+                if (roiOf(fx0, fy0, fx1, fy1, nx1, ny1, nx2, ny2) &&
+                    (std::abs(nx1 - x1) > 2 || std::abs(ny1 - y1) > 2 || std::abs(nx2 - x2) > 2 ||
+                     std::abs(ny2 - y2) > 2)) {
+                    std::vector<float> grid2;
+                    std::string e2;
+                    if (inferRoi(nx1, ny1, nx2, ny2, grid2, e2) && areaFrac(grid2) >= 0.25 * areaFrac(grid)) {
+                        x1 = nx1; y1 = ny1; x2 = nx2; y2 = ny2;
+                        grid.swap(grid2);
+                    }
+                }
+            }
+        }
+
+        // 5. 概率回填：ROI 内双线性采样自 S×S 网格，ROI 外为 0（与其它后端一致，全图 outW×outH）
+        prob.assign(static_cast<size_t>(outW) * outH, 0.0f);
+        const double rx = static_cast<double>(frame.width) / outW;
+        const double ry = static_cast<double>(frame.height) / outH;
+        const double gxs = static_cast<double>(S) / (x2 - x1);
+        const double gys = static_cast<double>(S) / (y2 - y1);
+        for (int oy = 0; oy < outH; ++oy) {
+            const double fy = (oy + 0.5) * ry - 0.5;
+            if (fy < y1 || fy >= y2) continue;
+            double v = (fy - y1 + 0.5) * gys - 0.5;
+            v = std::clamp(v, 0.0, static_cast<double>(S - 1));
+            const int vy0 = static_cast<int>(std::floor(v));
+            const int vy1 = std::min(S - 1, vy0 + 1);
+            const float ty = static_cast<float>(v - vy0);
+            for (int ox = 0; ox < outW; ++ox) {
+                const double fx = (ox + 0.5) * rx - 0.5;
+                if (fx < x1 || fx >= x2) continue;
+                double u = (fx - x1 + 0.5) * gxs - 0.5;
+                u = std::clamp(u, 0.0, static_cast<double>(S - 1));
+                const int ux0 = static_cast<int>(std::floor(u));
+                const int ux1 = std::min(S - 1, ux0 + 1);
+                const float tx = static_cast<float>(u - ux0);
+                const float g00 = grid[static_cast<size_t>(vy0) * S + ux0];
+                const float g10 = grid[static_cast<size_t>(vy0) * S + ux1];
+                const float g01 = grid[static_cast<size_t>(vy1) * S + ux0];
+                const float g11 = grid[static_cast<size_t>(vy1) * S + ux1];
+                const float top = g00 + (g10 - g00) * tx;
+                const float bot = g01 + (g11 - g01) * tx;
+                prob[static_cast<size_t>(oy) * outW + ox] = top + (bot - top) * ty;
+            }
+        }
+        return true;
+    }
+
     /** 自训稠密模型（7 通道 / 4 通道）前向。 */
     bool runDense(Loaded& l, const ImageFrame& frame, const PromptSet& prompts, int outW, int outH,
                   std::vector<float>& prob, std::string& err) const {
@@ -1338,6 +1543,11 @@ bool SegOnnxRunner::predict(const std::string& modelId, const ImageFrame& frame,
         }
         if (kind == "dino_proto") {
             const bool ok = m_impl->predictDino(*l, frame, prompts, outW, outH, prob, err);
+            if (!ok) m_impl->lastErr = err;
+            return ok;
+        }
+        if (kind == "pico") {
+            const bool ok = m_impl->predictPico(*l, frame, prompts, outW, outH, prob, err);
             if (!ok) m_impl->lastErr = err;
             return ok;
         }

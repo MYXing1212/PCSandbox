@@ -19,6 +19,9 @@ QT="D:/SoftwareData/Qt6_5_3/6.5.3/msvc2019_64"
 export INCLUDE="$VC/include;$VC/atlmfc/include;$SDK_I/ucrt;$SDK_I/shared;$SDK_I/um;$SDK_I/winrt;$SDK_I/cppwinrt;$QT/include;$QT/include/QtCore;$QT/include/QtGui;$QT/include/QtWidgets;$QT/include/QtOpenGL;$QT/include/QtOpenGLWidgets;E:/Hexagon/ni_ai/3rdparty/SARibbon/include"
 export LIB="$VC/lib/x64;$SDK_L/ucrt/x64;$SDK_L/um/x64;$QT/lib"
 export PATH="$QT/bin:$PATH"
+# pcdv_runtime_layout 在 Windows 上用 powershell 建 out/models junction；
+# Git Bash 默认 PATH 里可能没有 WindowsPowerShell，会导致该工具步骤报「'powershell' 不是内部或外部命令」。
+export PATH="$PATH:/c/Windows/System32/WindowsPowerShell/v1.0"
 
 cd "$(dirname "$0")/.."
 if [ "$1" = "--clean" ]; then

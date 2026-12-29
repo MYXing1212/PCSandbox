@@ -113,6 +113,20 @@
       "data_file": "sota/dinov3_s16/model_quantized.onnx_data"
     },
     {
+      "id": "picosam3",
+      "file": "sota/picosam3/picosam3_96.onnx",
+      "kind": "pico",
+      "input_size": 96,
+      "in_ch": 3,
+      "params_m": 1.37,
+      "bytes": 5486249,
+      "display": "PicoSAM3 · 超轻框提示（1.37M）",
+      "short": "PicoSAM3",
+      "license": "Apache-2.0",
+      "origin": "pbonazzi/picosam3（ETH Zurich，IEEE Sensors J. 2026）；权重 LibreYOLO/LibrePicoSAM3 · LibrePicoSAM3pico.pt 转 ONNX",
+      "description": "PicoSAM3（1.37M 纯 CNN，无 Transformer）：ROI 框提示分割。提示框外扩 10% 取方形 ROI → 96×96 推理 → 双线性回填原图；矩形/圆/套索直接取包围盒，纯点提示按「以点为中心 0.2×短边」首框 + 第二遍自收敛近似（精度最佳请用矩形框）。单框约 4 ms CPU（无编码器预热/缓存），适合超轻量快速 ROI 预分割；超大框（远大于目标）易过分割，可配 DeepRefine 或图割融合修边。"
+    },
+    {
       "id": "boundary_refiner",
       "file": "boundary_refiner.onnx",
       "bytes": 143838,
@@ -128,5 +142,5 @@
       "origin": "tools/train/train_seg_models.py（合成工业场景）"
     }
   ],
-  "updated": "2026-12-29 20:35:00"
+  "updated": "2026-12-29 21:10:00"
 }

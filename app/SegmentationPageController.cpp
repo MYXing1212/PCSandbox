@@ -44,6 +44,7 @@ pcdv::seg::SegMainModel modelFromIdStr(const QString& id) {
     if (id == QLatin1String("mobilesam")) return pcdv::seg::SegMainModel::MobileSam;
     if (id == QLatin1String("sam2_tiny")) return pcdv::seg::SegMainModel::Sam2Tiny;
     if (id == QLatin1String("dinov3_proto")) return pcdv::seg::SegMainModel::DinoV3Proto;
+    if (id == QLatin1String("picosam3")) return pcdv::seg::SegMainModel::PicoSam3;
     return pcdv::seg::SegMainModel::ClassicGraphCut;
 }
 
@@ -167,11 +168,12 @@ void SegmentationPageController::populateCombos() {
                 if (model && model->item(row)) model->item(row)->setEnabled(false);
             }
         };
-        // 按注册表顺序列出：自训 DL（prompt/saliency）→ 开源 SOTA（SAM 家族 / DINOv3）→ 传统
+        // 按注册表顺序列出：自训 DL（prompt/saliency）→ 开源 SOTA（SAM 家族 / DINOv3 / PicoSAM3）→ 传统
         const auto addDlGroup = [&](bool sota) {
             for (const auto& e : entries) {
                 if (e.kind == "refiner") continue;
-                const bool isSota = e.kind == "sam1" || e.kind == "sam2" || e.kind == "dino_proto";
+                const bool isSota =
+                    e.kind == "sam1" || e.kind == "sam2" || e.kind == "dino_proto" || e.kind == "pico";
                 if (isSota != sota) continue;
                 QString label = QString::fromStdString(e.displayName);
                 QString tip = QString::fromStdString(e.description);
@@ -458,6 +460,8 @@ void SegmentationPageController::updatePromptPanel() {
         info += QStringLiteral(" · SaliencyNet 可无提示自动分割（点击目标可指定主目标）");
     else if (model == pcdv::seg::SegMainModel::DinoV3Proto)
         info += QStringLiteral(" · DINOv3-Proto 需点/区域提示（建议配「图割融合」）");
+    else if (model == pcdv::seg::SegMainModel::PicoSam3)
+        info += QStringLiteral(" · PicoSAM3 仅框提示（请用矩形/圆/套索框选目标；点提示为近似）");
     const int pos = m_prompts.positiveCount(), neg = m_prompts.negativeCount();
     if (m_prompts.region.kind != pcdv::seg::RegionKind::None) {
         info += QStringLiteral("\n提示：");

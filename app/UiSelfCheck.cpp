@@ -952,11 +952,14 @@ QString runUiSelfCheck(QWidget* window) {
                 const int iDino = modelCombo->findData(QStringLiteral("dinov3_proto"));
                 const int iSam2 = modelCombo->findData(QStringLiteral("sam2_tiny"));
                 const int iMob = modelCombo->findData(QStringLiteral("mobilesam"));
-                sotaItems = iSlim > 0 && iDino > 0 && iSam2 > 0 && iMob > 0 &&
+                const int iPico = modelCombo->findData(QStringLiteral("picosam3"));
+                sotaItems = iSlim > 0 && iDino > 0 && iSam2 > 0 && iMob > 0 && iPico > 0 &&
                             modelCombo->itemText(iSlim).contains(QStringLiteral("SlimSAM")) &&
                             modelCombo->itemText(iDino).contains(QStringLiteral("DINOv3")) &&
+                            modelCombo->itemText(iPico).contains(QStringLiteral("PicoSAM3")) &&
                             modelCombo->itemData(iSlim, Qt::ToolTipRole).toString().contains(QStringLiteral("许可")) &&
-                            modelCombo->itemData(iDino, Qt::ToolTipRole).toString().contains(QStringLiteral("来源"));
+                            modelCombo->itemData(iDino, Qt::ToolTipRole).toString().contains(QStringLiteral("来源")) &&
+                            modelCombo->itemData(iPico, Qt::ToolTipRole).toString().contains(QStringLiteral("许可"));
             }
             structOk = found == keys.size() && enabled == keys.size() && modelCombo && modelCombo->count() >= 11 &&
                        assistCombo && assistCombo->count() == 6 && dlModels == 6 && modelsOk && sotaItems &&
@@ -1179,17 +1182,40 @@ QString runUiSelfCheck(QWidget* window) {
             const pcdv::seg::SegResult dinoRes = seg->result();
             const bool dinoOk = dinoDone && dinoRes.dlUsed && dinoRes.primary() &&
                                 dinoRes.primary()->area > 2000 && dinoRes.primary()->area < 14000;
-            sotaOk = slimOk && dinoOk;
-            sotaDetail = QStringLiteral("SlimSAM=%1(%2px) DINOv3=%3(%4px)")
+            // PicoSAM3（1.37M 纯 CNN）：矩形框提示近景橙块（92,108)-(192,174)
+            seg->clearPrompts();
+            seg->selectModel(QStringLiteral("picosam3"));
+            seg->selectAssist(QStringLiteral("none"));
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+            pcdv::seg::PromptRegion picoRect;
+            picoRect.kind = pcdv::seg::RegionKind::Rect;
+            picoRect.x = 86.0f;
+            picoRect.y = 102.0f;
+            picoRect.w = 112.0f;
+            picoRect.h = 78.0f;
+            seg->addRegionPrompt(picoRect);
+            const bool picoDone = waitUntil([&] {
+                return seg->result().ok && seg->result().engine == "dl:picosam3";
+            }, 20000);
+            const pcdv::seg::SegResult picoRes = seg->result();
+            const bool picoOk = picoDone && picoRes.dlUsed && picoRes.primary() &&
+                                picoRes.primary()->area > 4000 && picoRes.primary()->area < 9000 &&
+                                picoRes.instanceCount() >= 2;
+            sotaOk = slimOk && dinoOk && picoOk;
+            sotaDetail = QStringLiteral("SlimSAM=%1(%2px) DINOv3=%3(%4px) PicoSAM3=%5(%6px/%7实例)")
                              .arg(slimOk ? 1 : 0)
                              .arg(slimRes.primary() ? slimRes.primary()->area : -1)
                              .arg(dinoOk ? 1 : 0)
-                             .arg(dinoRes.primary() ? dinoRes.primary()->area : -1);
+                             .arg(dinoRes.primary() ? dinoRes.primary()->area : -1)
+                             .arg(picoOk ? 1 : 0)
+                             .arg(picoRes.primary() ? picoRes.primary()->area : -1)
+                             .arg(picoRes.instanceCount());
             seg->clearPrompts();
             seg->selectModel(QStringLiteral("prompt_aspp"));
             seg->selectAssist(QStringLiteral("graphcut"));
         }
-        record(sotaOk, QStringLiteral("智能分割 开源 SOTA 模型（SlimSAM 点提示 / DINOv3-Proto+图割） %1").arg(sotaDetail));
+        record(sotaOk, QStringLiteral("智能分割 开源 SOTA 模型（SlimSAM 点提示 / DINOv3-Proto+图割 / PicoSAM3 矩形框） %1")
+                           .arg(sotaDetail));
     }
 
     // 自检会反复改相机做副作用判定；结束时把视图还原到"贴合"，别让测试污染截图。

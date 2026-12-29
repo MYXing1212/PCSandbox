@@ -257,6 +257,21 @@ public:
         } else {
             m_out << "SKIP 17_seg_sam2.png (" << QString::fromStdString(why) << ")\n";
         }
+
+        // 18 PicoSAM3（1.37M 纯 CNN，ROI 框提示）：矩形框左螺栓 (40,296)-(142,388)，单框 ~4 ms
+        m_controller->clearPrompts();
+        m_controller->selectModel(QStringLiteral("picosam3"));
+        m_controller->selectAssist(QStringLiteral("none"));
+        pump(200);
+        m_controller->setTool(SegTool::Rect);
+        dragImage(QPointF(40, 296), QPointF(142, 388));
+        if (!waitFor([&] { return m_controller->result().ok && m_controller->result().instanceCount() >= 1; }, 15000))
+            return fail(QStringLiteral("PicoSAM3 分割失败：%1")
+                            .arg(QString::fromStdString(m_controller->result().error)));
+        pump(550);
+        logResult(QStringLiteral("picosam3_rect"));
+        grab(QStringLiteral("18_seg_picosam3.png"));
+
         m_controller->selectModel(QStringLiteral("prompt_aspp"));
         m_controller->selectAssist(QStringLiteral("graphcut"));
 

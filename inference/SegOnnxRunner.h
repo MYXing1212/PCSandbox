@@ -7,7 +7,7 @@
  * 搜索顺序：setModelDir() > 环境变量 PCDV_SEG_MODELS_DIR > <exe>/../models/segmentation >
  *           ./out/models/segmentation > ./models/segmentation > 上级目录 models/segmentation。
  *
- * 支持四类模型后端（由 seg_models.json 的 kind 字段决定）：
+ * 支持五类模型后端（由 seg_models.json 的 kind 字段决定）：
  *   1. 自训稠密模型（kind=prompt / saliency / refiner）：
  *      prompt 7 通道 [R,G,B,Depth,Pos,Neg,Region]，saliency 4 通道 [R,G,B,Depth]，
  *      refiner 5 通道 [R,G,B,Coarse,Depth]；等比缩放到 input_size（默认 160）。
@@ -18,6 +18,8 @@
  *      解码器支持 input_points / input_labels / input_boxes（区域提示直接给框 + 内点）。
  *   4. DINOv3 原型分割（kind=dino_proto）：DINOv3 ViT-S/16 冻结补丁特征，按图像均值中心化后
  *      与正/负提示原型做余弦匹配（免训练，可在任意分辨率网格上工作）。
+ *   5. PicoSAM3 ROI 框提示（kind=pico）：1.37M 纯 CNN；提示框外扩 10% 取方形 ROI → 96×96 推理
+ *      → 双线性回填。区域提示直接取包围盒；纯点提示按 0.2×短边首框 + 第二遍自收敛近似。
  *
  * 环境变量 PCDV_SEG_CUDA=1 时尝试 CUDA EP（失败自动回退 CPU）。
  * 所有模型推理的公共预处理约定与 tools/train/train_seg_models.py 对齐。
@@ -35,7 +37,7 @@ struct SegModelEntry {
     std::string id;
     std::string shortName;
     std::string displayName;
-    std::string kind;          // prompt | saliency | refiner | sam1 | sam2 | dino_proto
+    std::string kind;          // prompt | saliency | refiner | sam1 | sam2 | dino_proto | pico
     std::string description;
     std::string file;          // 主模型（稠密模型 / SAM 编码器）
     std::string path;          // 解析后的绝对路径

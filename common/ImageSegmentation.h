@@ -56,7 +56,7 @@ struct PromptSet {
     void clear() { points.clear(); region = PromptRegion(); }
 };
 
-/** 主分割模型（自训 DL 三种 + 开源 SOTA 四种 + 传统三种）。 */
+/** 主分割模型（自训 DL 三种 + 开源 SOTA 五种 + 传统三种）。 */
 enum class SegMainModel {
     PromptUnet = 0,
     PromptAspp = 1,
@@ -68,6 +68,7 @@ enum class SegMainModel {
     MobileSam = 7,      // MobileSAM（TinyViT 编码器，MIT）
     Sam2Tiny = 8,       // SAM 2.1 Hiera-Tiny（Apache-2.0）
     DinoV3Proto = 9,    // DINOv3 ViT-S/16 冻结补丁特征 + 正负原型余弦匹配（免训练）
+    PicoSam3 = 10,      // PicoSAM3（1.37M 纯 CNN，ROI 框提示，Apache-2.0）
 };
 
 /** 后处理/辅助方法。 */
@@ -84,7 +85,7 @@ inline bool isDlModel(SegMainModel m) {
     return m == SegMainModel::PromptUnet || m == SegMainModel::PromptAspp ||
            m == SegMainModel::SaliencyNet || m == SegMainModel::SlimSam ||
            m == SegMainModel::MobileSam || m == SegMainModel::Sam2Tiny ||
-           m == SegMainModel::DinoV3Proto;
+           m == SegMainModel::DinoV3Proto || m == SegMainModel::PicoSam3;
 }
 std::string mainModelId(SegMainModel m);     // "prompt_unet" / ... / "classic_graphcut"
 std::string mainModelName(SegMainModel m);   // 中文显示名

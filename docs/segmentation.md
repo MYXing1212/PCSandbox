@@ -107,7 +107,7 @@ SegmentationPanel  Ribbon 动作/下拉   common/ImageSegmentation    io/Segment
 
 ---
 
-## 6. 深度学习模型（自训 4 个 ONNX + 开源 SOTA 4 个，可切换）
+## 6. 深度学习模型（自训 4 个 ONNX + 开源 SOTA 5 个，可切换）
 
 ### 6.1 模型清单（`models/segmentation/seg_models.json`）
 
@@ -158,7 +158,7 @@ python tools/train/train_seg_models.py --model boundary_refiner --steps 600
 
 ### 6.4 开源 SOTA 模型（v1.8 新增，`models/segmentation/sota/`）
 
-在自训 PromptUNet / PromptASPP / SaliencyNet / DeepRefine 之外，接入 **4 个可直接在本地 ONNX Runtime 运行的开源模型**，作为主模型可选（下拉中排在自训模型之后、传统模型之前，第二个分隔线之前）：
+在自训 PromptUNet / PromptASPP / SaliencyNet / DeepRefine 之外，接入 **5 个可直接在本地 ONNX Runtime 运行的开源模型**，作为主模型可选（下拉中排在自训模型之后、传统模型之前，第二个分隔线之前）：
 
 | id | 模型 | 后端 `kind` | 权重（大小） | 许可 | 来源 | 提示支持 |
 |---|---|---|---|---|---|---|
@@ -166,8 +166,9 @@ python tools/train/train_seg_models.py --model boundary_refiner --steps 600
 | `mobilesam` | MobileSAM（TinyViT 编码器 5.8M + 原 SAM 解码器，共 9.7M） | `sam1` / `prep=mobilesam` | 26.9 MB + 15.7 MB（**fetch 脚本**） | MIT（镜像） | `comicbox/mobilesam-onnx`（Acly/MobileSAM 镜像，sha256 钉扎） | 点、区域转多点 |
 | `sam2_tiny` | SAM 2.1 Hiera-Tiny（38.9M，uint8 量化） | `sam2` | 50.1+0.4 MB + 8.3+0.3 MB（**fetch 脚本**） | Apache-2.0 | `onnx-community/sam2.1-hiera-tiny-ONNX` | 点、**原生框提示**（矩形/圆/套索直接给包围盒 + 内点），3 候选掩膜按 IoU 取优 |
 | `dinov3_proto` | DINOv3 ViT-S/16（21M，8bit）+ 原型匹配（免训练） | `dino_proto` | 20.8 MB + 0.2 MB（入库） | DINOv3 License（Meta，自定义；商用前查条款） | `onnx-community/dinov3-vits16-pretrain-lvd1689m-ONNX` | 点（正/负）+ 区域（区域内补丁做原型）；需配「图割融合」得到像素级边界 |
+| `picosam3` | PicoSAM3（1.37M 纯 CNN，无 Transformer；COCO mIoU 0.69 级） | `pico` | 5.5 MB（入库，`LibrePicoSAM3pico.pt` → ONNX 导出） | Apache-2.0 | `pbonazzi/picosam3`（ETH Zurich，IEEE Sensors J. 2026；权重 `LibreYOLO/LibrePicoSAM3`） | **仅 ROI 框**：矩形/圆/套索取包围盒（单遍）；纯点提示折「以点为中心 0.2×短边」首框 + 第二遍自收敛近似；单框 ~4 ms CPU |
 
-**权重部署**：`slimsam`、`dinov3_proto` 随仓库入库（合计约 35 MB，克隆即用）；`mobilesam`、`sam2_tiny`（约 104 MB）写在 `.gitignore`，运行 `python tools/fetch/fetch_seg_sota.py` 从 hf-mirror 拉取并按 sha256 校验（`--verify` 只校验，`--only` 选模型，默认失败回退 huggingface.co）。缺失时模型下拉对应项显示「（未就绪）」并禁用，tooltip 给出缺失文件；不会静默换模型。
+**权重部署**：`slimsam`、`dinov3_proto`、`picosam3` 随仓库入库（合计约 40 MB，克隆即用）；`mobilesam`、`sam2_tiny`（约 104 MB）写在 `.gitignore`，运行 `python tools/fetch/fetch_seg_sota.py` 从 hf-mirror 拉取并按 sha256 校验（`--verify` 只校验，`--only` 选模型，默认失败回退 huggingface.co）。缺失时模型下拉对应项显示「（未就绪）」并禁用，tooltip 给出缺失文件；不会静默换模型。PicoSAM3 的 ONNX 由 `tools/train/export_picosam3_onnx.py` 导出（strict 加载上游 `PicoSAM3` 结构，96×96 输入 opset 17，复跑 sha256 一致 `74732a16…`，PyTorch/ORT 最大绝对误差 4.8e-6）。
 
 **提示转换规则**（`inference/SegOnnxRunner.cpp` 内 `buildSamPoints` / `appendRegionPoints`）：
 
@@ -175,8 +176,9 @@ python tools/train/train_seg_models.py --model boundary_refiner --steps 600
 - `sam1`（SlimSAM/MobileSAM）解码器没有独立框输入（HF 导出的 `input_labels` 只认 0/1，传 2/3 会被当成两个前景点导致整图掩膜——已实测复现），区域提示转多点：矩形 → 3×3 内点网格（20%–80%）+ 框外 10% 环负点；圆 → 圆心 + 0.55r 六点 + 1.18r 八负点；套索 → 质心向 6 个均匀顶点 55% 处正点 + bbox 外 0.62 倍半轴八负点。最多 32 点（正点优先）。
 - `sam2`：区域提示启用 `input_boxes`（1 个框）+ 内部采样正点（套索取质心→首顶点 55% 处以避开圆环中心孔），用户点保留；SAM 2 解码器要求 `input_points` 至少 1 点（0 点会报 rank/shape 错）。
 - `dino_proto`：336×336 输入 → 21×21 补丁（+5 前缀 token：CLS + 4 register），丢弃前缀后**按图像均值中心化并 L2 归一化**；正原型=正点所在补丁 / 区域内补丁均值；负原型=负点所在补丁；负原型只做高置信轻惩罚 `−0.25·max(0, sim_neg − 0.85)`（重罚或正交投影会把同类正目标压到阈值以下，实测 IoU 0.87→0.01）；`p = sigmoid((sim − 0.62)/0.06)`，再双线性放大到工作分辨率。
+- `pico`（PicoSAM3）：严格按上游 `demo_picosam3.py` 协议——提示框外扩 10% → 取最大边为边长补成正方形（越界裁剪、不整体平移，对应上游 `pad_bbox_to_square(..., padding=0.1)`）→ 从全分辨率裁剪 ROI → 双线性缩放到 96×96 + ImageNet 均值/方差 → 前向 → sigmoid → 双线性回填 ROI（ROI 外为 0）。区域提示（矩形/圆/套索）直接取包围盒；**纯点提示**先以点为中心取 `0.2×min(W,H)` 方形首框，再用首遍掩膜包围盒做第二遍自收敛（第二遍掩膜面积不足首遍 25% 时拒绝采用）；仅有负点或无提示时返回明确中文错误（不静默产出）。
 
-**性能与缓存**：SAM 编码器 1024×1024 一次前向较贵，`SegOnnxRunner` 按模型 id 缓存图像嵌入（键：图像指针/尺寸/抽样像素哈希 + 深度签名），同一图像多次点选只解码（33–34 ms）。实测（CPU EP，4 线程，ORT 1.20）见 §13.4。
+**性能与缓存**：SAM 编码器 1024×1024 一次前向较贵，`SegOnnxRunner` 按模型 id 缓存图像嵌入（键：图像指针/尺寸/抽样像素哈希 + 深度签名），同一图像多次点选只解码（33–34 ms）。`pico`（PicoSAM3）没有编码器/嵌入的概念，每次提示即一次 96×96 前向（实测 3–5 ms，含预处理与回填 < 20 ms）。实测（CPU EP，4 线程，ORT 1.20）见 §13.4。
 
 **CUDA**：环境变量 `PCDV_SEG_CUDA=1` 时 `openSession` 会调用 `AppendExecutionProvider("CUDA", {"device_id":"0"})`，失败自动回退 CPU 并重新建会话；默认不启用（保证纯 CPU 环境零风险）。`onnxruntime_providers_cuda.dll` 等随部署已在 `out/bin`。
 
@@ -254,10 +256,11 @@ python tools/fetch/fetch_seg_sota.py               # 拉取缺失（幂等；已
 
 | 关卡 | 结果 |
 |---|---|
-| `pcdv_tests.exe` | **92 / 92 PASS**（v1.8：新增 `SegSotaModels.*` 5 项——注册表/可用性、SlimSAM 点+矩形、MobileSAM 点、SAM 2.1 点+矩形、DINOv3-Proto 点+负点+矩形+无提示拒绝） |
+| `pcdv_tests.exe` | **93 / 93 PASS**（v1.8：新增 `SegSotaModels.*` 6 项——注册表/可用性、SlimSAM 点+矩形、MobileSAM 点、SAM 2.1 点+矩形、DINOv3-Proto 点+负点+矩形+无提示拒绝、PicoSAM3 矩形/点/圆+无提示与仅负点拒绝） |
 | `pcdv.exe --uitest` | **44 PASS / 0 FAIL**（空场景，35 + 9 项智能分割断言）；`--uitest --open=samples/cube_rgb.asc` → **45 PASS / 0 FAIL** |
-| `pcdv.exe --segshots=<dir>` | **17 / 17** 张（2400×1440）：原 14 张 + `15_seg_slimsam` / `16_seg_dinov3_proto` / `17_seg_sam2`（SAM 2 权重未拉取时自动 `SKIP`，仍按已拍张数计 DONE） |
+| `pcdv.exe --segshots=<dir>` | **18 / 18** 张（2400×1440）：原 14 张 + `15_seg_slimsam` / `16_seg_dinov3_proto` / `17_seg_sam2`（SAM 2 权重未拉取时自动 `SKIP`，仍按已拍张数计 DONE）/ `18_seg_picosam3` |
 | `tools/fetch/fetch_seg_sota.py --verify` | 10 个 SOTA 权重文件 sha256 全部 `OK` |
+| `tools/train/export_picosam3_onnx.py` | 复跑导出 sha256 与入库文件一致（`74732a16…`），PyTorch/ORT 最大绝对误差 4.8e-6 |
 | Python 自检 | MCP 48 / Agent 73 / AI 74 / AI-MCP 25 全部 PASS（回归） |
 
 关键实测（CPU，`segshots` 日志，2400×1440 截图对应）：
@@ -277,6 +280,7 @@ python tools/fetch/fetch_seg_sota.py               # 拉取缺失（幂等；已
 | panel_rgb 点垫圈 (282,441) | **SlimSAM** + 引导滤波 | 6（主+5 相似） | 1589 ms（含首次加载+编码；二次提示 33 ms） | 合成单测 IoU 0.993；矩形 0.999 |
 | panel_rgb 点垫圈 (282,441) | **DINOv3-Proto** + 图割融合 | 6（主+5 相似） | 309 ms | 合成单测点 0.873 / 矩形 1.000 / 点+负点 0.873 |
 | panel_rgb 点垫圈 (282,441) | **SAM 2.1 Hiera-Tiny**（无后处理） | 6（主+5 相似） | 777 ms（含加载+编码；二次解码 34 ms） | 合成单测点 0.994 / 矩形 1.000 |
+| panel_rgb 矩形左螺栓 | **PicoSAM3**（无后处理） | 2（主+相似螺栓） | 33 ms（单框 ~4 ms） | 合成单测矩形/点/圆 IoU 均 0.993 |
 | 合成场景点提示（单测） | **MobileSAM** | 3 | 441 ms（含加载+编码） | 合成单测 IoU 0.990 |
 
 ---
@@ -304,7 +308,7 @@ python tools/fetch/fetch_seg_sota.py               # 拉取缺失（幂等；已
 - **SaliencyNet 精度有限**（val IoU 0.524，真实多目标样例主目标边缘略收缩）：定位为无提示初筛，默认配合 `图割融合` 使用；可换更大 FPN 或更多训练步数。
 - **边界误差**：全分辨率引导滤波/细化后与真值仍有约 1–2px 边缘差（合成单测 IoU 0.955–1.000；实拍样例略有 1–3px 毛边）；`DeepRefine` 可改善但增加一次前向。
 - **推理设备**：`SegOnnxRunner` 默认 CPU EP（4 线程）；`PCDV_SEG_CUDA=1` 时尝试 ORT CUDA EP（失败自动回退 CPU，本次未在 CUDA 上做性能回归）。SlimSAM / MobileSAM / SAM 2.1 首次使用某图像需编码一次（约 0.4–1.3 s），之后同图点选走嵌入缓存（33–40 ms）。
-- **开源 SOTA 模型局限**：① SlimSAM/MobileSAM/SAM 2.1 只在 1024 长边 letterbox 帧编码，小目标（< ~12px）与极小零件边缘仍依赖后续 `引导滤波/图割/DeepRefine` 精修；② SlimSAM 区域提示为多点转换，密集小目标矩形框选略弱于 SAM 2 原生框提示（单测 rect IoU 0.999 vs 1.000，差距主要在复杂实拍）；③ DINOv3-Proto 是免训练原型匹配，补丁粒度 16px@336（网格 21×21），边界粗，**建议配「图割融合」**，且不是无提示（自动）模型；④ MobileSAM/SAM 2.1 权重未入库（约 104 MB），克隆后需 `tools/fetch/fetch_seg_sota.py`；⑤ DINOv3 为 Meta 自定义许可，商用需核对条款。
+- **开源 SOTA 模型局限**：① SlimSAM/MobileSAM/SAM 2.1 只在 1024 长边 letterbox 帧编码，小目标（< ~12px）与极小零件边缘仍依赖后续 `引导滤波/图割/DeepRefine` 精修；② SlimSAM 区域提示为多点转换，密集小目标矩形框选略弱于 SAM 2 原生框提示（单测 rect IoU 0.999 vs 1.000，差距主要在复杂实拍）；③ DINOv3-Proto 是免训练原型匹配，补丁粒度 16px@336（网格 21×21），边界粗，**建议配「图割融合」**，且不是无提示（自动）模型；④ MobileSAM/SAM 2.1 权重未入库（约 104 MB），克隆后需 `tools/fetch/fetch_seg_sota.py`；⑤ DINOv3 为 Meta 自定义许可，商用需核对条款；⑥ **PicoSAM3 仅框提示**且对 ROI 框尺度敏感：框紧贴目标时 IoU 0.83–0.99，框远大于目标（如超过目标 2–3 倍）或整体当成一个框会明显过分割/失效；纯点提示是「0.2×短边首框 + 一次自收敛」的近似（单测 0.993，样例 washer 0.76 / PCB 0.98 / 螺栓 0.84 量级），高精度请用矩形框；不做无提示/仅负点推理（明确报错）；需配「图割融合/DeepRefine」补边界。
 - **输入格式**：不支持单独 4 通道（RGB+深度同文件）格式、16bit 彩色、EXR；深度与 RGB 必须同分辨率（不自动缩放/配准）；不支持视频/多帧/文本提示。
 - **相似目标**主要基于颜色/深度/形状统计（旋转、尺度差异较小时更稳）；极端遮挡、强反光或同色不同纹理场景可能漏检/误检，可调阈值或用负点排除。
 - **构建环境注意**：本机 E 盘长期接近满载，为完成构建把 `out/release-build` 软链到 D 盘、`external/libtorch` 与 `out/bin` 大 DLL 做了 NTFS 压缩，并用 `-DPCDV_DISABLE_LIBTORCH=ON` 构建（LibTorch 兜底后端编译为桩，ORT/Open3D 路径正常）；恢复磁盘空间后可去掉该选项重配即恢复 LibTorch 后端。`common` 为 Unity 构建且 MSVC 为中文界面：改动 `common/ImageSegmentation.*` 后请使用 `sh scripts/build.sh --clean`（已为分割引擎两个新文件设置跳过 Unity，仍建议改头文件后 clean）。
@@ -328,20 +332,20 @@ python tools/fetch/fetch_seg_sota.py               # 拉取缺失（幂等；已
 | **SlimSAM-77 uniform** | NeurIPS 2024 | 港中文（SlimSAM 论文） | SAM ViT-B 结构剪枝 77% | 保持 SAM 点提示能力，参数量降一个量级 | Apache-2.0 | `Xenova/slimsam-77-uniform`、`skillsafe-ai/slimsam-77-uniform-int8`：8bit 编码器 8.5 MB + 解码器 4.7 MB | **已接入 `slimsam`**（入库，13 MB）：最快可离线分发的 SAM 家族模型 |
 | **MobileSAM** | 2023-06 | Chaoning Zhang 等 | 9.7M（TinyViT 5.8M + 原解码器） | 约 30 ms 级、AP 与 SAM 接近 | Apache-2.0 / MIT（镜像） | `comicbox/mobilesam-onnx`（Acly/MobileSAM 镜像，sha256 钉扎）：26.9 + 15.7 MB | **已接入 `mobilesam`**（fetch 脚本） |
 | **EfficientSAM3** | 2025-10 → 2026-06 完整版 | Univ. of Bristol 等 | 89–95M（蒸馏 SAM 3） | 比 SAM 3 小约 90%，支持 FA / 文本提示 | Apache-2.0 | `Simon7108528/EfficientSAM3` 仅有 .pt；社区 ONNX `xuckless/pixl-efficientsam3-onnx`：图像编码器 81 MB + 解码器 124 MB + 文本编码器 161 MB | **未内置**：依赖文本编码器且三图合计 366 MB；列入后续（图像分支可裁剪） |
-| **PicoSAM3** | 2026-03-12 | ETH Zurich | **1.37M** CNN（无 Transformer） | 仅**框提示** ROI 分割；COCO mIoU 65.45（自测 0.692–0.697）；INT8 1.31 MB，IMX500 11.8 ms | Apache-2.0 | `LibreYOLO/LibrePicoSAM3` 仅 `LibrePicoSAM3pico.pt`（5.3 MB，state_dict）；上游 `pbonazzi/picosam3` 源码本次克隆/代理下载失败，无法导出 ONNX | **未内置**（缺 ONNX 图；列为后续：拿到源码后可作为超轻「框提示」模型） |
+| **PicoSAM3** | 2026-03-12 | ETH Zurich | **1.37M** CNN（无 Transformer） | 仅**框提示** ROI 分割；COCO mIoU 65.45（自测 0.692–0.697）；INT8 1.31 MB，IMX500 11.8 ms | Apache-2.0 | `LibreYOLO/LibrePicoSAM3` 公开 `LibrePicoSAM3pico.pt`（5.3 MB，state_dict，键名与上游 `PicoSAM3` 逐项一致）；上游 `pbonazzi/picosam3` 源码（`model_compression/model.py`）用于导出 ONNX（96×96，5.5 MB） | **已接入 `picosam3`**（入库，5.5 MB，`kind=pico`）：见 §13.6；单框 ~4 ms CPU，框紧贴目标时 IoU 0.83–0.99 |
 | **HQ-SAM / HQ-SAM 2** | 2023-06 / 2024-11 | SysCV / HKUST | Light HQ ViT-T 级 | 高质量边界（HQ 输出 token），COCO AP 48.3–50.9 | Apache-2.0（下游权重） | 社区 ONNX：ViT-T 编码器 27 MB + 解码器 17 MB（需自行导出） | 未内置（边界质量可由 SlimSAM/SAM 2 + DeepRefine/图割融合覆盖；列入后续） |
 | **EdgeSAM** | 2023-12 | NUS S-Lab | 9.7M EfficientViT | iPhone 14 >30 FPS | Apache-2.0 | ONNX + CoreML | 未内置（与 MobileSAM 定位重叠） |
 | **FastSAM** | 2023-06 | 中科院自动化所 | 11.8M（YOLOv8-seg） | 全实例分割 + 提示筛选，非 SAM 解码器架构 | 仓库 Apache-2.0 / Ultralytics 生态 AGPL-3.0 需注意 | Ultralytics 可导出 ONNX | 未内置（架构不是 prompt decoder，交互语义与本页签不同） |
 | **SAM 3D Objects / Body** | 2025-11 | Meta | ~3.15B | 单图 3D 重建（非 2D 可提示分割） | SAM License | gated | 不适用 |
 
-**选型结论**：把「开源 SOTA 模型」做成与自训模型并列的一类**主模型后端**，共用同一套提示/相似目标/导出/UI 管线。落地 4 个：SlimSAM（最小可离线 SAM）、MobileSAM（经典轻量 SAM）、SAM 2.1 Hiera-Tiny（最新的可开源分发 SAM 2 系、原生框提示）、DINOv3-Proto（DINOv3 特征免训练原型分割）。SAM 3 / SAM 3.1 / EfficientSAM3 / PicoSAM3 因 gated / 体积 / 导出链路原因如实记录为后续项，不以「名字」冒充分割能力。
+**选型结论**：把「开源 SOTA 模型」做成与自训模型并列的一类**主模型后端**，共用同一套提示/相似目标/导出/UI 管线。落地 5 个：SlimSAM（最小可离线 SAM）、MobileSAM（经典轻量 SAM）、SAM 2.1 Hiera-Tiny（最新的可开源分发 SAM 2 系、原生框提示）、DINOv3-Proto（DINOv3 特征免训练原型分割）、PicoSAM3（上游源码克隆成功后追加接入的超轻框提示模型，v1.8.1，见 §13.6）。SAM 3 / SAM 3.1 / EfficientSAM3 因 gated / 体积 / 导出链路原因如实记录为后续项，不以「名字」冒充分割能力。
 
 ### 13.2 架构改动
 
 - `inference/SegOnnxRunner` 增加 3 类后端：`sam1`（`prep=slimsam|mobilesam` 两种编码预处理与解码接口）、`sam2`（编码器 3 输出 + 点/框解码）、`dino_proto`（补丁特征原型匹配）；原有 4 个自训稠密模型走 `dense` 路径不变。
 - 注册表 `seg_models.json` schema 升为 `pcdv.seg.models/2`：新增 `decoder_file` / `data_file` / `decoder_data_file`（外置权重缺失也能在 `filesReady` 判定未就绪）、`prep`、`license`、`origin`、`params_m`；`models()` 按注册表顺序返回。
 - 嵌入缓存：`Embedding{frame,w,h,sig,a,b,c}`，同一模型同一图像多次点选复用编码器输出。
-- 引擎 `SegMainModel` 新增 `SlimSam=6 / MobileSam=7 / Sam2Tiny=8 / DinoV3Proto=9`；`isDlModel`、`mainModelId/Name`、参数校验上界同步。
+- 引擎 `SegMainModel` 新增 `SlimSam=6 / MobileSam=7 / Sam2Tiny=8 / DinoV3Proto=9`（v1.8.1 追加 `PicoSam3=10`）；`isDlModel`、`mainModelId/Name`、参数校验上界同步。
 - UI：`SegmentationPageController::populateCombos` 改为按注册表渲染分组下拉（自训 DL → 分隔线 → 开源 SOTA → 分隔线 → 传统），每项 tooltip 附来源/许可；用 `filesReady()` 判「（未就绪）」（不加载会话，启动不变慢）；`modelFromIdStr` 增加 4 个映射；`DINOv3-Proto` 在提示面板给出「需点/区域提示（建议配图割融合）」。
 - 权重分发：`tools/fetch/fetch_seg_sota.py`（标准库，hf-mirror 默认 / huggingface.co 回退；sha256 钉扎；`--verify/--only/--force`）；`.gitignore` 放行 SlimSAM 与 DINOv3、排除 MobileSAM 与 SAM 2.1。
 - 构建：`out/models` 由「整目录复制」改为 Windows 目录联接（`out/models → models/`，非 Windows 仍复制），不再把 140+ MB 权重在 `out/` 下再复制一份占满磁盘。
@@ -370,12 +374,39 @@ python tools/fetch/fetch_seg_sota.py               # 拉取缺失（幂等；已
 | MobileSAM（fp32，43 MB） | IoU **0.990**，3 实例，441–446 ms（含加载+编码） | —（Python 验证：矩形螺栓 4203 px） | — |
 | SAM 2.1 Hiera-Tiny（uint8，61 MB） | IoU **0.994**，3 实例，785 ms | IoU 1.000，34 ms | 6 实例，777 ms |
 | DINOv3-Proto（8bit，21 MB，+图割融合） | IoU **0.873**，3 实例，134–144 ms；点+负点 0.873 | 矩形 IoU 1.000，88 ms | 6 实例，309 ms |
+| PicoSAM3（1.37M CNN，5.5 MB，无后处理） | 矩形 IoU **0.993**，28 ms；点（自收敛）IoU 0.993，18 ms；圆 IoU 0.993，14 ms | —（同左，矩形 28 ms 含首个会话加载） | panel_rgb 矩形左螺栓 2 实例 33 ms；parts_rgb 矩形近景橙块 3 实例 30 ms |
 | 对照：PromptASPP（默认自训） | IoU 0.955（纯模型） | — | 6 实例，146 ms |
 
-> 结论：SlimSAM / MobileSAM / SAM 2.1 对单目标点提示的准确率更高（IoU 0.99+）且对未见过的外观更鲁棒，代价是首次编码 0.4–1.3 s；PromptASPP 仍是交互最流畅的默认项；DINOv3-Proto 提供了完全免训练、跨域外观语义匹配的第三类能力（适合外观类别显著、边界可由图割精修的场景）。
+> 结论：SlimSAM / MobileSAM / SAM 2.1 对单目标点提示的准确率更高（IoU 0.99+）且对未见过的外观更鲁棒，代价是首次编码 0.4–1.3 s；PromptASPP 仍是交互最流畅的默认项；DINOv3-Proto 提供了完全免训练、跨域外观语义匹配的第三类能力（适合外观类别显著、边界可由图割精修的场景）；PicoSAM3 补上「超轻 + 毫秒级 + 框提示」的第四类能力（见 §13.6）。
 
 ### 13.5 后续项（本轮未做）
 
 - **SAM 3 / SAM 3.1 外部权重支持**：增加可选 `PCDV_SEG_MODELS_DIR` 外部目录 + 下载脚本（gated 权重由用户自行申请），沿用 SAM 2 解码器管线接 `sam3_point_decoder.onnx`；同时补文本提示输入框（SAM 3 的 PCS 能力）。
-- **EfficientSAM3 / HQ-SAM 2 / PicoSAM3**：分别补齐 ONNX 导出（PicoSAM3 需上游源码；HQ-SAM 可脚本自导）并加入 `seg_models.json`。
+- **EfficientSAM3 / HQ-SAM 2**：分别补齐 ONNX 导出（HQ-SAM 可脚本自导）并加入 `seg_models.json`。
 - **SAM 2.1 更大尺寸**（Small 46M / Base+ 80.8M）作为「高精度」选项；以及把 `PCDV_SEG_CUDA=1` 纳入自动选择（GPU 可用时自动 CUDA 并对比延迟）。
+- **PicoSAM3 进一步**（见 §13.6）：上游 INT8/IMX500 量化版导出（1.3 MB）、点提示的 ROI 估计改进（结合传统区域生长/显著性先验选首框）。
+
+### 13.6 追加：PicoSAM3 接入（v1.8.1，2026-12-29）
+
+**背景**：v1.8 收尾时上游 `pbonazzi/picosam3` 的克隆与 `LibreYOLO/LibrePicoSAM3` 权重下载作为后台任务仍在跑，v1.8 文档按当时状态记为「源码未拿到 → 未内置」。两个后台任务随后成功完成（源码就位、`LibrePicoSAM3pico.pt` 5.3 MB 落盘），按 §13.5 原计划补齐接入。
+
+**改动**：
+
+- 结构核对：`LibrePicoSAM3pico.pt` 的 `model` 字段为 141 个张量的 state_dict（`encoder_stage1..4` / `down1..4` / `bottleneck`（含 dilation=2 深度卷积）/ `up1..4` / `skip_conn1..4` / `eca` / `refine`），与上游 `PicoSAM3` 逐键 strict 匹配，参数量 **1,371,418**（与论文 1.37M 一致）。
+- 导出：新增 `tools/train/export_picosam3_onnx.py`（上游源码只用于加载 `PicoSAM3` 类，权重来自 `LibreYOLO` 镜像；opset 17、`dynamo=False`、输入 `image [1,3,96,96]`、输出 `logits [1,1,96,96]`），入库 `models/segmentation/sota/picosam3/picosam3_96.onnx`（5,486,249 B，sha256 `74732a16…`），复跑脚本产物与入库文件**逐字节一致**，PyTorch/ORT 最大绝对误差 4.77e-6。
+- 引擎/运行时：`SegMainModel::PicoSam3 = 10`（`isDlModel` / `mainModelId="picosam3"` / `mainModelName="PicoSAM3"`，参数校验上界改为 `<= PicoSam3`）；`SegOnnxRunner` 新增 `kind=pico` → `predictPico()`（ROI 映射、上游 10% 外扩取方、96×96 双线性 + ImageNet 归一化、sigmoid、双线性回填、点提示二遍自收敛与 25% 面积塌缩守卫）；注册表 `seg_models.json` 追加 `picosam3` 条目（`input_size=96`，`params_m=1.37`，含许可/来源/描述）。
+- UI：`modelFromIdStr` 增 `picosam3`；SOTA 分组判定纳入 `kind=pico`（下拉显示「PicoSAM3 · 超轻框提示（1.37M）」并按 `filesReady` 判就绪）；提示面板对 PicoSAM3 显示「仅框提示（请用矩形/圆/套索框选目标；点提示为近似）」。
+- 测试/巡检：`SegSotaModels.RegistryAndAvailability` 纳入 picosam3（`kind=pico`、`inputSize=96`、`filesReady/available` 均真）；新增 `SegSotaModels.PicoSam3BoxAndPoint`（矩形 IoU>0.90 且耗时<200 ms、点提示 IoU>0.80 且实例≥2、圆提示 IoU>0.85、无提示报错、仅负点报错）；`UiSelfCheck` 下拉断言增 PicoSAM3，并在 SOTA 实跑段追加 parts_rgb 矩形提示；`SegShots` 新增 `18_seg_picosam3.png`。
+
+**迭代中审计发现并修复的问题**：
+
+| 轮 | 开发 | 审计发现 | 修复与验证 |
+|---|---|---|---|
+| 1 | 克隆上游源码、核对 `LibrePicoSAM3pico.pt` 与 `PicoSAM3` 结构 | ① 权重是 LibreYOLO 打包格式（`{model, schema_version, …}`），直接 `load_state_dict` 会报键不匹配；② 上游 `checkpoints/download_ckpts.sh` 只下 SAM 2.1 教师权重，官方 PicoSAM3 检查点并未公开下载 | 取 `obj["model"]` strict 加载（missing/unexpected 均 0）；用 `LibreYOLO/LibrePicoSAM3` 公开权重导出 |
+| 2 | 导出 ONNX 并验证数值 | 上游 `demo_picosam3.py` 的 ROI 口径易写错（10% 外扩后取方形、越界裁剪不平移、ROI 内双线性回填） | Python 原型逐项对齐上游 `pad_bbox_to_square`；C++ 侧按同一公式实现并镜像裁剪/钳制 |
+| 3 | 提示语义调研（点 / 圆 / 套索如何进只有 box 输入的模型） | 用合成盘场景 480×320 实测「点 → 固定比例方框」高度依赖物体与图像尺寸比：同一 0.2×短边首框，螺栓 0.69、PCB 0.96、垫圈 0.57；0.25×则垫圈跌到 0.13 | 纯点提示改为「0.2×短边首框 → 首遍掩膜包围盒二遍自收敛」（螺栓 0.84 / PCB 0.98 / 垫圈 0.76 / 合成盘 0.993），并在提示面板与文档明确「精度最佳请用矩形框」 |
+| 4 | 接入引擎枚举与运行时 | ① 首次单测 `dlUsed=false`、`engine=classic:classic_graphcut`：`segmentImage` 里 `opt.model > 9` 的旧上界把 `PicoSam3=10` 静默降级成图割（而图割同场景 IoU 也是 0.97，差点被骗过去）；② 仅负点 / 无提示必须明确报错而非产出空掩膜 | 上界改为 `<= PicoSam3`；`predictPico` 对无正点/仅负点返回中文原因；6 项 SOTA 单测（含新 Pico 用例）PASS |
+| 5 | 纯点二遍自收敛的稳定性 | 无约束迭代仍可能逐次放大 ROI（垫圈 frac 0.2 第 3 遍 0.76→0.66；frac 0.25 首遍 0.13→二遍 0.02） | 只做一遍收敛并加「二遍掩膜面积 ≥ 首遍 25%」守卫；巡检与单测结果见 §13.4 / §10 |
+| 6 | 构建/门禁/归档 | ① `sh scripts/build.sh --clean` 在 `pcdv_runtime_layout` 失败：`'powershell' 不是内部或外部命令`（Git Bash 默认 PATH 无 WindowsPowerShell） | 构建脚本追加 `/c/Windows/System32/WindowsPowerShell/v1.0`；全量重建 0 error；gtest 93/93、uitest 44/45、segshots 18/18、docshots 22/22、selftest 0、fetch `--verify` 10/10 全绿；巡检截图归档到 `docs/assets/segmentation/18_seg_picosam3.png` |
+
+**结论**：PicoSAM3 作为「超轻框提示」模型与 SlimSAM/MobileSAM/SAM 2.1（点提示精度最高）、DINOv3-Proto（免训练类别原型）、自训 PromptASPP（默认交互）形成互补：框提示下 4 ms 出结果、单模型仅 5.5 MB，适合工业 AOI 里「先框一下看轮廓」的快速预分割；对 ROI 框尺度敏感与纯点近似是其明确边界，已在 UI 提示、tooltip 与文档三处如实标注。

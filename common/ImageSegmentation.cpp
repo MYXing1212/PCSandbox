@@ -1119,6 +1119,7 @@ std::string mainModelId(SegMainModel m) {
         case SegMainModel::MobileSam: return "mobilesam";
         case SegMainModel::Sam2Tiny: return "sam2_tiny";
         case SegMainModel::DinoV3Proto: return "dinov3_proto";
+        case SegMainModel::PicoSam3: return "picosam3";
     }
     return "classic_graphcut";
 }
@@ -1135,6 +1136,7 @@ std::string mainModelName(SegMainModel m) {
         case SegMainModel::MobileSam: return "MobileSAM";
         case SegMainModel::Sam2Tiny: return "SAM 2.1 Tiny";
         case SegMainModel::DinoV3Proto: return "DINOv3-Proto";
+        case SegMainModel::PicoSam3: return "PicoSAM3";
     }
     return "图割 GraphCut";
 }
@@ -1193,7 +1195,8 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
     opt.maxInstances = std::clamp(opt.maxInstances, 1, 32);
     opt.maxWorkingDim = std::clamp(opt.maxWorkingDim, 128, 1024);
     opt.iterations = std::clamp(opt.iterations, 1, 3);
-    if (static_cast<int>(opt.model) < 0 || static_cast<int>(opt.model) > 9)
+    if (static_cast<int>(opt.model) < 0 ||
+        static_cast<int>(opt.model) > static_cast<int>(SegMainModel::PicoSam3))
         opt.model = SegMainModel::ClassicGraphCut;
     if (static_cast<int>(opt.assist) < 0 || static_cast<int>(opt.assist) > 5)
         opt.assist = SegAssist::GuidedFilter;

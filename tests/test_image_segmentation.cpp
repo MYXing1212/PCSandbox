@@ -848,7 +848,7 @@ TEST(SegmentationExport, WritesMaskOverlayAndJson) {
 }
 
 
-// ---------------- 开源 SOTA 分割模型（SlimSAM / MobileSAM / SAM 2.1 / DINOv3-Proto） ----------------
+// ---------------- 开源 SOTA 分割模型（SlimSAM / MobileSAM / SAM 2.1 / DINOv3-Proto / PicoSAM3） ----------------
 
 namespace {
 bool sotaReady(const char* id) {
@@ -886,10 +886,18 @@ TEST(SegSotaModels, RegistryAndAvailability) {
     ASSERT_NE(dino, nullptr);
     EXPECT_EQ(dino->kind, "dino_proto");
     EXPECT_EQ(dino->inputSize, 336);
-    // 入库的两个小权重（SlimSAM / DINOv3）必须可就绪；大权重仅提示不失败
+    const SegModelEntry* pico = findEntry("picosam3");
+    ASSERT_NE(pico, nullptr);
+    EXPECT_EQ(pico->kind, "pico");
+    EXPECT_EQ(pico->inputSize, 96);
+    EXPECT_FALSE(pico->license.empty());
+    EXPECT_FALSE(pico->origin.empty());
+    // 入库的三个小权重（SlimSAM / DINOv3 / PicoSAM3）必须可就绪；大权重仅提示不失败
     std::string why;
     EXPECT_TRUE(runner.filesReady("slimsam", &why)) << why;
     EXPECT_TRUE(runner.filesReady("dinov3_proto", &why)) << why;
+    EXPECT_TRUE(runner.filesReady("picosam3", &why)) << why;
+    EXPECT_TRUE(runner.available("picosam3", &why)) << why;
     // 旧模型仍按注册表顺序在前
     EXPECT_EQ(models[0].id, "prompt_unet");
     EXPECT_EQ(models[1].id, "prompt_aspp");
@@ -1069,5 +1077,84 @@ TEST(SegSotaModels, DinoV3ProtoPointAndRegion) {
         const double v = iou(to255(r.primaryMask()), truthFull(rect));
         std::printf("[sota] dinov3 rect+graphcut IoU=%.3f elapsed=%dms\n", v, r.elapsedMs);
         EXPECT_GT(v, 0.60);
+    }
+}
+
+TEST(SegSotaModels, PicoSam3BoxAndPoint) {
+    setModelDirForTest();
+    if (!sotaReady("picosam3")) GTEST_SKIP();
+    auto& runner = SegOnnxRunner::instance();
+    Truth truth(480, 320);
+    ImageFrame f = makeDiscScene(&truth);
+    // 矩形框提示（框住红圆盘 (90,90) r=32）：上游协议 ROI 外扩 10% → 96×96 → 回填
+    {
+        PromptSet ps;
+        ps.region.kind = RegionKind::Rect;
+        ps.region.x = 58.0f; ps.region.y = 58.0f; ps.region.w = 64.0f; ps.region.h = 64.0f;
+        SegOptions o;
+        o.model = SegMainModel::PicoSam3;
+        o.assist = SegAssist::None;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        EXPECT_TRUE(r.dlUsed);
+        EXPECT_EQ(r.engine, "dl:picosam3");
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] picosam3 rect IoU=%.3f elapsed=%dms area=%d\n", v, r.elapsedMs,
+                    r.instances.empty() ? -1 : r.instances[0].area);
+        EXPECT_GT(v, 0.90);
+        EXPECT_LT(r.elapsedMs, 200);  // 超轻模型：单框应为毫秒级
+    }
+    // 单点提示（点 → 0.2×短边首框 + 第二遍自收敛近似）→ 相似红圆盘
+    {
+        PromptSet ps;
+        ps.points.push_back({90.0f, 90.0f, true});
+        SegOptions o;
+        o.model = SegMainModel::PicoSam3;
+        o.assist = SegAssist::None;
+        o.findSimilar = true;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        EXPECT_TRUE(r.dlUsed);
+        EXPECT_EQ(r.engine, "dl:picosam3");
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] picosam3 point IoU=%.3f instances=%zu elapsed=%dms\n", v, r.instances.size(),
+                    r.elapsedMs);
+        EXPECT_GT(v, 0.80);
+        EXPECT_GE(r.instances.size(), 2u);
+    }
+    // 圆形提示 → 取包围盒（(90,90) r=32）
+    {
+        PromptSet ps;
+        ps.region.kind = RegionKind::Circle;
+        ps.region.cx = 90.0f; ps.region.cy = 90.0f; ps.region.r = 32.0f;
+        SegOptions o;
+        o.model = SegMainModel::PicoSam3;
+        o.assist = SegAssist::None;
+        o.findSimilar = false;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        ASSERT_TRUE(r.ok) << r.error;
+        const double v = iou(to255(r.primaryMask()), truthFull(truth));
+        std::printf("[sota] picosam3 circle IoU=%.3f elapsed=%dms\n", v, r.elapsedMs);
+        EXPECT_GT(v, 0.85);
+    }
+    // 无提示：明确报错（非自动分割模型）
+    {
+        PromptSet ps;
+        SegOptions o;
+        o.model = SegMainModel::PicoSam3;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        EXPECT_FALSE(r.ok);
+        EXPECT_NE(r.error.find("提示"), std::string::npos);
+    }
+    // 只有负点：不做无意义的 ROI，明确拒绝
+    {
+        PromptSet ps;
+        ps.points.push_back({110.0f, 230.0f, false});
+        SegOptions o;
+        o.model = SegMainModel::PicoSam3;
+        SegResult r = segmentImage(f, ps, o, &runner);
+        EXPECT_FALSE(r.ok);
+        EXPECT_NE(r.error.find("提示"), std::string::npos);
     }
 }

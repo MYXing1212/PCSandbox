@@ -3,11 +3,13 @@
 
 背景
 ----
-`models/segmentation/sota/` 下有 4 个开源模型：
+`models/segmentation/sota/` 下有 5 个开源模型：
 
   入库（git 跟踪，克隆即有）：
     slimsam      SlimSAM-77 uniform 8bit（SAM 蒸馏，Apache-2.0）         ~13 MB
     dinov3_proto DINOv3 ViT-S/16 8bit（Meta DINOv3，自定义许可）         ~21 MB
+    picosam3     PicoSAM3 1.37M CNN 框提示（ETH Zurich，Apache-2.0）      ~5.5 MB
+                 （重量由 tools/train/export_picosam3_onnx.py 从 LibrePicoSAM3pico.pt 导出，不在本脚本清单内）
   按需拉取（.gitignore 排除，运行本脚本获取）：
     mobilesam    MobileSAM（TinyViT + SAM 解码器，MIT）                  ~43 MB
     sam2_tiny    SAM 2.1 Hiera-Tiny uint8（Apache-2.0）                 ~61 MB

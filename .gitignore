@@ -40,3 +40,4 @@ models/segmentation/sota/sam2_tiny/
 !models/segmentation/sota/slimsam/*.onnx
 !models/segmentation/sota/dinov3_s16/model_quantized.onnx
 !models/segmentation/sota/dinov3_s16/model_quantized.onnx_data
+!models/segmentation/sota/picosam3/*.onnx
