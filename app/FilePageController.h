@@ -58,7 +58,7 @@ signals:
     void importFinished(bool ok);
 
 private:
-    void importWorker(QString path, std::shared_ptr<pcdv::PointCloud> target);
+    void importWorker(const QString& path, const std::shared_ptr<pcdv::PointCloud>& target);
     void onImportFinished(bool ok, const QString& name, const QString& error);
 
     RibbonSetup* m_ribbon = nullptr;

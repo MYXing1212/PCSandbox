@@ -73,6 +73,7 @@ inline double readPropNum(const char* src, const PlyProperty& p) {
             std::memcpy(&v, src, 8);
             return v;
         }
+        default: break;
     }
     return 0.0;
 }

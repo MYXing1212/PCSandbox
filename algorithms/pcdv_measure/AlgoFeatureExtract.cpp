@@ -24,7 +24,8 @@ namespace {
 
 std::string fmtNum(double v, int decimals = 4) {
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.*f", decimals, v);
+    const int n = std::snprintf(buf, sizeof(buf), "%.*f", decimals, v);
+    if (n <= 0) return std::string();
     return buf;
 }
 
@@ -130,9 +131,10 @@ PcdvStatus runFeatureExtract(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
 
     std::vector<Eigen::Vector3f> pts;
     pts.reserve(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i)
-        pts.emplace_back(req->input.xyz[3 * i], req->input.xyz[3 * i + 1],
-                         req->input.xyz[3 * i + 2]);
+    for (int i = 0; i < n; ++i) {
+        const size_t b = static_cast<size_t>(i) * 3;
+        pts.emplace_back(req->input.xyz[b], req->input.xyz[b + 1], req->input.xyz[b + 2]);
+    }
 
     // DL 局部形状先验（可选）：模型/后端不可用时自动回退纯经典，回退原因写入 logText。
     FeatureDlPrior dlLocal;

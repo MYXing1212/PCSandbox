@@ -122,8 +122,6 @@ QString runUiSelfCheck(QWidget* window) {
         if (ok) ++pass;
         else ++fail;
     };
-    const auto info = [&](const QString& text) { lines << QStringLiteral("       ") + text; };
-
     if (!window) return QStringLiteral("FAIL 无窗口");
 
     auto* views = window->findChild<pcdv::render::ViewportLayoutWidget*>();

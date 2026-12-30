@@ -44,7 +44,7 @@ void ProviderRegistry::scanPlugins(const QString& pluginsDir) {
                       provider->providerId().toStdString() + " list_algorithms 非法 JSON");
             continue;
         }
-        for (const QJsonValue& v : doc.array()) {
+        for (const auto& v : doc.array()) {
             const QJsonObject o = v.toObject();
             AlgoMeta m;
             m.id = o.value("id").toString();
@@ -58,7 +58,7 @@ void ProviderRegistry::scanPlugins(const QString& pluginsDir) {
             m.modelDir = o.value("model_dir").toString();
             m.providerDll = path;
             const QJsonArray metrics = o.value("metrics").toArray();
-            for (const QJsonValue& mk : metrics) m.metrics << mk.toString();
+            for (const auto& mk : metrics) m.metrics << mk.toString();
             if (!m.id.isEmpty()) m_algos.push_back(std::move(m));
         }
     }

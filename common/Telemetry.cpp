@@ -13,7 +13,10 @@ namespace pcdv {
 namespace {
 
 std::mutex g_mu;
-std::string g_dir = "out/telemetry";
+std::string& dirStorage() {
+    static std::string dir = "out/telemetry";
+    return dir;
+}
 
 std::string utcIsoNow() {
     using namespace std::chrono;
@@ -21,15 +24,16 @@ std::string utcIsoNow() {
     const std::time_t t = system_clock::to_time_t(now);
     std::tm tm{};
 #ifdef _WIN32
-    gmtime_s(&tm, &t);
+    if (gmtime_s(&tm, &t) != 0) return std::string("1970-01-01T00:00:00.000Z");
 #else
-    gmtime_r(&t, &tm);
+    if (gmtime_r(&t, &tm) == nullptr) return std::string("1970-01-01T00:00:00.000Z");
 #endif
     const auto ms = duration_cast<milliseconds>(now.time_since_epoch()) % 1000;
     char buf[40];
-    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
-                  tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min,
-                  tm.tm_sec, static_cast<int>(ms.count()));
+    const int n = std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
+                                tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
+                                tm.tm_min, tm.tm_sec, static_cast<int>(ms.count()));
+    if (n <= 0) return std::string("1970-01-01T00:00:00.000Z");
     return buf;
 }
 
@@ -37,12 +41,12 @@ std::string utcIsoNow() {
 
 void Telemetry::init(const std::string& dir) {
     std::lock_guard<std::mutex> lk(g_mu);
-    if (!dir.empty()) g_dir = dir;
+    if (!dir.empty()) dirStorage() = dir;
 }
 
 std::string Telemetry::dir() {
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_dir;
+    return dirStorage();
 }
 
 std::string Telemetry::escape(const std::string& s) {
@@ -59,8 +63,8 @@ std::string Telemetry::escape(const std::string& s) {
             default:
                 if (u < 0x20) {
                     char buf[8];
-                    std::snprintf(buf, sizeof(buf), "\\u%04x", u);
-                    out += buf;
+                    const int n = std::snprintf(buf, sizeof(buf), "\\u%04x", u);
+                    if (n > 0) out += buf;
                 } else {
                     out += c;
                 }
@@ -74,7 +78,7 @@ bool Telemetry::event(const std::string& name, const std::string& sessionId,
     std::string dirCopy;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        dirCopy = g_dir;
+        dirCopy = dirStorage();
     }
     std::error_code ec;
     std::filesystem::create_directories(dirCopy, ec);

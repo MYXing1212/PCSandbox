@@ -18,7 +18,7 @@ InferenceManager::InferenceManager() {
     const GpuInfo gi = CudaContext::instance().probeGpu();
     Log::info("InferenceManager",
               gi.available ? "GPU: " + gi.name + " 显存 " +
-                                 std::to_string(gi.totalMemBytes / (1024 * 1024)) + "MB"
+                                 std::to_string(gi.totalMemBytes / (1024ull * 1024ull)) + "MB"
                            : "GPU 不可用：全功能 CPU 模式（AC-11 回退）");
     refreshAllStatus();
 }

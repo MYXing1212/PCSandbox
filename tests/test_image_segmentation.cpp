@@ -157,7 +157,8 @@ ImageFrame makeDepthScene() {
     float mn = 1e9f, mx = -1e9f;
     for (int y = 0; y < H; ++y) {
         for (int x = 0; x < W; ++x) {
-            float mm = 600.0f + 0.05f * (x - W / 2) + 0.03f * (y - H / 2);
+            float mm = 600.0f + 0.05f * (static_cast<float>(x) - static_cast<float>(W) / 2.0f) +
+                       0.03f * (static_cast<float>(y) - static_cast<float>(H) / 2.0f);
             for (const auto& b : blocks)
                 if (x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1) { mm = b.mm; break; }
             const float raw = std::round((mm - offset) / scale);
@@ -441,7 +442,7 @@ TEST(ImageSegmentation, PerformanceOnLargeScene) {
     // 960x640 较大场景（接近样例 panel_rgb 尺寸），点提示 + 相似搜索应保持交互级耗时
     const int W = 960, H = 640;
     ImageFrame f = baseFrame(W, H, 44, 50, 60);
-    for (int i = 0; i < 6; ++i) fillDisc(f, 170.0 + (i % 4) * 200.0, 160.0 + (i / 4) * 300.0, 42, 206, 128, 72);
+    for (int i = 0; i < 6; ++i) fillDisc(f, 170.0 + (i % 4) * 200.0, 160.0 + (i / 4.0) * 300.0, 42, 206, 128, 72);
     addNoise(f, 3, 31);
     PromptSet ps;
     ps.points.push_back({170.0f, 130.0f, true});
@@ -476,7 +477,7 @@ TEST(SegImageIO, ReadsRgbGrayDepthSamples) {
         EXPECT_TRUE(f.sourceGray);
         EXPECT_EQ(f.kindText(), std::string("灰度"));
         // 灰度扩展：R=G=B
-        const size_t i = (100 * 800 + 100) * 3;
+        const size_t i = (static_cast<size_t>(100) * 800 + 100) * 3;
         EXPECT_EQ(f.rgb[i], f.rgb[i + 1]);
         EXPECT_EQ(f.rgb[i + 1], f.rgb[i + 2]);
     }

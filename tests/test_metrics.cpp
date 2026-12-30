@@ -79,6 +79,22 @@ TEST(Metrics, RegisterTranslationIsDetected) {
     EXPECT_EQ(find(r.entries, "rte"), nullptr) << "无 GT 时不应给 RTE";
 }
 
+TEST(Metrics, RegisterNullEstimateWithGtDoesNotCrash) {
+    // 审计 P0 回归：T == nullptr 且 Tgt != nullptr 时曾把 nullptr 传入 toMat 崩溃。
+    // 正确行为：RMSE/overlap 用单位阵占位继续算，RRE/RTE 不输出（无估计位姿可比较）。
+    const float src[] = {0,0,0, 1,0,0};
+    const float identity[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    const auto r = pcdv::algo::computeRegisterMetrics(src, 2, src, 2, nullptr, identity, 0.1);
+    const auto* rmse = find(r.entries, "rmse");
+    const auto* ov = find(r.entries, "overlap");
+    ASSERT_NE(rmse, nullptr);
+    ASSERT_NE(ov, nullptr);
+    EXPECT_NEAR(rmse->value, 0.0, 1e-5);
+    EXPECT_NEAR(ov->value, 1.0, 1e-6);
+    EXPECT_EQ(find(r.entries, "rre"), nullptr) << "无估计位姿时不应给 RRE";
+    EXPECT_EQ(find(r.entries, "rte"), nullptr) << "无估计位姿时不应给 RTE";
+}
+
 TEST(Metrics, DefectPerfectPredictionRecallAndAucOne) {
     // 0=OK, 1=凹坑；6 点中 2 个缺陷
     const uint8_t pred[] = {0,0,1,0,1,0};

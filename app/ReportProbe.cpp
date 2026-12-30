@@ -107,7 +107,7 @@ struct JobOutcome {
 /** 在指标 JSON 的 metrics 数组中查 key 对应数值；未找到返回 false。 */
 bool jsonMetric(const QJsonDocument& doc, const QString& key, double* valueOut = nullptr) {
     if (!doc.isObject()) return false;
-    for (const QJsonValue& v : doc.object().value(QStringLiteral("metrics")).toArray()) {
+    for (const auto& v : doc.object().value(QStringLiteral("metrics")).toArray()) {
         const QJsonObject mo = v.toObject();
         if (mo.value(QStringLiteral("key")).toString() == key) {
             if (valueOut) *valueOut = mo.value(QStringLiteral("value")).toDouble();
@@ -234,7 +234,7 @@ private:
     QString importPointCloud(const QString& path, const QString& id, const QString& title,
                              const QString& shotFile = QString(),
                              const QString& caption = QString()) {
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         QElapsedTimer t;
         t.start();
         m_window->importPath(path);
@@ -268,7 +268,7 @@ private:
     QString importDepth(const QString& path, const QString& id, const QString& title,
                         const QString& shotFile = QString(),
                         const QString& caption = QString()) {
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         QElapsedTimer t;
         t.start();
         m_window->importPath(path);
@@ -621,7 +621,7 @@ int Probe::run() {
 
     // 容错 1：不存在的文件
     {
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         m_window->importPath(d + QStringLiteral("/__no_such_file__.xyz"));
         pump(500);
         const bool ok = m_doc->ids().size() == before;
@@ -636,7 +636,7 @@ int Probe::run() {
             f.write("not a real las file\n");
             f.close();
         }
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         m_window->importPath(m_dir + QStringLiteral("/dummy.las"));
         pump(900);
         const bool ok = m_doc->ids().size() == before;
@@ -1217,7 +1217,7 @@ int Probe::run() {
             QString devText;
             const QJsonDocument md = QJsonDocument::fromJson(of.metricsJson.toUtf8());
             if (md.isObject()) {
-                for (const QJsonValue& mv : md.object().value(QStringLiteral("metrics")).toArray()) {
+                for (const auto& mv : md.object().value(QStringLiteral("metrics")).toArray()) {
                     const QJsonObject mo = mv.toObject();
                     if (mo.value(QStringLiteral("key")).toString() == QStringLiteral("aabb_x_dev")) {
                         xFail = mo.value(QStringLiteral("pass")).isBool() &&
@@ -1267,7 +1267,7 @@ int Probe::run() {
             QSet<QString> seen;
             const QJsonDocument md = QJsonDocument::fromJson(o.metricsJson.toUtf8());
             if (md.isObject()) {
-                for (const QJsonValue& mv : md.object().value(QStringLiteral("metrics")).toArray()) {
+                for (const auto& mv : md.object().value(QStringLiteral("metrics")).toArray()) {
                     const QJsonObject mo = mv.toObject();
                     const QString k = mo.value(QStringLiteral("key")).toString();
                     if (k == QStringLiteral("aabb_x_dev") || k == QStringLiteral("aabb_y_dev") ||
@@ -1317,7 +1317,7 @@ int Probe::run() {
         const int cyls = dataObj.value(QStringLiteral("cylinders")).toInt();
         const int holes = dataObj.value(QStringLiteral("holes")).toInt();
         QStringList radii;
-        for (const QJsonValue& v : dataObj.value(QStringLiteral("hole_radii")).toArray())
+        for (const auto& v : dataObj.value(QStringLiteral("hole_radii")).toArray())
             radii << QString::number(v.toDouble(), 'f', 2);
         bool hintOk = false;
         if (o.ok) {
@@ -1365,7 +1365,7 @@ int Probe::run() {
                 const QJsonDocument doc = QJsonDocument::fromJson(rf.readAll());
                 if (doc.isObject()) {
                     const QJsonObject ro = doc.object();
-                    for (const QJsonValue& v : ro.value(QStringLiteral("results")).toArray()) {
+                    for (const auto& v : ro.value(QStringLiteral("results")).toArray()) {
                         const QString aid = v.toObject().value(QStringLiteral("algorithm_id")).toString();
                         if (!aid.isEmpty()) repAlgoIds << aid;
                     }

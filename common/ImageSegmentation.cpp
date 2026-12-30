@@ -164,9 +164,10 @@ WorkImage buildWorkImage(const ImageFrame& frame, int maxDim, double depthWeight
             for (int yy = y0; yy < y1; ++yy) {
                 const uint8_t* row = frame.rgb.data() + static_cast<size_t>(yy) * fw * 3;
                 for (int xx = x0; xx < x1; ++xx) {
-                    r += row[3 * xx];
-                    g += row[3 * xx + 1];
-                    b += row[3 * xx + 2];
+                    const size_t o = static_cast<size_t>(xx) * 3;
+                    r += row[o];
+                    g += row[o + 1];
+                    b += row[o + 2];
                     ++cnt;
                 }
             }
@@ -233,7 +234,7 @@ WorkImage buildWorkImage(const ImageFrame& frame, int maxDim, double depthWeight
                             }
                         }
                     }
-                    w.d[idx] = acc / std::max(1, cnt);
+                    w.d[idx] = acc / static_cast<float>(std::max(1, cnt));
                 }
             }
         }
@@ -319,7 +320,8 @@ void stampDisc(std::vector<uint8_t>& mask, int w, int h, float cx, float cy, flo
     const float r2 = radius * radius;
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            const float dx = (x + 0.5f) - cx, dy = (y + 0.5f) - cy;
+            const float dx = (static_cast<float>(x) + 0.5f) - cx,
+                        dy = (static_cast<float>(y) + 0.5f) - cy;
             if (dx * dx + dy * dy <= r2) mask[static_cast<size_t>(y) * w + x] = 1;
         }
     }
@@ -340,7 +342,8 @@ void stampPointSeed(const WorkImage& wi, std::vector<uint8_t>& mask, float wx, f
     bool any = false;
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            const float dx = (x + 0.5f) - wx, dy = (y + 0.5f) - wy;
+            const float dx = (static_cast<float>(x) + 0.5f) - wx,
+                        dy = (static_cast<float>(y) + 0.5f) - wy;
             if (dx * dx + dy * dy > r2) continue;
             const size_t i = static_cast<size_t>(y) * w + x;
             if (labDist2(wi.lab(static_cast<int>(i)), ref) <= thr) {
@@ -461,6 +464,7 @@ public:
         const int n = static_cast<int>(m_head.size());
         m_level.assign(static_cast<size_t>(n), -1);
         m_cur.assign(static_cast<size_t>(n), -1);
+        m_path.reserve(static_cast<size_t>(n));
         long long flow = 0;
         const long long INF = std::numeric_limits<long long>::max() / 4;
         while (bfs(s, t, n)) {
@@ -513,27 +517,59 @@ private:
         }
         return m_level[static_cast<size_t>(t)] >= 0;
     }
-    long long dfs(int u, int t, long long f) {
-        if (u == t) return f;
-        int& e = m_cur[static_cast<size_t>(u)];
-        for (; e >= 0; e = m_edges[static_cast<size_t>(e)].next) {
-            Edge& ed = m_edges[static_cast<size_t>(e)];
-            if (ed.cap <= 0 || m_level[static_cast<size_t>(ed.to)] != m_level[static_cast<size_t>(u)] + 1)
-                continue;
-            const long long d = dfs(ed.to, t, std::min(f, ed.cap));
-            if (d > 0) {
-                ed.cap -= d;
-                m_edges[static_cast<size_t>(e ^ 1)].cap += d;
+    /** 沿 level 图找一条增广路（单路径返回）；显式栈实现，最大深度等于 level 层数，
+        不受线程栈大小限制（审计 P2：原递归版在超长增广路上有栈溢出风险）。 */
+    long long dfs(int s, int t, long long f) {
+        m_path.clear();
+        m_path.push_back({s, m_cur[static_cast<size_t>(s)], f});
+        while (!m_path.empty()) {
+            Frame& fr = m_path.back();
+            if (fr.u == t) {
+                const long long d = fr.f;
+                for (size_t k = 1; k < m_path.size(); ++k) {
+                    const int pe = m_path[k - 1].edge;
+                    m_edges[static_cast<size_t>(pe)].cap -= d;
+                    m_edges[static_cast<size_t>(pe ^ 1)].cap += d;
+                }
                 return d;
             }
+            int e = fr.edge;
+            while (e >= 0) {
+                const Edge& ed = m_edges[static_cast<size_t>(e)];
+                if (ed.cap > 0 &&
+                    m_level[static_cast<size_t>(ed.to)] ==
+                        m_level[static_cast<size_t>(fr.u)] + 1)
+                    break;
+                e = ed.next;
+            }
+            fr.edge = e;
+            m_cur[static_cast<size_t>(fr.u)] = e;
+            if (e < 0) {
+                m_path.pop_back();
+                if (!m_path.empty()) {
+                    Frame& par = m_path.back();
+                    if (par.edge >= 0) par.edge = m_edges[static_cast<size_t>(par.edge)].next;
+                    m_cur[static_cast<size_t>(par.u)] = par.edge;
+                }
+                continue;
+            }
+            const int v = m_edges[static_cast<size_t>(e)].to;
+            const long long nf = std::min(fr.f, m_edges[static_cast<size_t>(e)].cap);
+            m_path.push_back({v, m_cur[static_cast<size_t>(v)], nf});
         }
         return 0;
     }
 
+    struct Frame {
+        int u;
+        int edge;
+        long long f;
+    };
     std::vector<int> m_head;
     std::vector<Edge> m_edges;
     std::vector<int> m_level;
     std::vector<int> m_cur;
+    std::vector<Frame> m_path;
 };
 
 // ---------------- 全分辨率引导滤波（灰度引导） ----------------
@@ -550,7 +586,9 @@ struct GuideIntegral {
         lum.resize(n);
         for (size_t i = 0; i < n; ++i) {
             const uint8_t* p = frame.rgb.data() + i * 3;
-            lum[i] = (0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]) / 255.0f;
+            lum[i] = (0.299f * static_cast<float>(p[0]) + 0.587f * static_cast<float>(p[1]) +
+                      0.114f * static_cast<float>(p[2])) /
+                     255.0f;
         }
         const size_t stride = static_cast<size_t>(w) + 1;
         ii.assign(stride * (static_cast<size_t>(h) + 1), 0.0);
@@ -775,7 +813,8 @@ std::vector<float> computeGradientMap(const WorkImage& wi, bool usedDepth, doubl
         }
     }
     std::vector<float> tmp = g;
-    const size_t k = std::min(tmp.size() - 1, static_cast<size_t>(tmp.size() * 0.95));
+    const size_t k = std::min(tmp.size() - 1,
+                              static_cast<size_t>(static_cast<double>(tmp.size()) * 0.95));
     if (k > 0) {
         std::nth_element(tmp.begin(), tmp.begin() + static_cast<long long>(k), tmp.end());
         const float ref = std::max(tmp[k], 0.04f);
@@ -1251,7 +1290,7 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
     }
 
     // ---- 提示点栅格化 ----
-    const float rPos = clampf(std::min(w, h) * 0.010f, 2.0f, 8.0f);
+    const float rPos = clampf(static_cast<float>(std::min(w, h)) * 0.010f, 2.0f, 8.0f);
     std::vector<uint8_t> pickMask(N, 0), seedFg(N, 0), seedBg(N, 0), hardBg(N, 0), negUser(N, 0);
     std::vector<uint8_t> histBgMask(N, 0);
     size_t posCount = 0, negCount = 0;
@@ -1275,7 +1314,7 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
     if (hasRegion) {
         for (size_t i = 0; i < N; ++i) hardBg[i] = roi[i] ? 0 : 1;
         const std::vector<float> outDist = chamferDistTo(roi, w, h);
-        float band = clampf(std::min(w, h) * 0.03f, 2.0f, 6.0f);
+        float band = clampf(static_cast<float>(std::min(w, h)) * 0.03f, 2.0f, 6.0f);
         size_t bgBand = 0;
         for (size_t i = 0; i < N; ++i) {
             if (!roi[i] && outDist[i] <= band) {
@@ -1313,7 +1352,8 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
                     score -= static_cast<float>(wd) * std::log(bgTmp.pd[static_cast<size_t>(depthBin(wi.d[i]))]);
                 anom.emplace_back(score, static_cast<int>(i));
             }
-            const size_t want = std::clamp<size_t>(static_cast<size_t>(roiCount * 0.25),
+            const size_t want = std::clamp<size_t>(
+                static_cast<size_t>(static_cast<double>(roiCount) * 0.25),
                                                    std::min<size_t>(roiCount, 8), 6000);
             if (anom.size() > want) {
                 std::nth_element(anom.begin(), anom.begin() + static_cast<long long>(want), anom.end(),
@@ -1438,8 +1478,10 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
             }
         }
     }
-    const double betaC = 1.0 / (2.0 * std::max(cntC ? sumC / cntC : 1.0, 1.0));
-    const double betaD = 1.0 / (2.0 * std::max(cntD ? sumD / cntD : 0.0004, 0.0004));
+    const double betaC =
+        1.0 / (2.0 * std::max(cntC ? sumC / static_cast<double>(cntC) : 1.0, 1.0));
+    const double betaD =
+        1.0 / (2.0 * std::max(cntD ? sumD / static_cast<double>(cntD) : 0.0004, 0.0004));
     const double lambda = 1.2 + 2.6 * opt.edgeSensitivity;
 
     // ---- 梯度（懒计算） ----
@@ -1520,7 +1562,7 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
         std::vector<uint8_t> inv(N, 0);
         for (size_t i = 0; i < N; ++i) inv[i] = m[i] ? 0 : 1;
         const Comps bg = labelComponents(inv, w, h, true);
-        const int holeMax = std::max(4, static_cast<int>(N * 0.0004));
+        const int holeMax = std::max(4, static_cast<int>(static_cast<double>(N) * 0.0004));
         std::vector<uint8_t> fill(static_cast<size_t>(bg.count), 0);
         for (int c = 0; c < bg.count; ++c)
             if (!bg.border[static_cast<size_t>(c)] && bg.size[static_cast<size_t>(c)] <= holeMax)
@@ -1778,7 +1820,7 @@ SegResult segmentImage(const ImageFrame& frame, const PromptSet& prompts, const 
                         ++cnt;
                     }
                 }
-                smooth[static_cast<size_t>(y) * w + x] = acc / std::max(1, cnt);
+                smooth[static_cast<size_t>(y) * w + x] = acc / static_cast<float>(std::max(1, cnt));
             }
         }
         const std::vector<uint8_t> pDil = dilate(primaryWork, w, h, 2);

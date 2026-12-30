@@ -28,30 +28,36 @@ bool isStrippedKey(const QString& k) {
            k == QStringLiteral("run_id") || k == QStringLiteral("session_id");
 }
 
-QJsonValue stripValue(const QJsonValue& v);
+constexpr int kMaxStripDepth = 64;
 
-QJsonObject stripObject(const QJsonObject& o) {
+QJsonValue stripValue(const QJsonValue& v, int depth);
+
+// NOLINTNEXTLINE(misc-no-recursion) —— 递归深度由 kMaxStripDepth 硬上限约束
+QJsonObject stripObject(const QJsonObject& o, int depth) {
+    if (depth > kMaxStripDepth) return o;  // 超深嵌套原样返回，避免栈溢出
     QJsonObject out;
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (isStrippedKey(it.key())) continue;
-        out.insert(it.key(), stripValue(it.value()));
+        out.insert(it.key(), stripValue(it.value(), depth + 1));
     }
     return out;
 }
 
-QJsonValue stripValue(const QJsonValue& v) {
-    if (v.isObject()) return QJsonValue(stripObject(v.toObject()));
+// NOLINTNEXTLINE(misc-no-recursion) —— 递归深度由 kMaxStripDepth 硬上限约束
+QJsonValue stripValue(const QJsonValue& v, int depth) {
+    if (depth > kMaxStripDepth) return v;
+    if (v.isObject()) return QJsonValue(stripObject(v.toObject(), depth));
     if (v.isArray()) {
         QJsonArray arr;
-        for (const QJsonValue& e : v.toArray()) {
+        for (const auto& e : v.toArray()) {
             // metrics 数组元素是 {key: <指标键>, value: ...}：按指标键剔除耗时/易变项
             if (e.isObject()) {
                 const QJsonObject eo = e.toObject();
                 const QString mk = eo.value(QStringLiteral("key")).toString();
                 if (!mk.isEmpty() && isStrippedKey(mk)) continue;
-                arr.append(stripObject(eo));
+                arr.append(stripObject(eo, depth + 1));
             } else {
-                arr.append(stripValue(e));
+                arr.append(stripValue(e, depth + 1));
             }
         }
         return QJsonValue(arr);
@@ -109,7 +115,7 @@ QJsonObject RunStore::flattenMetrics(const QString& metricsJson) {
     QJsonObject flat;
     const QJsonObject obj = parseMetricsObject(metricsJson);
     if (obj.isEmpty()) return flat;
-    for (const QJsonValue& v : obj.value(QStringLiteral("metrics")).toArray()) {
+    for (const auto& v : obj.value(QStringLiteral("metrics")).toArray()) {
         const QJsonObject m = v.toObject();
         const QString key = m.value(QStringLiteral("key")).toString();
         if (key.isEmpty() || key == QStringLiteral("elapsed_ms")) continue;
@@ -296,7 +302,7 @@ bool RunStore::parseRunJson(const QJsonObject& obj, RunRecord& out, QString* err
     const QJsonObject params = obj.value(QStringLiteral("params")).toObject();
     out.paramsPreset = params.value(QStringLiteral("preset")).toString();
     out.paramsExpanded = params.value(QStringLiteral("expanded")).toObject();
-    for (const QJsonValue& v : obj.value(QStringLiteral("inputs")).toArray()) {
+    for (const auto& v : obj.value(QStringLiteral("inputs")).toArray()) {
         const QJsonObject o = v.toObject();
         RunInput in;
         in.role = o.value(QStringLiteral("role")).toString();
@@ -322,7 +328,7 @@ bool RunStore::parseRunJson(const QJsonObject& obj, RunRecord& out, QString* err
     const QJsonObject a = obj.value(QStringLiteral("artifacts")).toObject();
     out.artifacts.instances = optString(a.value(QStringLiteral("instances")));
     out.artifacts.resultCloud = optString(a.value(QStringLiteral("result_cloud")));
-    for (const QJsonValue& s : a.value(QStringLiteral("screenshots")).toArray())
+    for (const auto& s : a.value(QStringLiteral("screenshots")).toArray())
         out.artifacts.screenshots.append(s.toString());
     out.artifacts.report = optString(a.value(QStringLiteral("report")));
     out.error = optString(obj.value(QStringLiteral("error")));
@@ -401,7 +407,7 @@ bool RunStore::canonicalDigest(const RunRecord& rec, RunDigest& out, QString* er
         if (in.hashMode != QStringLiteral("full")) out.strict = false;
     }
     canon.insert(QStringLiteral("inputs"), hashes);
-    canon.insert(QStringLiteral("metrics"), stripValue(metrics));
+    canon.insert(QStringLiteral("metrics"), stripValue(metrics, 0));
     const QByteArray payload = QJsonDocument(canon).toJson(QJsonDocument::Compact);
     out.digest = QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex());
     if (out.digest.isEmpty()) {

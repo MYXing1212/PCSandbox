@@ -201,7 +201,7 @@ void MetricsPanel::showResult(const QString& metricsJson, const QString& algoId,
         const int holes = dataObj.value(QStringLiteral("holes")).toInt();
         const int spheres = dataObj.value(QStringLiteral("spheres")).toInt();
         QStringList radii;
-        for (const QJsonValue& v : dataObj.value(QStringLiteral("hole_radii")).toArray())
+        for (const auto& v : dataObj.value(QStringLiteral("hole_radii")).toArray())
             radii << QString::number(v.toDouble(), 'f', 2);
         QString text = QStringLiteral("孔特征：识别 %1 个圆柱面，其中 %2 个为孔/内孔特征")
                            .arg(cyls).arg(holes);
@@ -322,7 +322,7 @@ void MetricsPanel::showResult(const QString& metricsJson, const QString& algoId,
         QStringList foot;
         double elapsed = 0.0;
         bool hasElapsed = false;
-        for (const QJsonValue& v : rootObj.value(QStringLiteral("metrics")).toArray()) {
+        for (const auto& v : rootObj.value(QStringLiteral("metrics")).toArray()) {
             const QJsonObject mo = v.toObject();
             if (mo.value(QStringLiteral("key")).toString() == QStringLiteral("elapsed_ms")) {
                 elapsed = mo.value(QStringLiteral("value")).toDouble();

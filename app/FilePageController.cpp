@@ -18,6 +18,8 @@
 #include <QMetaObject>
 #include <QUuid>
 
+#include <exception>
+
 namespace pcdv::app {
 
 FilePageController::FilePageController(
@@ -109,14 +111,37 @@ void FilePageController::importPath(const QString& path) {
     auto cloud = std::make_shared<pcdv::PointCloud>();
     if (m_views) m_views->setBusy(true);
     m_status->setRunning(true, QStringLiteral("加载 ") + info.fileName());
-    m_importThread = std::thread([this, p = path, c = cloud]() { importWorker(p, c); });
+    m_importThread = std::thread([this, p = path, c = cloud]() {
+        // 线程函数抛未捕获异常会直接 std::terminate；这里兜底并回到 UI 线程收尾。
+        try {
+            importWorker(p, c);
+        } catch (const std::exception& e) {
+            const QString msg = QStringLiteral("点云导入异常：") + QString::fromUtf8(e.what());
+            QMetaObject::invokeMethod(this, [this, msg]() {
+                pcdv::Log::error(QStringLiteral("IO").toStdString(), msg.toStdString());
+                if (m_views) m_views->setBusy(false);
+                m_status->setRunning(false);
+                emit statusMessage(msg);
+                emit importFinished(false);
+            }, Qt::QueuedConnection);
+        } catch (...) {
+            QMetaObject::invokeMethod(this, [this]() {
+                pcdv::Log::error(QStringLiteral("IO").toStdString(), "点云导入异常：未知异常");
+                if (m_views) m_views->setBusy(false);
+                m_status->setRunning(false);
+                emit statusMessage(QStringLiteral("点云导入异常：未知异常"));
+                emit importFinished(false);
+            }, Qt::QueuedConnection);
+        }
+    });
 }
 
 void FilePageController::importPaths(const QStringList& paths) {
     for (const QString& path : paths) importPath(path);
 }
 
-void FilePageController::importWorker(QString path, std::shared_ptr<pcdv::PointCloud> target) {
+void FilePageController::importWorker(const QString& path,
+                                      const std::shared_ptr<pcdv::PointCloud>& target) {
     std::string err;
     // 读入后回写来源路径：属性面板"来源"行读的就是它，不写永远是空白。
     target->setSourcePath(path.toStdString());
@@ -215,29 +240,51 @@ void FilePageController::importDepthPath(const QString& path) {
     m_status->setRunning(true, QStringLiteral("加载 ") + info.fileName());
     const std::string pathStd = path.toStdString();
     const QString name = info.fileName();
+    // 线程入口整体 try/catch；catch 内的 Qt 回调构造仍可能因内存分配抛出，
+    // 但此时无更外层可捕获，按 exception-escape 的受限检查口径豁免（审计已确认行为安全）。
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     m_depthThread = std::thread([this, pathStd, name, image]() {
-        std::string err;
-        const bool ok = pcdv::readDepthImage(pathStd, *image, err);
-        QMetaObject::invokeMethod(this, [this, ok, name, err, image]() {
-            if (ok) {
-                const QString id = m_document->addDepthImage(name, image);
-                m_depthEntityId = id;
-                if (m_views) m_views->setDepthImage(image, name);
-                m_document->setSelected(id);  // 树高亮 + 属性面板元数据
-                pcdv::Log::info(QStringLiteral("IO").toStdString(),
-                                "加载深度图 " + name.toStdString() + "（" +
-                                std::to_string(image->width()) + "x" + std::to_string(image->height()) + "，" +
-                                (image->calibrated() ? "已标定" : "未标定") + "）");
-                emit statusMessage(QStringLiteral("已加载深度图 %1（%2 × %3，%4）")
-                                       .arg(name).arg(image->width()).arg(image->height())
-                                       .arg(image->calibrated() ? QStringLiteral("已标定")
-                                                                : QStringLiteral("未标定")));
-            } else {
+        // 审计 P1：线程内异常不得逃逸（否则 std::terminate 终止整个 GUI 进程）。
+        try {
+            std::string err;
+            const bool ok = pcdv::readDepthImage(pathStd, *image, err);
+            QMetaObject::invokeMethod(this, [this, ok, name, err, image]() {
+                if (ok) {
+                    const QString id = m_document->addDepthImage(name, image);
+                    m_depthEntityId = id;
+                    if (m_views) m_views->setDepthImage(image, name);
+                    m_document->setSelected(id);  // 树高亮 + 属性面板元数据
+                    pcdv::Log::info(QStringLiteral("IO").toStdString(),
+                                    "加载深度图 " + name.toStdString() + "（" +
+                                    std::to_string(image->width()) + "x" + std::to_string(image->height()) + "，" +
+                                    (image->calibrated() ? "已标定" : "未标定") + "）");
+                    emit statusMessage(QStringLiteral("已加载深度图 %1（%2 × %3，%4）")
+                                           .arg(name).arg(image->width()).arg(image->height())
+                                           .arg(image->calibrated() ? QStringLiteral("已标定")
+                                                                    : QStringLiteral("未标定")));
+                } else {
+                    pcdv::Log::error(QStringLiteral("IO").toStdString(), err);
+                }
+                m_status->setRunning(false);
+                emit importFinished(ok);
+            }, Qt::QueuedConnection);
+        } catch (const std::exception& e) {
+            const std::string err = std::string("深度图导入异常：") + e.what();
+            // NOLINTNEXTLINE(bugprone-exception-escape) —— 队列回调 lambda，异常由 Qt 事件循环隔离
+            QMetaObject::invokeMethod(this, [this, name, err]() {
                 pcdv::Log::error(QStringLiteral("IO").toStdString(), err);
-            }
-            m_status->setRunning(false);
-            emit importFinished(ok);
-        }, Qt::QueuedConnection);
+                emit statusMessage(QStringLiteral("加载深度图失败：") + name);
+                m_status->setRunning(false);
+                emit importFinished(false);
+            }, Qt::QueuedConnection);
+        } catch (...) {
+            QMetaObject::invokeMethod(this, [this, name]() {
+                pcdv::Log::error(QStringLiteral("IO").toStdString(), "深度图导入异常：未知异常");
+                emit statusMessage(QStringLiteral("加载深度图失败：") + name);
+                m_status->setRunning(false);
+                emit importFinished(false);
+            }, Qt::QueuedConnection);
+        }
     });
 }
 

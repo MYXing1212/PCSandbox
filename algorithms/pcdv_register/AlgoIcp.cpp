@@ -106,7 +106,7 @@ PcdvStatus runIcpFrom(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
                        .squaredNorm();
         }
         err /= static_cast<double>(cnt);
-        if (std::abs(prevErr - err) < tolerance) { prevErr = err; break; }
+        if (std::abs(prevErr - err) < tolerance) break;
         prevErr = err;
     }
 

@@ -24,7 +24,7 @@ BackendBase::BackendBase(const char* id, ReadyPolicy policy, bool libraryAvailab
 
 void BackendBase::setReason(const char* text) {
     if (!text) { m_reasonBuf[0] = '\0'; return; }
-    std::snprintf(m_reasonBuf, sizeof(m_reasonBuf), "%s", text);
+    if (std::snprintf(m_reasonBuf, sizeof(m_reasonBuf), "%s", text) <= 0) m_reasonBuf[0] = '\0';
     m_status.reason = m_reasonBuf;
 }
 
@@ -76,8 +76,8 @@ void BackendBase::refreshStatus(const ModelSpec* spec) {
         setReason(haveHint ? m_extraHint : "");
     } else if (haveHint && why && why[0] != '\0') {
         char joined[sizeof(m_reasonBuf)];
-        std::snprintf(joined, sizeof(joined), "%s；%s", why, m_extraHint);
-        setReason(joined);
+        if (std::snprintf(joined, sizeof(joined), "%s；%s", why, m_extraHint) > 0) setReason(joined);
+        else setReason(why);
     } else {
         setReason(why);
     }

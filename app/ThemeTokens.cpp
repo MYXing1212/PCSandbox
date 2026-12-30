@@ -84,7 +84,10 @@ void ThemeTokens::insertWithAliases(const QString& cssName, const QString& resol
     if (!alias.isEmpty()) m_values.insert(alias, resolved);
 }
 
-void ThemeTokens::flatten(const QJsonObject& obj, const QString& prefix) {
+// NOLINTNEXTLINE(misc-no-recursion) —— 递归深度由 kMaxFlattenDepth 硬上限约束
+void ThemeTokens::flatten(const QJsonObject& obj, const QString& prefix, int depth) {
+    constexpr int kMaxFlattenDepth = 32;
+    if (depth > kMaxFlattenDepth) return;  // 超深 token 嵌套直接忽略，避免栈溢出
     for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
         const QString key = it.key();
         if (key.startsWith(QLatin1Char('$'))) continue;
@@ -99,7 +102,7 @@ void ThemeTokens::flatten(const QJsonObject& obj, const QString& prefix) {
                 insertWithAliases(cssName, resolveReferences(raw));
                 m_values.insert(path, value(cssName));  // 兼容嵌套键查询
             } else {
-                flatten(v.toObject(), path);
+                flatten(v.toObject(), path, depth + 1);
             }
         } else if (v.isString() || v.isDouble() || v.isBool()) {
             // 兼容扁平格式：{ "color": { "bg": "#14161A" } } / app/design_tokens.json。

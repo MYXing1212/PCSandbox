@@ -138,7 +138,6 @@ QString ShortcutsPanel::titleText() const { return m_title ? m_title->text() : Q
 void ShortcutsPanel::popupCentered(QWidget* host) {
     if (!host) return;
     adjustSize();
-    const QSize s = sizeHint().expandedTo(QSize(820, 0));
     resize(820, sizeHint().height());
     const QPoint topLeft = host->rect().center() - QPoint(width() / 2, height() / 2);
     move(QPoint(qMax(8, topLeft.x()), qMax(8, topLeft.y())));

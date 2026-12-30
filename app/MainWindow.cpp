@@ -594,7 +594,7 @@ void MainWindow::runCommandText(const QString& text) {
         static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
                                        QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
                                        QStringLiteral("tab.measure"), QStringLiteral("tab.seg")};
-        const int idx = order.indexOf(qkey);
+        const int idx = static_cast<int>(order.indexOf(qkey));
         if (idx >= 0) ribbonBar()->setCurrentIndex(idx);
         else m_status->setModeText(QString::fromUtf8(pcdv::commandIntentHint()));
         return;
@@ -708,7 +708,7 @@ QStringList tailLines(const QString& path, int maxBytes, int maxLines) {
     if (size > maxBytes) f.seek(size - maxBytes);
     const QList<QByteArray> raw = f.readAll().split('\n');
     QStringList out;
-    for (int i = raw.size() - 1; i >= 0 && out.size() < maxLines; --i) {
+    for (int i = static_cast<int>(raw.size()) - 1; i >= 0 && out.size() < maxLines; --i) {
         const QString line = QString::fromUtf8(raw.at(i)).trimmed();
         if (!line.isEmpty()) out.prepend(line);
     }
@@ -867,7 +867,7 @@ void MainWindow::applyContextToBar(const QJsonObject& ctx) {
     } else {
         quint64 total = 0;
         QJsonObject sel;
-        for (const QJsonValue& v : ents) {
+        for (const auto& v : ents) {
             const QJsonObject e = v.toObject();
             total += static_cast<quint64>(e.value(QStringLiteral("points")).toDouble());
             if (e.value(QStringLiteral("id")).toString() == selId) sel = e;
@@ -963,7 +963,7 @@ QJsonObject MainWindow::handleAiUiTool(const QString& tool, const QJsonObject& a
             static const QStringList order{QStringLiteral("tab.file"), QStringLiteral("tab.denoise"),
                                            QStringLiteral("tab.register"), QStringLiteral("tab.defect"),
                                            QStringLiteral("tab.measure"), QStringLiteral("tab.seg")};
-            const int idx = order.indexOf(key);
+            const int idx = static_cast<int>(order.indexOf(key));
             if (idx < 0) {
                 return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error_code"), QStringLiteral("UI_ACTION_DENIED")},
                                    {QStringLiteral("error"), QStringLiteral("未知页签：") + key}};
@@ -1141,7 +1141,8 @@ void MainWindow::onTabChanged(int index) {
         case 2: m_registerController->activate(); break;
         case 3: m_defectController->activate(); break;
         case 4: m_measureController->activate(); break;
-        case 5: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
+        // 智能分割与其他页签统一用单视口承载（分割画布覆盖在视口之上）
+        case 5:
         default: m_views->setLayoutMode(pcdv::render::ViewportLayout::Single); break;
     }
     refreshAiContextFile();

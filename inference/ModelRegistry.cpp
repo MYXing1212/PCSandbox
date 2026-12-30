@@ -90,7 +90,7 @@ bool ModelRegistry::parseManifest(const std::string& dir, const std::string& alg
     char buf[8192];
     size_t n = 0;
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
-    std::fclose(f);
+    if (std::fclose(f) != 0) Log::warn("ModelRegistry", manifest.string() + " 关闭失败");
 
     rapidjson::Document d;
     if (d.Parse(text.c_str()).HasParseError() || !d.IsObject()) {

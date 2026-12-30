@@ -268,8 +268,7 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
             for (size_t i = 0; i < vals.size(); ++i) {
                 if (i > 0) dataJson += ",";
                 char buf[64];
-                std::snprintf(buf, sizeof(buf), "%.3f", vals[i]);
-                dataJson += buf;
+                if (std::snprintf(buf, sizeof(buf), "%.3f", vals[i]) > 0) dataJson += buf;
             }
             dataJson += "]";
         };

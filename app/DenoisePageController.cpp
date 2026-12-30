@@ -43,6 +43,8 @@ void DenoisePageController::addSyntheticNoise() {
     }
     auto noisy = std::make_shared<pcdv::PointCloud>(*src->cloud);
     auto& xyz = noisy->xyz();
+    // 合成噪声仅用于界面演示，固定种子保证多次点击产生同分布可复现噪声（非安全用途）。
+    // NOLINTNEXTLINE(cert-msc32-c, cert-msc51-cpp)
     std::mt19937 rng(20261206u);
     std::normal_distribution<float> gauss(0.0f, 0.004f);
     for (size_t i = 0; i < xyz.size(); ++i) xyz[i] += gauss(rng);

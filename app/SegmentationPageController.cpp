@@ -369,15 +369,16 @@ bool SegmentationPageController::loadSampleImage() {
                                       QStringLiteral("parts_rgb.png")};
     const QString dir = samplesDir();
     QString lastErr;
-    for (int k = 0; k < kSamples.size(); ++k) {
-        const int idx = (m_sampleCursor + k) % kSamples.size();
+    for (int k = 0; k < static_cast<int>(kSamples.size()); ++k) {
+        const int sampleCount = static_cast<int>(kSamples.size());
+        const int idx = (m_sampleCursor + k) % sampleCount;
         const QString path = dir + QLatin1Char('/') + kSamples.at(idx);
         if (!QFileInfo::exists(path)) {
             lastErr = path;
             continue;
         }
         if (importImageFile(path)) {
-            m_sampleCursor = (idx + 1) % kSamples.size();
+            m_sampleCursor = (idx + 1) % sampleCount;
             return true;
         }
         return false;

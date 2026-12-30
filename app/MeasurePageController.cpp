@@ -115,7 +115,7 @@ void MeasurePageController::onResultReady(const QString& entityId) {
     if (m_featurePanel->setResult(entityId, doc.object())) {
         emit featurePanelRequested();
         QString shortText;
-        for (const QJsonValue& mv : doc.object().value(QStringLiteral("metrics")).toArray()) {
+        for (const auto& mv : doc.object().value(QStringLiteral("metrics")).toArray()) {
             const QJsonObject mo = mv.toObject();
             const QString k = mo.value(QStringLiteral("key")).toString();
             if (k == QStringLiteral("coverage"))
@@ -189,7 +189,7 @@ void MeasurePageController::exportStep() {
     pcdv::Log::info(QStringLiteral("UI").toStdString(),
                     "STEP 已导出: " + dst.toStdString() + "（" + std::to_string(bytes) + " 字节）");
     emit statusMessage(QStringLiteral("已导出 STEP：%1（%2 KB · AP214IS/MM）")
-                           .arg(dst, QString::number(bytes / 1024.0, 'f', 1)));
+                           .arg(dst, QString::number(static_cast<double>(bytes) / 1024.0, 'f', 1)));
 }
 
 void MeasurePageController::exportReport() {
@@ -265,7 +265,7 @@ void MeasurePageController::exportReport() {
         const QJsonObject data = metricsObj.value(QStringLiteral("data")).toObject();
         const QJsonArray feats = data.value(QStringLiteral("features")).toArray();
         if (e->algoId == QStringLiteral("measure.feature-extract") && !feats.isEmpty()) {
-            lastFeatureCount = feats.size();
+            lastFeatureCount = static_cast<int>(feats.size());
             featureSummary = QJsonObject{
                 {QStringLiteral("algorithm_id"), e->algoId},
                 {QStringLiteral("entity_id"), e->id},
@@ -279,7 +279,7 @@ void MeasurePageController::exportReport() {
             };
         }
         if (e->algoId == QStringLiteral("measure.reverse-model")) {
-            if (lastFeatureCount == 0) lastFeatureCount = feats.size();
+            if (lastFeatureCount == 0) lastFeatureCount = static_cast<int>(feats.size());
             reverseSummary = QJsonObject{
                 {QStringLiteral("algorithm_id"), e->algoId},
                 {QStringLiteral("entity_id"), e->id},

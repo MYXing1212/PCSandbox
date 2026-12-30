@@ -13,9 +13,10 @@ namespace pcdv::algo {
 
 namespace {
 
-/** 4x4 行主序数组 → Eigen 矩阵。 */
+/** 4x4 行主序数组 → Eigen 矩阵（空指针按单位阵处理，调用方无需重复判空）。 */
 Eigen::Matrix4f toMat(const float* m) {
-    Eigen::Matrix4f T;
+    Eigen::Matrix4f T = Eigen::Matrix4f::Identity();
+    if (!m) return T;
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) T(r, c) = m[r * 4 + c];
     return T;
@@ -85,7 +86,8 @@ RegisterMetricSet computeRegisterMetrics(const float* srcXyz, uint64_t srcN,
     overlap.higherIsBetter = true;
     set.entries.push_back(overlap);
 
-    if (Tgt) {
+    // 估计位姿缺失时无法计算 RRE/RTE（估计=单位阵只是占位，不能当作真实估计参与误差评估）。
+    if (Tgt && T) {
         const Eigen::Matrix4f est = toMat(T);
         const Eigen::Matrix4f gt = toMat(Tgt);
         MetricEntry rre;

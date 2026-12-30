@@ -46,10 +46,9 @@ LoadedDll loadDll(const char* name) {
     LoadedDll d;
     d.mod = LoadLibraryA(name);
     if (!d.mod) return d;
-    d.execute = reinterpret_cast<ExecuteFn>(
-        reinterpret_cast<void*>(GetProcAddress(d.mod, "pcdv_algo_execute")));
-    d.freeOutput = reinterpret_cast<FreeOutputFn>(
-        reinterpret_cast<void*>(GetProcAddress(d.mod, "pcdv_algo_free_output")));
+    d.execute = reinterpret_cast<ExecuteFn>(GetProcAddress(d.mod, "pcdv_algo_execute"));
+    d.freeOutput =
+        reinterpret_cast<FreeOutputFn>(GetProcAddress(d.mod, "pcdv_algo_free_output"));
     return d;
 }
 
@@ -271,7 +270,7 @@ TEST(ProviderExecute, DefectSurfaceResidual检测浅凹坑并接入GT指标) {
     std::vector<float> xyz;
     std::vector<uint8_t> gtLabels;
     const int side = 60;
-    xyz.reserve(static_cast<size_t>(side * side * 3));
+    xyz.reserve(static_cast<size_t>(side) * static_cast<size_t>(side) * 3);
     for (int iy = 0; iy < side; ++iy) {
         for (int ix = 0; ix < side; ++ix) {
             const float x = (static_cast<float>(ix) - 29.5f) * 0.25f;
@@ -283,7 +282,7 @@ TEST(ProviderExecute, DefectSurfaceResidual检测浅凹坑并接入GT指标) {
             gtLabels.push_back(r2 <= 1.5f * 1.5f ? 1 : 0);
         }
     }
-    const uint64_t n = static_cast<uint64_t>(side * side);
+    const uint64_t n = static_cast<uint64_t>(side) * static_cast<uint64_t>(side);
     PcdvAlgoRequest req = makeRequest(
         "defect.surface-residual",
         "{\"defect_depth\":0.15,\"capture_radius\":2.5,\"normal_angle_deg\":50.0,\"max_planes\":2,"
@@ -591,7 +590,8 @@ TEST(ProviderExecute, DefectMultimodalAndTextPrompt) {
         std::vector<uint16_t> depth(16, 0);
         for (int y = 0; y < 4; ++y)
             for (int x = 0; x < 4; ++x)
-                depth[static_cast<size_t>(y * 4 + x)] = static_cast<uint16_t>(1000 + 200 * x + 50 * y);
+                depth[static_cast<size_t>(static_cast<size_t>(y) * 4 + static_cast<size_t>(x))] =
+                    static_cast<uint16_t>(1000 + 200 * x + 50 * y);
         PcdvAlgoRequest req = makeRequest("defect.multimodal-seg", "{}", xyz, modelDir);
         req.depth.depth = depth.data();
         req.depth.w = 4;

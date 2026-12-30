@@ -55,7 +55,7 @@ double medianNearestDistance(const std::vector<Eigen::Vector3f>& pts,
         }
         ds.push_back(best);
     }
-    std::nth_element(ds.begin(), ds.begin() + ds.size() / 2, ds.end());
+    std::nth_element(ds.begin(), ds.begin() + static_cast<std::ptrdiff_t>(ds.size() / 2), ds.end());
     return ds[ds.size() / 2];
 }
 

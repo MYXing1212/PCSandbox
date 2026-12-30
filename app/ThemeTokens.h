@@ -35,7 +35,7 @@ public:
 
 private:
     ThemeTokens() = default;
-    void flatten(const QJsonObject& obj, const QString& prefix);
+    void flatten(const QJsonObject& obj, const QString& prefix, int depth = 0);
     /** 把已生成的 CSS 变量名同时登记到代码里沿用的契约别名。 */
     void insertWithAliases(const QString& cssName, const QString& resolved);
     static QString kebab(const QString& text);

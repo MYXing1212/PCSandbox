@@ -42,9 +42,13 @@ bool saveRgb(const std::string& path, const std::vector<uint8_t>& rgb, int w, in
         return false;
     }
     cv::Mat m(h, w, CV_8UC3);
-    for (int y = 0; y < h; ++y)
-        std::copy(rgb.begin() + static_cast<size_t>(y) * w * 3,
-                  rgb.begin() + static_cast<size_t>(y + 1) * w * 3, m.ptr<uint8_t>(y));
+    for (int y = 0; y < h; ++y) {
+        const auto rowBegin = static_cast<std::ptrdiff_t>(static_cast<size_t>(y) *
+                                                           static_cast<size_t>(w) * 3);
+        const auto rowEnd = static_cast<std::ptrdiff_t>(static_cast<size_t>(y + 1) *
+                                                         static_cast<size_t>(w) * 3);
+        std::copy(rgb.begin() + rowBegin, rgb.begin() + rowEnd, m.ptr<uint8_t>(y));
+    }
     cv::Mat bgr;
     cv::cvtColor(m, bgr, cv::COLOR_RGB2BGR);
     if (!cv::imwrite(path, bgr)) {
@@ -247,6 +251,7 @@ bool exportSegmentationPackage(const SegResult& result, const ImageFrame& frame,
     push(pOverlay);
     const fs::path pJson = base / "result.json";
     std::vector<std::string> names;
+    names.reserve(files.size() + 1);
     for (const auto& f : files) names.push_back(fs::path(f).filename().string());
     names.push_back("result.json");
     if (!writeResultJson(result, pJson.string(), err, names)) return false;

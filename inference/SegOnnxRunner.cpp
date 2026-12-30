@@ -231,7 +231,8 @@ void buildPromptChannels(const ImageFrame& f, const PromptSet& ps, int S, std::v
         auto& dst = pt.positive ? pos : neg;
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x) {
-                const float dx = (x + 0.5f) - cx, dy = (y + 0.5f) - cy;
+                const float dx = (static_cast<float>(x) + 0.5f) - cx,
+                            dy = (static_cast<float>(y) + 0.5f) - cy;
                 if (dx * dx + dy * dy <= r2) dst[static_cast<size_t>(y) * S + x] = 1.0f;
             }
     }
@@ -309,8 +310,8 @@ void bilinearRaw(const float* src, int sw, int sh, std::vector<float>& dst, int 
 void prepSamInput(const ImageFrame& f, int S, bool imagenet, bool nchw, std::vector<float>& out,
                   int& nw, int& nh, float& scale) {
     scale = static_cast<float>(S) / static_cast<float>(std::max(f.width, f.height));
-    nw = std::clamp(static_cast<int>(std::lround(f.width * scale)), 1, S);
-    nh = std::clamp(static_cast<int>(std::lround(f.height * scale)), 1, S);
+    nw = std::clamp(static_cast<int>(std::lround(static_cast<float>(f.width) * scale)), 1, S);
+    nh = std::clamp(static_cast<int>(std::lround(static_cast<float>(f.height) * scale)), 1, S);
     out.assign(static_cast<size_t>(3) * S * S, 0.0f);
     const float mean[3] = {0.485f, 0.456f, 0.406f};
     const float sd[3] = {0.229f, 0.224f, 0.225f};
@@ -408,10 +409,11 @@ void appendRegionPoints(const PromptSet& ps, const ImageFrame& f, bool boxMode,
     if (r.kind == RegionKind::Rect) {
         for (int j = 0; j < 3; ++j)
             for (int i = 0; i < 3; ++i)
-                add(x0 + bw * (0.2f + 0.3f * i), y0 + bh * (0.2f + 0.3f * j), 1);
+                add(x0 + bw * (0.2f + 0.3f * static_cast<float>(i)),
+                    y0 + bh * (0.2f + 0.3f * static_cast<float>(j)), 1);
         const float mx = 0.10f * bw, my = 0.10f * bh;
         for (int k = 0; k < 3; ++k) {
-            const float fx = k * 0.5f;
+            const float fx = static_cast<float>(k) * 0.5f;
             add(x0 + bw * fx, y0 - my, 0);
             add(x0 + bw * fx, y1 + my, 0);
         }
@@ -420,11 +422,11 @@ void appendRegionPoints(const PromptSet& ps, const ImageFrame& f, bool boxMode,
     } else if (r.kind == RegionKind::Circle) {
         add(r.cx, r.cy, 1);
         for (int k = 0; k < 6; ++k) {
-            const float t = 6.2831853f * k / 6.0f;
+            const float t = 6.2831853f * static_cast<float>(k) / 6.0f;
             add(r.cx + 0.55f * r.r * std::cos(t), r.cy + 0.55f * r.r * std::sin(t), 1);
         }
         for (int k = 0; k < 8; ++k) {
-            const float t = 6.2831853f * (k + 0.5f) / 8.0f;
+            const float t = 6.2831853f * (static_cast<float>(k) + 0.5f) / 8.0f;
             add(r.cx + 1.18f * r.r * std::cos(t), r.cy + 1.18f * r.r * std::sin(t), 0);
         }
     } else if (r.kind == RegionKind::Lasso && r.polygon.size() >= 3) {
@@ -439,7 +441,7 @@ void appendRegionPoints(const PromptSet& ps, const ImageFrame& f, bool boxMode,
             add(cx + 0.55f * (r.polygon[vi].first - cx), cy + 0.55f * (r.polygon[vi].second - cy), 1);
         }
         for (int i = 0; i < 8; ++i) {
-            const float t = 6.2831853f * (i + 0.5f) / 8.0f;
+            const float t = 6.2831853f * (static_cast<float>(i) + 0.5f) / 8.0f;
             add(0.5f * (x0 + x1) + 0.62f * bw * std::cos(t), 0.5f * (y0 + y1) + 0.62f * bh * std::sin(t), 0);
         }
     }
@@ -1059,8 +1061,10 @@ struct SegOnnxRunner::Impl {
             for (int d = 0; d < D; ++d) row[d] *= norm;
         }
         const auto patchOf = [&](float x, float y) {
-            const int px = std::clamp(static_cast<int>(x * g / frame.width), 0, g - 1);
-            const int py = std::clamp(static_cast<int>(y * g / frame.height), 0, g - 1);
+            const int px = std::clamp(
+                static_cast<int>(x * static_cast<float>(g) / static_cast<float>(frame.width)), 0, g - 1);
+            const int py = std::clamp(
+                static_cast<int>(y * static_cast<float>(g) / static_cast<float>(frame.height)), 0, g - 1);
             return py * g + px;
         };
         std::vector<float> protoPos(static_cast<size_t>(D), 0.0f);
@@ -1075,8 +1079,10 @@ struct SegOnnxRunner::Impl {
         if (ps.region.kind != RegionKind::None && ps.region.valid()) {
             for (int py = 0; py < g; ++py)
                 for (int px = 0; px < g; ++px) {
-                    const float cx = (px + 0.5f) * frame.width / g;
-                    const float cy = (py + 0.5f) * frame.height / g;
+                    const float cx = (static_cast<float>(px) + 0.5f) *
+                                     static_cast<float>(frame.width) / static_cast<float>(g);
+                    const float cy = (static_cast<float>(py) + 0.5f) *
+                                     static_cast<float>(frame.height) / static_cast<float>(g);
                     if (regionHitLocal(ps.region, cx, cy)) addPatch(protoPos, py * g + px, posCount);
                 }
         }
@@ -1267,10 +1273,10 @@ struct SegOnnxRunner::Impl {
             for (int oy = 0; oy < S; ++oy)
                 for (int ox = 0; ox < S; ++ox) {
                     if (grid[static_cast<size_t>(oy) * S + ox] <= 0.5f) continue;
-                    mx0 = std::min(mx0, x1 + static_cast<int>(ox * gx));
-                    my0 = std::min(my0, y1 + static_cast<int>(oy * gy));
-                    mx1 = std::max(mx1, x1 + static_cast<int>((ox + 1) * gx + 0.5));
-                    my1 = std::max(my1, y1 + static_cast<int>((oy + 1) * gy + 0.5));
+                    mx0 = std::min(mx0, x1 + static_cast<int>(std::lround(ox * gx)));
+                    my0 = std::min(my0, y1 + static_cast<int>(std::lround(oy * gy)));
+                    mx1 = std::max(mx1, x1 + static_cast<int>(std::lround((ox + 1) * gx)));
+                    my1 = std::max(my1, y1 + static_cast<int>(std::lround((oy + 1) * gy)));
                 }
             if (mx1 - mx0 >= 4 && my1 - my0 >= 4) {
                 int nx1 = 0, ny1 = 0, nx2 = 0, ny2 = 0;
@@ -1337,7 +1343,10 @@ struct SegOnnxRunner::Impl {
         std::vector<float> input(static_cast<size_t>(C) * S * S, 0.0f);
         const auto put = [&](int c, const std::vector<float>& src) {
             if (c >= C) return;
-            std::copy(src.begin(), src.end(), input.begin() + static_cast<size_t>(c) * S * S);
+            std::copy(src.begin(), src.end(),
+                      input.begin() + static_cast<std::ptrdiff_t>(
+                                          static_cast<size_t>(c) * static_cast<size_t>(S) *
+                                          static_cast<size_t>(S)));
         };
         for (int c = 0; c < 3; ++c) {
             std::vector<float> ch(static_cast<size_t>(S) * S);
@@ -1384,8 +1393,14 @@ struct SegOnnxRunner::Impl {
         for (int c = 0; c < 3; ++c)
             for (size_t i = 0; i < static_cast<size_t>(S) * S; ++i)
                 input[static_cast<size_t>(c) * S * S + i] = rgb[i * 3 + c];
-        std::copy(coarseS.begin(), coarseS.end(), input.begin() + 3 * static_cast<size_t>(S) * S);
-        std::copy(depth.begin(), depth.end(), input.begin() + 4 * static_cast<size_t>(S) * S);
+        std::copy(coarseS.begin(), coarseS.end(),
+                  input.begin() + static_cast<std::ptrdiff_t>(
+                                      static_cast<size_t>(3) * static_cast<size_t>(S) *
+                                      static_cast<size_t>(S)));
+        std::copy(depth.begin(), depth.end(),
+                  input.begin() + static_cast<std::ptrdiff_t>(
+                                      static_cast<size_t>(4) * static_cast<size_t>(S) *
+                                      static_cast<size_t>(S)));
         Ort::MemoryInfo mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         const int64_t shape[4] = {1, 5, S, S};
         Ort::Value in = Ort::Value::CreateTensor<float>(mem, input.data(), input.size(), shape, 4);

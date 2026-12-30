@@ -25,7 +25,7 @@ QString vec3Text(const QJsonArray& a) {
 }
 
 QString typeWord(const QJsonObject& f) {
-    const QString t = f.value(QStringLiteral("type")).toString();
+    QString t = f.value(QStringLiteral("type")).toString();
     if (t == QStringLiteral("plane")) return QStringLiteral("平面");
     if (t == QStringLiteral("cylinder"))
         return f.value(QStringLiteral("hole")).toBool(false) ? QStringLiteral("圆孔")
@@ -91,7 +91,7 @@ QString detailOf(const QJsonObject& f, bool dlUsed) {
 }
 
 double metricByKey(const QJsonObject& metrics, const QString& key, bool* found = nullptr) {
-    for (const QJsonValue& v : metrics.value(QStringLiteral("metrics")).toArray()) {
+    for (const auto& v : metrics.value(QStringLiteral("metrics")).toArray()) {
         const QJsonObject mo = v.toObject();
         if (mo.value(QStringLiteral("key")).toString() == key) {
             if (found) *found = true;
@@ -193,7 +193,7 @@ bool FeatureListPanel::setResult(const QString& entityId, const QJsonObject& met
     {
         const QSignalBlocker block(m_table);
         m_table->clear();
-        for (const QJsonValue& v : feats) {
+        for (const auto& v : feats) {
             const QJsonObject f = v.toObject();
             const QString tw = typeWord(f);
             if (tw == QStringLiteral("平面")) ++planes;
@@ -257,7 +257,7 @@ bool FeatureListPanel::setResult(const QString& entityId, const QJsonObject& met
     if (data.value(QStringLiteral("step_written")).toBool(false)) {
         const qint64 bytes = static_cast<qint64>(data.value(QStringLiteral("step_bytes")).toDouble());
         parts << QStringLiteral("STEP %1 KB · 面%2 边%3 壳%4 体%5%6")
-                     .arg(QString::number(bytes / 1024.0, 'f', 1))
+                     .arg(QString::number(static_cast<double>(bytes) / 1024.0, 'f', 1))
                      .arg(data.value(QStringLiteral("faces")).toInt())
                      .arg(data.value(QStringLiteral("edges")).toInt())
                      .arg(data.value(QStringLiteral("shells")).toInt())

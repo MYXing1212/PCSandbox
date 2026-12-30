@@ -89,7 +89,7 @@ void canonicalizePatch(const Eigen::Vector3f* patch, float* out) {
         const float x = tmp[k * 3 + 0] * inv;
         const float y = tmp[k * 3 + 1] * inv;
         const float z = tmp[k * 3 + 2] * inv;
-        float* d = &out[k * kDin];
+        float* d = &out[static_cast<size_t>(k) * static_cast<size_t>(kDin)];
         d[0] = x;
         d[1] = y;
         d[2] = z;
@@ -173,9 +173,12 @@ bool buildFeatureDlPrior(const PcdvAlgoRequest* req, const std::vector<Eigen::Ve
             }
             float sum = 0.0f;
             for (int c = 0; c < kClasses; ++c) sum += std::exp(row[c] - mx);
-            sClass[static_cast<size_t>(b0 + bi)] = static_cast<uint8_t>(best);
+            // 先拓宽到 size_t 再相加，避免 int 溢出为负后转 size_t 变成极大下标越界写。
+            const size_t dstIdx = static_cast<size_t>(b0) + static_cast<size_t>(bi);
+            if (dstIdx >= sClass.size() || dstIdx >= sProb.size()) continue;
+            sClass[dstIdx] = static_cast<uint8_t>(best);
             // stable softmax: prob of max class = 1 / sum(exp(row-mx))
-            sProb[static_cast<size_t>(b0 + bi)] = sum > 0.0f ? 1.0f / sum : 0.0f;
+            sProb[dstIdx] = sum > 0.0f ? 1.0f / sum : 0.0f;
         }
     }
 

@@ -9,7 +9,7 @@ namespace {
 
 QString fmtPoints(quint64 n) {
     QString s = QString::number(n);
-    for (int i = s.size() - 3; i > 0; i -= 3) s.insert(i, QLatin1Char(','));
+    for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(i, QLatin1Char(','));
     return s;
 }
 
@@ -51,8 +51,10 @@ void DBTreeModel::rebuild() {
         appendRow(item);
         return item;
     };
-    QStandardItem* scene = makeGroup(QStringLiteral("场景"), scenes.size(), QStringLiteral("scene"));
-    QStandardItem* result = makeGroup(QStringLiteral("结果"), results.size(), QStringLiteral("result"));
+    QStandardItem* scene =
+        makeGroup(QStringLiteral("场景"), static_cast<int>(scenes.size()), QStringLiteral("scene"));
+    QStandardItem* result =
+        makeGroup(QStringLiteral("结果"), static_cast<int>(results.size()), QStringLiteral("result"));
 
     const auto addEntity = [&](const SceneEntity* e, QStandardItem* parent) {
         auto* name = new QStandardItem(e->name);

@@ -88,6 +88,7 @@ uint64_t PointBufferPool::allocSlot(uint32_t count) {
 }
 
 int PointBufferPool::findSlot(const OctreeLod& lod, const DrawRange& range) const {
+    (void)lod;  // 槽位仅按节点编号索引，LOD 对象不参与判定
     const int node = range.node;
     if (node < 0 || static_cast<size_t>(node) >= m_slots.size()) return -1;
     return m_slots[static_cast<size_t>(node)].count ? node : -1;
@@ -144,10 +145,10 @@ bool PointBufferPool::uploadNode(const OctreeLod& lod, const DrawRange& range) {
     for (uint32_t i = 0; i < range.count; ++i) {
         const uint64_t src = range.fromRepresentative ? lod.repIndex(range.begin + i)
                                                      : lod.sourceIndex(range.begin + i);
-        packed[4 * i] = xyz[3 * src];
-        packed[4 * i + 1] = xyz[3 * src + 1];
-        packed[4 * i + 2] = xyz[3 * src + 2];
-        packed[4 * i + 3] = static_cast<float>(dst + i);  // SSBO 全局索引
+        packed[static_cast<size_t>(i) * 4] = xyz[3ULL * src];
+        packed[static_cast<size_t>(i) * 4 + 1] = xyz[3ULL * src + 1];
+        packed[static_cast<size_t>(i) * 4 + 2] = xyz[3ULL * src + 2];
+        packed[static_cast<size_t>(i) * 4 + 3] = static_cast<float>(dst + i);  // SSBO 全局索引
     }
     gl->glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
     gl->glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(dst * 16),

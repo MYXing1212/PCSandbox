@@ -17,17 +17,18 @@ Rgb RendererPalette::fromHex(std::string_view hex) {
     if (hex.size() == 3) {
         for (int i = 0; i < 3; ++i) {
             const int h = nibble(hex[static_cast<size_t>(i)]);
-            out[static_cast<size_t>(i)] = h < 0 ? 0.0f : (h * 17) / 255.0f;
+            out[static_cast<size_t>(i)] = h < 0 ? 0.0f : static_cast<float>(h * 17) / 255.0f;
         }
         return out;
     }
     if (hex.size() < 6) return out;
 
     for (int i = 0; i < 3; ++i) {
-        const int hi = nibble(hex[static_cast<size_t>(2 * i)]);
-        const int lo = nibble(hex[static_cast<size_t>(2 * i + 1)]);
+        const size_t base = static_cast<size_t>(i) * 2;
+        const int hi = nibble(hex[base]);
+        const int lo = nibble(hex[base + 1]);
         if (hi < 0 || lo < 0) return out;
-        out[static_cast<size_t>(i)] = (hi * 16 + lo) / 255.0f;
+        out[static_cast<size_t>(i)] = static_cast<float>(hi * 16 + lo) / 255.0f;
     }
     return out;
 }

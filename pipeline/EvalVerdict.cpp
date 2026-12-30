@@ -3,12 +3,13 @@
 #include <QJsonArray>
 
 #include <cmath>
+#include <cstdint>
 
 namespace pcdv {
 
 namespace {
 
-enum class KeyState { Missing, Pass, Fail, NoThreshold, NonFinite };
+enum class KeyState : std::uint8_t { Missing, Pass, Fail, NoThreshold, NonFinite };
 
 // 需要 GT 才有判定位的家族（PRD §7.3 表）；新增家族须同步改三处：
 // 本表 + Manifest::allowedRequiredKeys/knownMetricKeys + PRD §7.3 家族表。
@@ -40,7 +41,7 @@ EvalVerdictResult evalVerdict(const EvalVerdictInput& in) {
     const QString unknownPolicy =
         acc.value(QStringLiteral("unknown_policy")).toString(QStringLiteral("unknown"));
     QStringList required;
-    for (const QJsonValue& v : acc.value(QStringLiteral("required")).toArray()) {
+    for (const auto& v : acc.value(QStringLiteral("required")).toArray()) {
         const QString k = v.toString();
         if (!k.isEmpty()) required.append(k);
     }
@@ -171,11 +172,12 @@ EvalVerdictResult evalVerdict(const EvalVerdictInput& in) {
     out.result = QStringLiteral("unknown");
     // 固定顺序：no_gt → missing_metric → no_threshold → non_finite（no_acceptance 已在前面返回）。
     // GT 家族无 GT 即 no_gt（按 PRD「首个命中」严格口径，不与 anyMissing 耦合）。
+    // 兜底先置 missing_metric（进入 unknown 必有不定键），各分支按优先级覆盖，避免重复分支体。
+    out.unknownReason = QStringLiteral("missing_metric");
     if (!in.hasGt && gtFamily) out.unknownReason = QStringLiteral("no_gt");
-    else if (anyMissing) out.unknownReason = QStringLiteral("missing_metric");
-    else if (anyNoThreshold) out.unknownReason = QStringLiteral("no_threshold");
-    else if (anyNonFinite) out.unknownReason = QStringLiteral("non_finite");
-    else out.unknownReason = QStringLiteral("missing_metric");  // 不可达兜底（进入 unknown 必有不定键）
+    else if (!anyMissing && anyNoThreshold) out.unknownReason = QStringLiteral("no_threshold");
+    else if (!anyMissing && !anyNoThreshold && anyNonFinite)
+        out.unknownReason = QStringLiteral("non_finite");
     return out;
 }
 

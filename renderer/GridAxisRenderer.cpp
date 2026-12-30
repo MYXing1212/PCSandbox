@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 
 namespace pcdv::render {
 namespace {
@@ -42,8 +43,10 @@ bool GridAxisRenderer::initialize(ShaderManager* shaders, const RendererPalette&
     gl->glEnableVertexAttribArray(0);
     gl->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, nullptr);
     gl->glEnableVertexAttribArray(1);
-    gl->glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride,
-                              reinterpret_cast<void*>(3 * sizeof(float)));
+    // OpenGL 约定：glVertexAttribPointer 的指针实参编码的是缓冲区字节偏移，必须整数转指针。
+    // NOLINTNEXTLINE(performance-no-int-to-ptr)
+    const void* colorOffset = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(3 * sizeof(float)));
+    gl->glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, colorOffset);
     gl->glBindVertexArray(0);
     m_ready = true;
     return true;

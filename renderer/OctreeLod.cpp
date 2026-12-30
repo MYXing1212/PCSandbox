@@ -119,6 +119,7 @@ Aabb OctreeLod::aabbOf(uint64_t begin, uint32_t count, const PointCloud& cloud) 
 }
 
 void OctreeLod::makeRepresentatives(int nodeIndex, const PointCloud& cloud) {
+    (void)cloud;  // 代表点只按 m_order 取源索引，不需要访问坐标
     LodNode& node = m_nodes[static_cast<size_t>(nodeIndex)];
     node.repBegin = m_reps.size();
     const uint32_t stride = std::max<uint32_t>(1, node.count / kRepCapacity);
@@ -145,6 +146,7 @@ int OctreeLod::makeChild(int parent, int octant, uint64_t begin, uint32_t count,
     return idx;
 }
 
+// NOLINTNEXTLINE(misc-no-recursion) —— 递归深度受 node.depth >= kMaxDepth(12) 硬上限约束
 void OctreeLod::split(int nodeIndex, const PointCloud& cloud) {
     LodNode& node = m_nodes[static_cast<size_t>(nodeIndex)];
     if (node.count <= kLeafCapacity || node.depth >= kMaxDepth) return;

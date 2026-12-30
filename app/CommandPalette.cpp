@@ -145,7 +145,7 @@ void CommandPalette::rebuild() {
                         : QStringLiteral("↑↓ 选择 · Enter 执行 · Esc 关闭 · 共 %1 条").arg(m_visible.size()));
 }
 
-int CommandPalette::visibleCount() const { return m_visible.size(); }
+int CommandPalette::visibleCount() const { return static_cast<int>(m_visible.size()); }
 
 QString CommandPalette::currentKey() const {
     const QListWidgetItem* it = m_list->currentItem();
@@ -161,7 +161,7 @@ QStringList CommandPalette::visibleKeys() const {
 void CommandPalette::moveSelection(int delta) {
     if (m_visible.isEmpty()) return;
     int row = m_list->currentRow() + delta;
-    if (row < 0) row = m_visible.size() - 1;
+    if (row < 0) row = static_cast<int>(m_visible.size()) - 1;
     if (row >= m_visible.size()) row = 0;
     m_list->setCurrentRow(row);
 }

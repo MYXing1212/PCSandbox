@@ -129,7 +129,8 @@ void* CudaContext::deviceBuffer(size_t bytes) {
     if (mallocFn(&p, bytes) != 0) { ::FreeLibrary(h); return nullptr; }
     m_buffer = p;
     m_bufferBytes = bytes;
-    Log::info("CudaContext", "共享 device buffer 扩容至 " + std::to_string(bytes / (1024 * 1024)) + "MB");
+    Log::info("CudaContext", "共享 device buffer 扩容至 " +
+                                 std::to_string(bytes / (1024ull * 1024ull)) + "MB");
     return m_buffer;
 }
 

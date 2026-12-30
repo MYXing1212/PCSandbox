@@ -144,20 +144,21 @@ void SegCanvasWidget::rebuildBase() {
         uchar* rowG = m_depthGray.scanLine(y);
         for (int x = 0; x < w; ++x) {
             const size_t i = static_cast<size_t>(y) * w + x;
+            const size_t p = static_cast<size_t>(x) * 3;
             if (!m_frame->depthValid[i] || span <= 1e-6f) {
-                rowP[3 * x] = static_cast<uchar>(invalid.red());
-                rowP[3 * x + 1] = static_cast<uchar>(invalid.green());
-                rowP[3 * x + 2] = static_cast<uchar>(invalid.blue());
-                rowG[3 * x] = rowG[3 * x + 1] = rowG[3 * x + 2] = 24;
+                rowP[p] = static_cast<uchar>(invalid.red());
+                rowP[p + 1] = static_cast<uchar>(invalid.green());
+                rowP[p + 2] = static_cast<uchar>(invalid.blue());
+                rowG[p] = rowG[p + 1] = rowG[p + 2] = 24;
                 continue;
             }
             const double t = std::clamp(static_cast<double>((m_frame->depth[i] - m_frame->depthMin) / span), 0.0, 1.0);
             const auto c = lut.sample(t);
-            rowP[3 * x] = c[0];
-            rowP[3 * x + 1] = c[1];
-            rowP[3 * x + 2] = c[2];
+            rowP[p] = c[0];
+            rowP[p + 1] = c[1];
+            rowP[p + 2] = c[2];
             const auto v = static_cast<uchar>(std::lround(t * 255.0));
-            rowG[3 * x] = rowG[3 * x + 1] = rowG[3 * x + 2] = v;
+            rowG[p] = rowG[p + 1] = rowG[p + 2] = v;
         }
     }
 }
@@ -708,8 +709,7 @@ void SegCanvasWidget::wheelEvent(QWheelEvent* event) {
     }
     // 保持光标下的图像点不动
     const QPointF imgAnchor = imagePointForWidget(pos);
-    const double marginX = 18.0, top = 56.0, bottom = 44.0;
-    const double availW = std::max(16.0, width() - marginX * 2.0);
+    const double top = 56.0, bottom = 44.0;
     const double availH = std::max(16.0, height() - top - bottom);
     const QPointF center(width() * 0.5, top + availH * 0.5);
     const double newZoom = std::clamp(m_zoom * std::pow(1.25, steps), 0.5, 16.0);

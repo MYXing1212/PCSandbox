@@ -83,7 +83,7 @@ public:
         pump(350);
 
         // ---- 深度图：伪彩 / 灰度 ----
-        const int beforeDepth = m_doc->ids().size();
+        const int beforeDepth = static_cast<int>(m_doc->ids().size());
         m_window->importPath(QStringLiteral("samples/depth_sample.png"));
         waitFor([&] { return m_doc->ids().size() > beforeDepth; }, 8000);
         pump(900);
@@ -297,7 +297,7 @@ private:
 
     QString importAndWait(const QString& path) {
         if (!QFileInfo::exists(path)) return QString();
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         m_window->importPath(path);
         if (!waitFor([&] { return m_doc->ids().size() > before; }, 15000)) return QString();
         // 新导入实体是最后一个
@@ -306,7 +306,7 @@ private:
     }
 
     bool runActiveJob(const QString& execKey, int timeoutMs) {
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         trigger(execKey);
         pump(120);
         const bool done = waitFor(

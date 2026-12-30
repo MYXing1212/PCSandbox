@@ -89,12 +89,13 @@ bool decodeColor(const std::string& path, ImageFrame& out, std::string& err, boo
             out.sourceBitDepth = 8;
             for (int y = 0; y < h; ++y) {
                 const uint8_t* row = img.ptr<uint8_t>(y);
-                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * w * 3;
+                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 3;
                 for (int x = 0; x < w; ++x) {
                     const uint8_t v = row[x];
-                    dst[3 * x] = v;
-                    dst[3 * x + 1] = v;
-                    dst[3 * x + 2] = v;
+                    const size_t o = static_cast<size_t>(x) * 3;
+                    dst[o] = v;
+                    dst[o + 1] = v;
+                    dst[o + 2] = v;
                 }
             }
         } else if (img.depth() == CV_16U) {
@@ -103,13 +104,14 @@ bool decodeColor(const std::string& path, ImageFrame& out, std::string& err, boo
             const double k = span > 1e-9 ? 255.0 / span : 0.0;
             for (int y = 0; y < h; ++y) {
                 const uint16_t* row = img.ptr<uint16_t>(y);
-                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * w * 3;
+                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 3;
                 for (int x = 0; x < w; ++x) {
                     const double t = span > 1e-9 ? (static_cast<double>(row[x]) - mn) * k : 0.0;
                     const uint8_t v = static_cast<uint8_t>(std::lround(std::clamp(t, 0.0, 255.0)));
-                    dst[3 * x] = v;
-                    dst[3 * x + 1] = v;
-                    dst[3 * x + 2] = v;
+                    const size_t o = static_cast<size_t>(x) * 3;
+                    dst[o] = v;
+                    dst[o + 1] = v;
+                    dst[o + 2] = v;
                 }
             }
         } else {
@@ -121,13 +123,14 @@ bool decodeColor(const std::string& path, ImageFrame& out, std::string& err, boo
             const double span = mx - mn;
             for (int y = 0; y < h; ++y) {
                 const float* row = f32.ptr<float>(y);
-                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * w * 3;
+                uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 3;
                 for (int x = 0; x < w; ++x) {
                     const double t = span > 1e-9 ? (static_cast<double>(row[x]) - mn) / span * 255.0 : 0.0;
                     const uint8_t v = static_cast<uint8_t>(std::lround(std::clamp(t, 0.0, 255.0)));
-                    dst[3 * x] = v;
-                    dst[3 * x + 1] = v;
-                    dst[3 * x + 2] = v;
+                    const size_t o = static_cast<size_t>(x) * 3;
+                    dst[o] = v;
+                    dst[o + 1] = v;
+                    dst[o + 2] = v;
                 }
             }
         }

@@ -236,7 +236,6 @@ SegmentationPanel::SegmentationPanel(QWidget* parent) : QWidget(parent) {
 void SegmentationPanel::onSliderChanged() {
     const double sim = m_simSlider->value() / 100.0;
     const double dw = m_depthSlider->value() / 100.0;
-    const double minArea = m_areaSlider->value() / 100.0;
     m_simValue->setText(QString::number(sim, 'f', 2));
     m_depthValue->setText(m_hasDepth ? QString::number(dw, 'f', 2) : QStringLiteral("—"));
     m_areaValue->setText(QStringLiteral("%1%").arg(m_areaSlider->value()));
@@ -332,7 +331,7 @@ void SegmentationPanel::refreshRows() {
     m_instanceSummary->setText(QStringLiteral("共 %1 个实例（主目标 %2 · 相似 %3）— 勾选显隐 · 选中行高亮")
                                    .arg(m_result.instances.size()).arg(primary).arg(similar));
     // 表格高度随行数（最多 8 行，其余滚动）
-    const int rows = std::min<int>(m_result.instances.size(), 8);
+    const int rows = std::min<int>(static_cast<int>(m_result.instances.size()), 8);
     m_table->setFixedHeight(34 + rows * 28 + 8);
 }
 

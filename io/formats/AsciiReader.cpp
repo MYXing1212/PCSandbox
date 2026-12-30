@@ -226,7 +226,7 @@ bool readAsciiFile(const std::string& path, PointCloud& out, std::string& err,
     uint64_t skipped = 0;
     uint64_t headers = 0;
 
-    xyz.reserve(4096 * 3);
+    xyz.reserve(static_cast<size_t>(4096) * 3);
     std::string line;
     while (std::getline(f, line)) {
         ++lineCount;

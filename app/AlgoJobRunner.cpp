@@ -76,11 +76,12 @@ void AlgoJobRunner::cancel() {
     m_token.cancel();
 }
 
-void AlgoJobRunner::runJob(QString algoId, QString inputName, QString secondaryName,
-                           std::shared_ptr<pcdv::PointCloud> input,
-                           std::shared_ptr<pcdv::PointCloud> secondary,
-                           std::shared_ptr<pcdv::DepthImage> depth,
-                           QJsonObject params, QString backend) {
+void AlgoJobRunner::runJob(const QString& algoId, const QString& inputName,
+                           const QString& secondaryName,
+                           const std::shared_ptr<pcdv::PointCloud>& input,
+                           const std::shared_ptr<pcdv::PointCloud>& secondary,
+                           const std::shared_ptr<pcdv::DepthImage>& depth,
+                           const QJsonObject& params, const QString& backend) {
     const auto t0 = std::chrono::steady_clock::now();
 
     // 运行记录（迭代 1，PRD v1.3 §7.1）：成功/失败/中止都留痕，写失败不得影响推理结果展示。

@@ -168,7 +168,7 @@ bool readStlFile(const std::string& path, PointCloud& out, std::string& err,
             const char* p = buf.data() + static_cast<size_t>(t) * 50 + 12;  // 跳过法线
             for (int v = 0; v < 3; ++v) {
                 float xyz[3];
-                std::memcpy(xyz, p + v * 12, 12);
+                std::memcpy(xyz, p + static_cast<size_t>(v) * 12, 12);
                 if (std::isfinite(xyz[0]) && std::isfinite(xyz[1]) && std::isfinite(xyz[2]))
                     sink.addDedup(xyz[0], xyz[1], xyz[2]);
             }

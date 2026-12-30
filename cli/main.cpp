@@ -40,6 +40,7 @@
 #include <QMap>
 #include <QTextStream>
 
+#include <exception>
 #include <memory>
 #include <string>
 
@@ -223,7 +224,9 @@ int cmdRuns(int limit, bool json) {
 
 }  // namespace
 
-int main(int argc, char* argv[]) {
+namespace {
+
+int runCli(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("CloudSentry CLI"));
 
@@ -302,7 +305,7 @@ int main(int argc, char* argv[]) {
         }
         if (sessionArg.isEmpty())
             sessionArg = pcdv::RunStore::makeSessionId(sourceName);
-        auto parseJsonArg = [&](QString arg, bool& ok) -> QJsonObject {
+        auto parseJsonArg = [&](const QString& arg, bool& ok) -> QJsonObject {
             ok = true;
             QString text = arg.trimmed();
             if (text.isEmpty()) return {};
@@ -531,4 +534,22 @@ int main(int argc, char* argv[]) {
     err() << "未知子命令：" << cmd << "\n";
     printUsage();
     return 2;
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    // 审计 P1：CLI 入口统一兜底异常（插件扫描/JSON 解析/std::stoi 等），
+    // 避免未捕获异常导致进程异常终止且没有可读错误信息。
+    try {
+        return runCli(argc, argv);
+    } catch (const std::exception& e) {
+        err() << "错误：" << e.what() << "\n";
+        err().flush();
+        return 1;
+    } catch (...) {
+        err() << "错误：未知异常\n";
+        err().flush();
+        return 1;
+    }
 }

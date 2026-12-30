@@ -23,7 +23,7 @@ VoxelConfig loadVoxelConfig(const char* modelDir) {
     char buf[2048];
     size_t n = 0;
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
-    std::fclose(f);
+    if (std::fclose(f) != 0) { /* 只读配置：关闭失败不影响已读内容，忽略 */ }
     rapidjson::Document d;
     if (!d.Parse(text.c_str()).HasParseError() && d.IsObject() &&
         d.HasMember("voxel_size_cm") && d["voxel_size_cm"].IsNumber()) {

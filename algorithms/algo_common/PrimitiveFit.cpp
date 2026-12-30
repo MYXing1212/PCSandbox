@@ -384,10 +384,10 @@ PrimitiveFitResult fitPrimitives(const std::vector<Eigen::Vector3f>& pts,
             std::vector<Eigen::Vector3f> rpts;
             rpts.reserve(remain.size());
             for (int idx : remain) rpts.push_back(pts[static_cast<size_t>(idx)]);
-            const std::vector<Eigen::Vector3f> rn =
+            const std::vector<Eigen::Vector3f> refNormals =
                 estimatePcaNormals(rpts, std::max(6, opts.normalK));
             for (size_t k = 0; k < remain.size(); ++k)
-                normals[static_cast<size_t>(remain[k])] = rn[k];
+                normals[static_cast<size_t>(remain[k])] = refNormals[k];
         }
         // 局部采样邻域表 localNbr（见上）：圆柱/圆孔是局部特征，三点假设从种子点的 kNN 邻域内抽取；
         // 均匀全局抽样在大点云上几乎抽不到同一个圆孔上的三点（如支架 12 孔只占剩余点 ~1.5%）。

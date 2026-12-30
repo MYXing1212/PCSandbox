@@ -46,11 +46,11 @@ signals:
     void finished(bool ok, const QString& message);
 
 private:
-    void runJob(QString algoId, QString inputName, QString secondaryName,
-                std::shared_ptr<pcdv::PointCloud> input,
-                std::shared_ptr<pcdv::PointCloud> secondary,
-                std::shared_ptr<pcdv::DepthImage> depth,
-                QJsonObject params, QString backend);
+    void runJob(const QString& algoId, const QString& inputName, const QString& secondaryName,
+                const std::shared_ptr<pcdv::PointCloud>& input,
+                const std::shared_ptr<pcdv::PointCloud>& secondary,
+                const std::shared_ptr<pcdv::DepthImage>& depth,
+                const QJsonObject& params, const QString& backend);
     void onFinished(bool ok, const QString& message);
 
     SceneDocument* m_document = nullptr;

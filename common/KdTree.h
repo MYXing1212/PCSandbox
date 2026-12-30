@@ -62,15 +62,13 @@ private:
         float split = 0.0f;  ///< 分割值
     };
 
-    int buildRecursive(int lo, int hi);
-
-    void knnRecursive(int node, const Eigen::Vector3f& q, int k, int& found, std::vector<int>& idx,
-                      std::vector<float>& dist2) const;
-
-    void radiusRecursive(int node, const Eigen::Vector3f& q, float r2, std::vector<int>& idx,
-                         int maxCount) const;
-
-    void nearestRecursive(int node, const Eigen::Vector3f& q, int& best, float& bestD2) const;
+    // 建树与查询均用显式栈（审计 P2：消除递归，深度不受点云规模影响）。
+    struct StackItem {
+        int node = -1;
+        float bound = 0.0f;  ///< 该子树内任意点到查询点的平方距离下界
+    };
+    void buildIterative();
+    void nearestIterative(const Eigen::Vector3f& q, int& best, float& bestD2) const;
 
     const std::vector<Eigen::Vector3f>* m_pts = nullptr;
     std::vector<Node> m_nodes;

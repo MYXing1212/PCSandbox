@@ -232,12 +232,13 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
         stg.higherIsBetter = false;
         all.push_back(stg);
         char logBuf[320];
-        std::snprintf(logBuf, sizeof(logBuf),
-                      "DSNet 解析移植：补丁=%d 层分布 L1=%d/L2=%d/L3=%d/L4=%d 平均层数=%.2f 平均rho=%.3f "
-                      "跨级跳过=%d 归一尺度=%.3f",
-                      dsStats.patches, dsStats.hist[1], dsStats.hist[2], dsStats.hist[3], dsStats.hist[4],
-                      dsStats.stageMean, dsStats.rhoMean, dsStats.skipped, dsStats.scale);
-        pcdv::algo::setCStr(out->log_text, std::string(logBuf));
+        const int logN = std::snprintf(
+            logBuf, sizeof(logBuf),
+            "DSNet 解析移植：补丁=%d 层分布 L1=%d/L2=%d/L3=%d/L4=%d 平均层数=%.2f 平均rho=%.3f "
+            "跨级跳过=%d 归一尺度=%.3f",
+            dsStats.patches, dsStats.hist[1], dsStats.hist[2], dsStats.hist[3], dsStats.hist[4],
+            dsStats.stageMean, dsStats.rhoMean, dsStats.skipped, dsStats.scale);
+        pcdv::algo::setCStr(out->log_text, logN > 0 ? std::string(logBuf) : std::string());
     }
     all.push_back(el);
     const std::string deviceJson =

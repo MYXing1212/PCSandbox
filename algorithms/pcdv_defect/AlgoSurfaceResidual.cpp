@@ -45,7 +45,7 @@ float medianNearestDistance(const std::vector<Eigen::Vector3f>& pts, const pcdv:
         ds.push_back(best);
     }
     if (ds.empty()) return 0.0f;
-    std::nth_element(ds.begin(), ds.begin() + ds.size() / 2, ds.end());
+    std::nth_element(ds.begin(), ds.begin() + static_cast<std::ptrdiff_t>(ds.size() / 2), ds.end());
     return ds[ds.size() / 2];
 }
 
@@ -267,7 +267,6 @@ PcdvStatus runSurfaceResidual(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
             if (rho > 1e-6f) {
                 const float a = std::fabs(rho - oSphere.radius);
                 if (a < bestAbs) {
-                    bestAbs = a;
                     best = P + C;
                     bestSigned = oSphere.s * (rho - oSphere.radius);
                     bestN = oSphere.s * (w / rho);

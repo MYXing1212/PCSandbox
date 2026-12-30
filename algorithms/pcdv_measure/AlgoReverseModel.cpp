@@ -61,7 +61,8 @@ namespace {
 
 std::string fmt(double v, int dec = 3) {
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.*f", dec, v);
+    const int n = std::snprintf(buf, sizeof(buf), "%.*f", dec, v);
+    if (n <= 0) return std::string();
     return buf;
 }
 
@@ -217,6 +218,8 @@ std::vector<float> sampleShape(const TopoDS_Shape& shape, double deflection, int
     }
     if (tris.empty() || !(total > 0.0)) return out;
     out.reserve(static_cast<size_t>(want) * 3);
+    // 面积加权采样是离线重建的演示路径：固定种子保证同一输入逐字节可复现（非安全用途）。
+    // NOLINTNEXTLINE(cert-msc32-c, cert-msc51-cpp)
     std::mt19937 rng(20261225u);
     std::uniform_real_distribution<double> uni(0.0, 1.0);
     for (int i = 0; i < want; ++i) {

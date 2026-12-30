@@ -173,7 +173,8 @@ void HudOverlay::paintEvent(QPaintEvent*) {
         arc.setCapStyle(Qt::RoundCap);
         p.setPen(arc);
         const qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - m_busyStartMs;
-        const int angle = static_cast<int>((elapsed % 1000) * 0.36);
+        const int angle =
+            static_cast<int>(static_cast<double>(elapsed % 1000) * 0.36);
         p.drawArc(QRectF(cx - r, cy - r, 2 * r, 2 * r), -angle, 115 * 16);
         p.setPen(tokenOr(m_style.text, QColor(210, 216, 224)));
         QFont labelFont = p.font();

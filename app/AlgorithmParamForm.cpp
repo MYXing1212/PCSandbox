@@ -95,7 +95,7 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
         m_form->addRow(noticeLabel);
     }
 
-    for (const QJsonValue& v : params) {
+    for (const auto& v : params) {
         const QJsonObject spec = v.toObject();
         const QString key = spec.value(QStringLiteral("key")).toString();
         const QString type = spec.value(QStringLiteral("type")).toString();
@@ -111,7 +111,7 @@ bool AlgorithmParamForm::setSchema(const QString& schemaJson) {
             widget = box;
         } else if (type == QStringLiteral("enum")) {
             auto* box = new QComboBox(this);
-            for (const QJsonValue& o : spec.value(QStringLiteral("options")).toArray()) {
+            for (const auto& o : spec.value(QStringLiteral("options")).toArray()) {
                 box->addItem(o.toString());
             }
             const QString def = spec.value(QStringLiteral("default")).toString();

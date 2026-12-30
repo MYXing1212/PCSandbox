@@ -147,7 +147,8 @@ void GlViewportWidget::paintGL() {
     m_engine.setViewportHeight(static_cast<float>(height()) * dpr);
     m_engine.setPixelRatio(dpr);
     m_engine.setPulseTime(static_cast<float>(m_clock.elapsed()) / 1000.0f);
-    m_engine.render(m_camera, static_cast<float>(width()) / std::max(height(), 1),
+    m_engine.render(m_camera,
+                    static_cast<float>(width()) / static_cast<float>(std::max(height(), 1)),
                     m_background, m_showGrid, m_showAxes);
 
     // 点选圆环：150ms 单次脉冲，由 GL 几何层绘制，与 HUD 文字层职责分离。
@@ -155,10 +156,11 @@ void GlViewportWidget::paintGL() {
         const float alpha = 1.0f - static_cast<float>(m_pickClock.elapsed()) / 150.0f;
         const float worldPerPixel = 2.0f * m_camera.distance() *
                                     std::tan(45.0f * 3.14159f / 360.0f) /
-                                    std::max(height(), 1);
+                                    static_cast<float>(std::max(height(), 1));
         QVector3D p = m_pickedWorld;
-        m_engine.drawPickRing(m_camera, static_cast<float>(width()) / std::max(height(), 1),
-                              glm::vec3(p.x(), p.y(), p.z()), 6.0f * worldPerPixel, alpha);
+        m_engine.drawPickRing(
+            m_camera, static_cast<float>(width()) / static_cast<float>(std::max(height(), 1)),
+            glm::vec3(p.x(), p.y(), p.z()), 6.0f * worldPerPixel, alpha);
     }
 
     ++m_frames;
@@ -236,14 +238,15 @@ void GlViewportWidget::mousePressEvent(QMouseEvent* e) {
     setFocus(Qt::OtherFocusReason);
     if (e->modifiers() & Qt::ControlModifier && e->button() == Qt::LeftButton) {
         if (m_object && !m_object->lod().empty()) {
-            const float aspect = static_cast<float>(width()) / std::max(height(), 1);
+            const float aspect =
+                static_cast<float>(width()) / static_cast<float>(std::max(height(), 1));
             const glm::vec2 ndc(2.0f * e->position().x() / width() - 1.0f,
                                 1.0f - 2.0f * e->position().y() / height());
             glm::vec3 origin, dir;
             m_camera.rayFromNdc(ndc, aspect, origin, dir);
             const float worldRadius = 6.0f * 2.0f * m_camera.distance() *
                                       std::tan(45.0f * 3.14159f / 360.0f) /
-                                      std::max(height(), 1);
+                                      static_cast<float>(std::max(height(), 1));
             quint64 idx = 0;
             if (m_object->lod().pick(origin, dir, worldRadius, idx)) {
                 m_pickedIndex = idx;

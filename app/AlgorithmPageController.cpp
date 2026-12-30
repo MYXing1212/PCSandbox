@@ -93,6 +93,7 @@ void AlgorithmPageController::onAlgoChanged() {
 void AlgorithmPageController::setInputEntity(const QString& id) {
     // 取副本：调用方可能以 m_lastInputId 作为实参（bindGt 回滚），直接写 m_lastInputId
     // 会让 const 引用 id 跟着变成新值，导致回滚失效。
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) —— 上面的别名保护必需拷贝
     const QString newId = id;
     const SceneEntity* e = m_document->find(newId);
     // 深度图等非点云实体不能作为算法输入：忽略选择而不是把 m_inputId 置成无效 id。

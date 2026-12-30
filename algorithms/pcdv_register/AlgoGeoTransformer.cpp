@@ -82,10 +82,11 @@ PcdvStatus runGeoTransformer(const PcdvAlgoRequest* req, PcdvAlgoOutput& out,
     const float s = (factor > 0.0 && std::isfinite(factor)) ? static_cast<float>(factor) : 1.0f;
     if (info && std::abs(s - 1.0f) > 1e-6f) {
         char buf[192];
-        std::snprintf(buf, sizeof(buf),
-                      "体素尺度归一：点云间距与 %.2fcm 训练体素不一致，推理期输入缩放 ×%.3f（原始几何不变）",
-                      effectiveVoxelCm, static_cast<double>(s));
-        info->hint = buf;
+        const int n = std::snprintf(
+            buf, sizeof(buf),
+            "体素尺度归一：点云间距与 %.2fcm 训练体素不一致，推理期输入缩放 ×%.3f（原始几何不变）",
+            effectiveVoxelCm, static_cast<double>(s));
+        info->hint = n > 0 ? std::string(buf) : std::string();
     }
 
     std::vector<float> inBuf(3 * static_cast<size_t>(kTotal), 0.0f);

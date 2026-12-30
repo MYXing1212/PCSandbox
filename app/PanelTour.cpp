@@ -257,7 +257,7 @@ private:
 
     QString importAndWait(const QString& path) {
         if (!QFileInfo::exists(path)) return QString();
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         m_window->importPath(path);
         if (!waitFor([&] { return m_doc->ids().size() > before; }, 15000)) return QString();
         const QVector<QString> ids = m_doc->ids();
@@ -265,7 +265,7 @@ private:
     }
 
     bool runActiveJob(const QString& execKey, int timeoutMs) {
-        const int before = m_doc->ids().size();
+        const int before = static_cast<int>(m_doc->ids().size());
         trigger(execKey);
         pump(120);
         const bool done = waitFor([&] { return m_doc->ids().size() > before && !m_runner->isRunning(); }, timeoutMs);

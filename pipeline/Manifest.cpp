@@ -24,7 +24,7 @@ bool Manifest::load(const QString& path, QJsonObject& out, QString* err) {
 }
 
 QJsonObject Manifest::findAlgorithm(const QJsonObject& manifest, const QString& algoId) {
-    for (const QJsonValue& v : manifest.value(QStringLiteral("algorithms")).toArray()) {
+    for (const auto& v : manifest.value(QStringLiteral("algorithms")).toArray()) {
         const QJsonObject o = v.toObject();
         if (o.value(QStringLiteral("id")).toString() == algoId) return o;
     }
@@ -44,7 +44,7 @@ int Manifest::fullPointLimit(const QJsonObject& manifest) {
 
 QStringList Manifest::algorithmIds(const QJsonObject& manifest) {
     QStringList ids;
-    for (const QJsonValue& v : manifest.value(QStringLiteral("algorithms")).toArray())
+    for (const auto& v : manifest.value(QStringLiteral("algorithms")).toArray())
         ids.append(v.toObject().value(QStringLiteral("id")).toString());
     return ids;
 }
@@ -90,7 +90,7 @@ bool Manifest::validate(const QJsonObject& manifest, const QStringList& validIds
     const QJsonArray arr = manifest.value(QStringLiteral("algorithms")).toArray();
     QStringList seen;
     QStringList dup;
-    for (const QJsonValue& v : arr) {
+    for (const auto& v : arr) {
         if (!v.isObject()) {
             problems.append(QStringLiteral("algorithms 存在非对象条目"));
             continue;
@@ -140,7 +140,7 @@ bool Manifest::validate(const QJsonObject& manifest, const QStringList& validIds
         const QStringList known = knownMetricKeys(family);
         const QStringList reqs = [&]() {
             QStringList l;
-            for (const QJsonValue& rv : acc.value(QStringLiteral("required")).toArray())
+            for (const auto& rv : acc.value(QStringLiteral("required")).toArray())
                 l.append(rv.toString());
             return l;
         }();
@@ -158,7 +158,7 @@ bool Manifest::validate(const QJsonObject& manifest, const QStringList& validIds
             }
         }
         const QJsonArray pf = acc.value(QStringLiteral("pass_flag_keys")).toArray();
-        for (const QJsonValue& pv : pf) {
+        for (const auto& pv : pf) {
             const QString k = pv.toString();
             if (!reqs.contains(k))
                 problems.append(QStringLiteral("%1 的 pass_flag_keys 键未出现在 required：%2").arg(id, k));

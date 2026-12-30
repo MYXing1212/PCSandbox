@@ -204,7 +204,7 @@ out\bin\pcdv.exe --segshots=out\segshots_iter1             :: 智能分割页签
 out\bin\pcdv.exe --ai-context                              :: 导出 out\ai\context.json（实时工作区快照）后退出
 out\bin\pcdv.exe --open=samples\depth_sample.png --shot=shot.png :: 深度图伪彩显示 + sidecar 标定
 out\bin\pcdv.exe --shot=E:\temp\shot.png                    :: 用 Qt 自身渲染截图（含 GL 内容）
-out\bin\pcdv_tests.exe                                     :: gtest 套件（94 项：ABI/21 算法注册表/判定与 run 工单/指标/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟（含 DSNet 路由去噪）/图像分割 20 项含 SOTA 6 项）
+out\bin\pcdv_tests.exe                                     :: gtest 套件（95 项：ABI/21 算法注册表/判定与 run 工单/指标（含配准空指针回归）/模型扫描/法线(含加权法向)/网格读入/深度图/自然语言指令/四 DLL 真实执行冒烟（含 DSNet 路由去噪）/图像分割 20 项含 SOTA 6 项）
 ```
 
 `--uitest` 输出形如 `RESULT 44 PASS 0 FAIL`（空场景）/ `RESULT 45 PASS 0 FAIL`（带点云），退出码 0 表示全过。
@@ -340,6 +340,7 @@ tools/        依赖拉取脚本、fetch 开源权重拉取（fetch_seg_sota.py�
 | `docs/feature-extraction.md` | **点云特征自动识别抽取与逆向建模**：经典+DL 混合算法、融合公式、OCCT/STEP 流程、参数与指标 schema、UI 设计、≥10 个开源仓库与 SOTA 文献调研、五轮迭代验收记录 |
 | `docs/segmentation.md` | **智能分割工作台（v1.8）**：RGB/灰度/深度+RGB 导入、点/矩形/圆/套索提示、4 个自训 ONNX（PromptUNet/PromptASPP/SaliencyNet/DeepRefine）+ 5 个开源 SOTA（SlimSAM/MobileSAM/SAM 2.1/DINOv3-Proto/PicoSAM3）+ 传统图割/区域生长/分水岭 + 辅助组合、相似目标评分、导出 schema、UIUX、测试证据；§13 含 SAM 3/3.1、DINOv3、SAM 2.1、EfficientSAM3、PicoSAM3、HQ-SAM 等调研与 v1.8（含 §13.6 PicoSAM3 接入）迭代记录 |
 | `docs/dsnet.md` | **DSNet 渐进路由去噪（v1.9，`denoise.dsnet`）**：上游 cz-61/DSNet「Routing on Demand」的 C++ 解析移植——单位球归一、FPS 补丁、法向相似 ρ、反向单调对数决策 Γ、多级 MLS-jet 投影（法向门控 + 色散保边）、指数权拼接；上游逐函数对照、参数表、验证数据（94 项 gtest、法兰样例 RMSE）与局限（上游权重/许可未发布） |
+| `docs/audit-remediation-2026-12-31.md` | **CodeChecker 静态审计整改记录**：P0 空指针（`RegistrationMetrics`）修复+回归、P1 异常安全/err33-c/索引拓宽、P2 递归改显式栈/死存储/重复分支、84 处窄化与 29 处循环转换等 MEDIUM 清零；复跑 150/150 后项目内 HIGH/MEDIUM/UNSPECIFIED=0，剩余仅批量风格类与第三方头告警 |
 | `docs/api/ALGO_SDK.md` | 算法 DLL 的 ABI 与调用约定 |
 | `docs/api/BACKEND_STATUS.md` | 四后端的就绪判定与回退链 |
 | `docs/mcp.md` | MCP 数据服务（stdio JSON-RPC 2.0）：10 个工具、单飞行锁、只读模式与审计、客户端配置示例 |

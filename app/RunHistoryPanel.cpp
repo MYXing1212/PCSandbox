@@ -26,13 +26,19 @@ namespace pcdv::app {
 
 namespace {
 
-const QStringList kColumnTitles{
-    QStringLiteral("时间"), QStringLiteral("算法"), QStringLiteral("后端"), QStringLiteral("输入"),
-    QStringLiteral("状态"), QStringLiteral("结论"), QStringLiteral("主指标")};
-const QStringList kColumnIds{
-    QStringLiteral("col_time"), QStringLiteral("col_algo"), QStringLiteral("col_backend"),
-    QStringLiteral("col_input"), QStringLiteral("col_status"), QStringLiteral("col_verdict"),
-    QStringLiteral("col_metric")};
+const QStringList& columnTitles() {
+    static const QStringList k{QStringLiteral("时间"), QStringLiteral("算法"), QStringLiteral("后端"),
+                               QStringLiteral("输入"), QStringLiteral("状态"), QStringLiteral("结论"),
+                               QStringLiteral("主指标")};
+    return k;
+}
+const QStringList& columnIds() {
+    static const QStringList k{QStringLiteral("col_time"), QStringLiteral("col_algo"),
+                               QStringLiteral("col_backend"), QStringLiteral("col_input"),
+                               QStringLiteral("col_status"), QStringLiteral("col_verdict"),
+                               QStringLiteral("col_metric")};
+    return k;
+}
 
 class SortableItem : public QTreeWidgetItem {
 public:
@@ -155,16 +161,16 @@ RunHistoryPanel::RunHistoryPanel(QWidget* parent) : QWidget(parent) {
 
     m_table = new QTreeWidget(this);
     m_table->setObjectName(QStringLiteral("runTable"));
-    m_table->setColumnCount(kColumnTitles.size());
-    m_table->setHeaderLabels(kColumnTitles);
+    m_table->setColumnCount(static_cast<int>(columnTitles().size()));
+    m_table->setHeaderLabels(columnTitles());
     m_table->setRootIsDecorated(false);
     m_table->setAlternatingRowColors(true);
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSortingEnabled(true);
     m_table->header()->setStretchLastSection(true);
-    for (int c = 0; c < kColumnTitles.size(); ++c)
-        m_table->headerItem()->setData(c, Qt::UserRole, kColumnIds.at(c));
+    for (int c = 0; c < static_cast<int>(columnTitles().size()); ++c)
+        m_table->headerItem()->setData(c, Qt::UserRole, columnIds().at(c));
     m_comparePanel = new QFrame(this);
     m_comparePanel->setObjectName(QStringLiteral("comparePanel"));
     m_comparePanel->setStyleSheet(QStringLiteral(
@@ -349,7 +355,6 @@ void RunHistoryPanel::applyFilters() {
 }
 
 void RunHistoryPanel::updateCompareButton() {
-    const int n = m_table->selectedItems().size();
     // 只按选中行数判断（按行去重）
     QSet<int> rows;
     for (QTreeWidgetItem* it : m_table->selectedItems()) rows.insert(m_table->indexOfTopLevelItem(it));

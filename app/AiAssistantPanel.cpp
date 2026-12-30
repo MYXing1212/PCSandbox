@@ -304,7 +304,7 @@ void AiAssistantPanel::onProcError(QProcess::ProcessError error) {
 void AiAssistantPanel::onReadyRead() {
     if (!m_proc) return;
     m_buf.append(m_proc->readAllStandardOutput());
-    int nl = m_buf.indexOf('\n');
+    qsizetype nl = m_buf.indexOf('\n');
     while (nl >= 0) {
         const QByteArray line = m_buf.left(nl).trimmed();
         m_buf.remove(0, nl + 1);
@@ -404,7 +404,7 @@ void AiAssistantPanel::setSessions(const QJsonArray& rows) {
     const QSignalBlocker block(m_sessionCombo);
     m_sessionCombo->clear();
     int pick = -1;
-    for (const QJsonValue& v : rows) {
+    for (const auto& v : rows) {
         const QJsonObject s = v.toObject();
         const QString sid = s.value(QStringLiteral("session_id")).toString();
         const QString title = s.value(QStringLiteral("title")).toString(QStringLiteral("新会话"));
@@ -425,7 +425,7 @@ void AiAssistantPanel::renderSession(const QJsonObject& session) {
     if (!m_transcript) return;
     m_transcript->clear();
     const QJsonArray ts = session.value(QStringLiteral("transcript")).toArray();
-    for (const QJsonValue& v : ts) {
+    for (const auto& v : ts) {
         const QJsonObject t = v.toObject();
         const QString role = t.value(QStringLiteral("role")).toString();
         const QString text = t.value(QStringLiteral("text")).toString();

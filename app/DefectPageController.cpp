@@ -52,10 +52,10 @@ QVector<DefectClass> loadDefectClasses() {
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &perr);
     if (perr.error != QJsonParseError::NoError || !doc.isObject()) return out;
     const QJsonArray arr = doc.object().value(QStringLiteral("classes")).toArray();
-    for (const QJsonValue& v : arr) {
+    for (const auto& v : arr) {
         const QJsonObject o = v.toObject();
         DefectClass c;
-        c.id = o.value(QStringLiteral("id")).toInt(out.size());
+        c.id = o.value(QStringLiteral("id")).toInt(static_cast<int>(out.size()));
         c.name = o.value(QStringLiteral("name")).toString();
         c.color = o.value(QStringLiteral("color")).toString();
         if (c.name.isEmpty()) c.name = QStringLiteral("类别 %1").arg(c.id);

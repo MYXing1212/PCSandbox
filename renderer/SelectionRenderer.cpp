@@ -39,7 +39,8 @@ void SelectionRenderer::release() {
 
 void SelectionRenderer::upload(const float* data, int vertices) {
     gl->glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-    gl->glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices) * 3 * sizeof(float),
+    gl->glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(static_cast<size_t>(vertices) * 3 * sizeof(float)),
                      data, GL_DYNAMIC_DRAW);
 }
 
@@ -61,16 +62,17 @@ void SelectionRenderer::drawLines(int vertices, const Rgb& color, float alpha,
 void SelectionRenderer::drawPickRing(const glm::vec3& point, float radius, float alpha) {
     if (!gl || !m_ready) return;
     constexpr int kSegments = 32;
-    std::array<float, kSegments * 2 * 3> data{};
+    std::array<float, static_cast<size_t>(kSegments) * 2 * 3> data{};
     for (int i = 0; i < kSegments; ++i) {
         const float a0 = 2.0f * 3.14159265f * static_cast<float>(i) / kSegments;
         const float a1 = 2.0f * 3.14159265f * static_cast<float>(i + 1) / kSegments;
-        data[6 * i]     = point.x + radius * std::cos(a0);
-        data[6 * i + 1] = point.y + radius * std::sin(a0);
-        data[6 * i + 2] = point.z;
-        data[6 * i + 3] = point.x + radius * std::cos(a1);
-        data[6 * i + 4] = point.y + radius * std::sin(a1);
-        data[6 * i + 5] = point.z;
+        const size_t o = static_cast<size_t>(i) * 6;
+        data[o]     = point.x + radius * std::cos(a0);
+        data[o + 1] = point.y + radius * std::sin(a0);
+        data[o + 2] = point.z;
+        data[o + 3] = point.x + radius * std::cos(a1);
+        data[o + 4] = point.y + radius * std::sin(a1);
+        data[o + 5] = point.z;
     }
     upload(data.data(), kSegments * 2);
     drawLines(kSegments * 2, m_palette.selection, alpha, m_viewProj);
@@ -87,12 +89,13 @@ void SelectionRenderer::drawBox(const Aabb& box, float alpha) {
     constexpr std::array<std::pair<int, int>, 12> edges{{
         {0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7}
     }};
-    std::array<float, 12 * 2 * 3> data{};
+    std::array<float, static_cast<size_t>(12) * 2 * 3> data{};
     for (size_t e = 0; e < edges.size(); ++e) {
         const glm::vec3& a = c[static_cast<size_t>(edges[e].first)];
         const glm::vec3& b = c[static_cast<size_t>(edges[e].second)];
-        data[6 * e] = a.x; data[6 * e + 1] = a.y; data[6 * e + 2] = a.z;
-        data[6 * e + 3] = b.x; data[6 * e + 4] = b.y; data[6 * e + 5] = b.z;
+        const size_t o = e * 6;
+        data[o] = a.x; data[o + 1] = a.y; data[o + 2] = a.z;
+        data[o + 3] = b.x; data[o + 4] = b.y; data[o + 5] = b.z;
     }
     upload(data.data(), 24);
     drawLines(24, m_palette.selection, alpha, m_viewProj);

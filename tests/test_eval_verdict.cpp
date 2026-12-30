@@ -65,28 +65,42 @@ MetricsContainer mc(std::initializer_list<Metric> items) {
 
 QStringList toList(const QJsonValue& v) {
     QStringList l;
-    for (const QJsonValue& e : v.toArray()) l.append(e.toString());
+    for (const auto& e : v.toArray()) l.append(e.toString());
     return l;
 }
 
-const QJsonObject kDefect = acceptance(QStringLiteral("defect"),
-                                       {QStringLiteral("precision"), QStringLiteral("recall"),
-                                        QStringLiteral("f1")});
-const QJsonObject kDenoise = acceptance(QStringLiteral("denoise"), {QStringLiteral("chamfer")});
-const QJsonObject kRegister = acceptance(QStringLiteral("register"), {QStringLiteral("rmse")});
-const QJsonObject kMeasureDims = acceptance(QStringLiteral("measure"),
-                                            {QStringLiteral("aabb_x_dev"), QStringLiteral("aabb_y_dev"),
-                                             QStringLiteral("aabb_z_dev")},
-                                            {QStringLiteral("aabb_x_dev"), QStringLiteral("aabb_y_dev"),
-                                             QStringLiteral("aabb_z_dev")});
-const QJsonObject kMeasurePrim = acceptance(QStringLiteral("measure"), {});
+const QJsonObject& kDefect() {
+    static const QJsonObject v = acceptance(
+        QStringLiteral("defect"),
+        {QStringLiteral("precision"), QStringLiteral("recall"), QStringLiteral("f1")});
+    return v;
+}
+const QJsonObject& kDenoise() {
+    static const QJsonObject v = acceptance(QStringLiteral("denoise"), {QStringLiteral("chamfer")});
+    return v;
+}
+const QJsonObject& kRegister() {
+    static const QJsonObject v = acceptance(QStringLiteral("register"), {QStringLiteral("rmse")});
+    return v;
+}
+const QJsonObject& kMeasureDims() {
+    static const QJsonObject v = acceptance(
+        QStringLiteral("measure"),
+        {QStringLiteral("aabb_x_dev"), QStringLiteral("aabb_y_dev"), QStringLiteral("aabb_z_dev")},
+        {QStringLiteral("aabb_x_dev"), QStringLiteral("aabb_y_dev"), QStringLiteral("aabb_z_dev")});
+    return v;
+}
+const QJsonObject& kMeasurePrim() {
+    static const QJsonObject v = acceptance(QStringLiteral("measure"), {});
+    return v;
+}
 
 }  // namespace
 
 // ①a measure.dimensions 三轴齐 + pass:true 无 threshold → pass + source=pass_flag + thresholds 三键 null
 TEST(EvalVerdict, MeasurePassFlagPass) {
     EvalVerdictInput in;
-    in.acceptance = kMeasureDims;
+    in.acceptance = kMeasureDims();
     in.metrics = mc({metric(QStringLiteral("aabb_x_dev"), 0.02, false, 0.0, false, 1),
                      metric(QStringLiteral("aabb_y_dev"), 0.03, false, 0.0, false, 1),
                      metric(QStringLiteral("aabb_z_dev"), 0.04, false, 0.0, false, 1)});
@@ -109,7 +123,7 @@ TEST(EvalVerdict, MeasurePassFlagPass) {
 // ①b 只给 aabb_x_dev → unknown + missing_metric + missing_required 列出其余两轴
 TEST(EvalVerdict, MeasurePassFlagPartialMissing) {
     EvalVerdictInput in;
-    in.acceptance = kMeasureDims;
+    in.acceptance = kMeasureDims();
     in.metrics = mc({metric(QStringLiteral("aabb_x_dev"), 0.02, false, 0.0, false, 1)});
     const EvalVerdictResult r = evalVerdict(in);
     EXPECT_EQ(r.result, QStringLiteral("unknown"));
@@ -126,7 +140,7 @@ TEST(EvalVerdict, MeasurePassFlagPartialMissing) {
 // ② 越界 + 缺键并存：precision 达标、recall 越界、f1 缺失 → fail（非 unknown）
 TEST(EvalVerdict, FailWinsOverIndeterminate) {
     EvalVerdictInput in;
-    in.acceptance = kDefect;
+    in.acceptance = kDefect();
     in.metrics = mc({metric(QStringLiteral("precision"), 0.9, true, 0.80, true, 1),
                      metric(QStringLiteral("recall"), 0.5, true, 0.85, true, 0),
                      metric(QStringLiteral("elapsed_ms"), 120.0, false, 0.0, false, -1)});
@@ -147,7 +161,7 @@ TEST(EvalVerdict, FailWinsOverIndeterminate) {
 // ③ defect 无 GT（data.has_gt=false，只有 elapsed_ms）→ unknown + no_gt（不是 missing_metric）
 TEST(EvalVerdict, DefectNoGtIsNoGtNotMissingMetric) {
     EvalVerdictInput in;
-    in.acceptance = kDefect;
+    in.acceptance = kDefect();
     in.metrics = mc({metric(QStringLiteral("elapsed_ms"), 88.0, false, 0.0, true, -1)});
     in.hasGt = false;
     const EvalVerdictResult r = evalVerdict(in);
@@ -160,7 +174,7 @@ TEST(EvalVerdict, DefectNoGtIsNoGtNotMissingMetric) {
 // ④ denoise 有 GT 无离群标签（只有 chamfer 12mm/50 → pass，无 outlier 键不被拖成 unknown）
 TEST(EvalVerdict, DenoiseChamferOnlyPass) {
     EvalVerdictInput in;
-    in.acceptance = kDenoise;
+    in.acceptance = kDenoise();
     in.metrics = mc({metric(QStringLiteral("chamfer"), 12.0, true, 50.0, false, 1),
                      metric(QStringLiteral("point_ratio"), 0.99, false, 0.0, true, -1)});
     in.hasGt = true;
@@ -173,7 +187,7 @@ TEST(EvalVerdict, DenoiseChamferOnlyPass) {
 // ⑤a register 无 GT 只有 rmse 1.2mm → 默认 5.0 判 pass
 TEST(EvalVerdict, RegisterDefaultThresholdPass) {
     EvalVerdictInput in;
-    in.acceptance = kRegister;
+    in.acceptance = kRegister();
     in.metrics = mc({metric(QStringLiteral("rmse"), 1.2, true, 5.0, false, 1)});
     in.hasGt = false;
     const EvalVerdictResult r = evalVerdict(in);
@@ -186,7 +200,7 @@ TEST(EvalVerdict, RegisterDefaultThresholdPass) {
 // ⑤b preset 覆盖 rmse=0.5 → fail + source=override + overridden_keys=["rmse"]
 TEST(EvalVerdict, RegisterOverrideFails) {
     EvalVerdictInput in;
-    in.acceptance = kRegister;
+    in.acceptance = kRegister();
     in.metrics = mc({metric(QStringLiteral("rmse"), 1.2, true, 5.0, false, 1)});
     in.hasGt = false;
     in.overrides.insert(QStringLiteral("rmse"), 0.5);
@@ -201,7 +215,7 @@ TEST(EvalVerdict, RegisterOverrideFails) {
 // ⑥ 无 acceptance → no_acceptance 优先于其它原因（measure.primitive-seg 走这条）
 TEST(EvalVerdict, NoAcceptanceWins) {
     EvalVerdictInput in;
-    in.acceptance = kMeasurePrim;
+    in.acceptance = kMeasurePrim();
     in.metrics = mc({metric(QStringLiteral("planes"), std::numeric_limits<double>::quiet_NaN()),
                      metric(QStringLiteral("inlier_ratio"), 0.3, true, 0.5, true, 0)});
     const EvalVerdictResult r = evalVerdict(in);
@@ -215,7 +229,7 @@ TEST(EvalVerdict, NoAcceptanceWins) {
 // ⑦ precision 值为 NaN → unknown + non_finite（内存夹具直接注入 MetricsContainer）
 TEST(EvalVerdict, NonFiniteValueUnknown) {
     EvalVerdictInput in;
-    in.acceptance = kDefect;
+    in.acceptance = kDefect();
     in.metrics = mc({metric(QStringLiteral("precision"), std::numeric_limits<double>::quiet_NaN(),
                             true, 0.80, true, -1),
                      metric(QStringLiteral("recall"), 0.9, true, 0.85, true, 1),
@@ -231,7 +245,7 @@ TEST(EvalVerdict, NonFiniteValueUnknown) {
 // ⑧ required 键无阈值且 pass 为 null → unknown + no_threshold，thresholds[key]=null
 TEST(EvalVerdict, NoThresholdUnknown) {
     EvalVerdictInput in;
-    in.acceptance = kDefect;
+    in.acceptance = kDefect();
     in.metrics = mc({metric(QStringLiteral("precision"), 0.9, true, 0.80, true, 1),
                      metric(QStringLiteral("recall"), 0.9, true, 0.85, true, 1),
                      metric(QStringLiteral("f1"), 0.9, false, 0.0, true, -1)});
@@ -247,7 +261,7 @@ TEST(EvalVerdict, NoThresholdUnknown) {
 // ⑨ no_gt 按固定顺序先于 no_threshold：GT 家族无 GT 即 no_gt（不与缺键耦合）
 TEST(EvalVerdict, NoGtBeatsNoThreshold) {
     EvalVerdictInput in;
-    in.acceptance = kDefect;
+    in.acceptance = kDefect();
     in.metrics = mc({metric(QStringLiteral("precision"), 0.9, false, 0.0, true, -1),
                      metric(QStringLiteral("recall"), 0.9, false, 0.0, true, -1),
                      metric(QStringLiteral("f1"), 0.9, false, 0.0, true, -1)});
