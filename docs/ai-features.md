@@ -26,7 +26,7 @@
 | GLViewport 预览：伪彩/范围/像素提示 2D↔3D、渲染方式切换、视图设置属于「看的方式」不改数据 | 本仓库对应既有 v1.3 五轮渲染能力（RGB 增益、LOD、点大小、四视口）；本轮 `ui_action` 白名单复用同一组 Ribbon 动作（`view.*` / `layout.*` / `depth.*` / `defect.*`） |
 | 模块属性元数据自动生成控件、属性带 description | 本仓库已是 schema 驱动（`AlgorithmParamForm` + `param-schema`）；本轮把 `currentParams()/applyParams()` 暴露给 AI，`get_algorithm` 直接返回参数 schema 给模型 |
 
-> 说明：MossFlow 是通用图像/流程平台（节点画布 + 59 模块），CloudSentry 是点云算法验证平台（页签式工作台 + 20 算法 + run 工单），
+> 说明：MossFlow 是通用图像/流程平台（节点画布 + 59 模块），CloudSentry 是点云算法验证平台（页签式工作台 + 21 算法 + run 工单），
 > 因此对标落在「AI 交互层与治理」，不照搬节点画布；MossFlow 的「流程」在本仓库映射为「工作区 + 运行 + 参数快照 + 报告」。
 
 ---
@@ -117,7 +117,7 @@ tools/mcp/pcdv_ai_mcp.py   外部 Agent MCP server（10 工具，AI_MCP_SELFTEST
 | --- | --- | --- | --- | --- |
 | 1 | `get_workspace` | read | 否 | 工作区快照 + 文本 |
 | 2 | `workspace_text` | read | 否 | 紧凑文本摘要 |
-| 3 | `list_algorithms` | read | 否 | 20 个算法（query/family/risk 过滤） |
+| 3 | `list_algorithms` | read | 否 | 21 个算法（query/family/risk 过滤） |
 | 4 | `get_algorithm` | read | 否 | manifest + 参数 schema + 验收规则 |
 | 5 | `list_runs` | read | 否 | 运行列表（最新在前，可按算法/状态/判定/来源过滤） |
 | 6 | `get_run` | read | 否 | 单条 run.json + digest + 产物存在性 |

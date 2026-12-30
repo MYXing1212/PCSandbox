@@ -19,10 +19,10 @@ namespace {
 const std::set<std::string>& validAlgoIds() {
     static const std::set<std::string> ids = {
         "denoise.dmrdenoise", "denoise.score-denoise", "denoise.upsample", "denoise.sor",
-        "denoise.ror", "register.geotrans-icp", "register.icp", "register.quality-eval",
+        "denoise.ror", "denoise.dsnet", "register.geotrans-icp", "register.icp", "register.quality-eval",
         "defect.pointnet2-seg", "defect.ptv3-seg", "defect.anomaly-3d", "defect.normal-anomaly",
         "defect.surface-residual", "defect.instance-seg", "defect.multimodal-seg", "defect.text-prompt-seg",
-        "measure.primitive-seg", "measure.dimensions", "measure.feature-extract"};
+        "measure.primitive-seg", "measure.dimensions", "measure.feature-extract", "measure.reverse-model"};
     return ids;
 }
 

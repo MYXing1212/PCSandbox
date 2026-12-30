@@ -15,7 +15,9 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -123,6 +125,36 @@ Env& env() {
         return x;
     }();
     return e;
+}
+
+/** 在 makeGrid 上叠加确定性高斯噪声（仅 z 向，模拟扫描仪法向噪声）。 */
+std::vector<float> makeNoisyGrid(float sigma, uint32_t seed) {
+    std::vector<float> xyz = makeGrid();
+    std::mt19937 rng(seed);
+    std::normal_distribution<float> g(0.0f, sigma);
+    for (size_t i = 2; i < xyz.size(); i += 3) xyz[i] += g(rng);
+    return xyz;
+}
+
+/** 输出点云对干净 GT 的 RMSE（逐点欧氏距离均方根）。 */
+double rmseTo(const float* out, const std::vector<float>& clean) {
+    const size_t n = clean.size() / 3;
+    double s = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double dx = static_cast<double>(out[3 * i]) - clean[3 * i];
+        const double dy = static_cast<double>(out[3 * i + 1]) - clean[3 * i + 1];
+        const double dz = static_cast<double>(out[3 * i + 2]) - clean[3 * i + 2];
+        s += dx * dx + dy * dy + dz * dz;
+    }
+    return std::sqrt(s / static_cast<double>(n));
+}
+
+/** 从 metrics_json 取某指标 value（形状 `"key":"<k>","value":<v>`）；找不到返回 NaN。 */
+double metricValue(const std::string& metrics, const std::string& key) {
+    const std::string needle = "\"key\":\"" + key + "\",\"value\":";
+    const size_t p = metrics.find(needle);
+    if (p == std::string::npos) return std::nan("");
+    return std::strtod(metrics.c_str() + p + needle.size(), nullptr);
 }
 
 }  // namespace
@@ -340,6 +372,120 @@ TEST(ProviderExecute, DenoiseScoreRorAndUpsample) {
         EXPECT_NE(out.out_xyz, nullptr);
         const std::string log = jsonText(out.log_text);
         EXPECT_NE(log.find("回退"), std::string::npos) << log;
+        e.denoise.freeOutput(&out);
+    }
+}
+
+TEST(ProviderExecute, DenoiseDsNetRoutingDenoise) {
+    Env& e = env();
+    if (!e.ready()) GTEST_SKIP() << "算法 DLL 或模型目录缺失";
+    const std::vector<float> clean = makeGrid();  // 2000 点平面网格（间距 0.5，z 向轻微起伏）
+    const std::string modelDir = e.modelDir.string();
+    const auto runOnce = [&](const std::vector<float>& xyz, PcdvAlgoOutput& out,
+                             const char* params, const volatile int32_t* cancel = nullptr) {
+        PcdvAlgoRequest req = makeRequest("denoise.dsnet", params, xyz, modelDir);
+        req.ctx.cancel_flag = cancel;
+        return e.denoise.execute(&req, &out);
+    };
+
+    // 1) 干净输入：ρ 应接近 1 → 决策起始层=1（只用 1 级），输出几乎不破坏形状
+    double cleanStage = 0.0, cleanRho = 0.0;
+    {
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(runOnce(clean, out, "{}"), PCDV_OK);
+        ASSERT_EQ(out.out_count, kN);
+        ASSERT_NE(out.out_xyz, nullptr);
+        const std::string metrics = jsonText(out.metrics_json);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_TRUE(hasKv(metrics, "backend", "\"classic\"")) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "device", "\"cpu\"")) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "points_in", "2000")) << metrics;
+        EXPECT_TRUE(hasKv(metrics, "points_out", "2000")) << metrics;
+        EXPECT_NE(metrics.find("\"elapsed_ms\""), std::string::npos) << metrics;
+        EXPECT_NE(log.find("DSNet 解析移植"), std::string::npos) << log;
+        EXPECT_NE(log.find("层分布"), std::string::npos) << log;
+        EXPECT_EQ(log.find("回退"), std::string::npos) << log;
+        cleanStage = metricValue(metrics, "stage_mean");
+        cleanRho = metricValue(metrics, "rho_mean");
+        ASSERT_FALSE(std::isnan(cleanStage)) << metrics;
+        ASSERT_FALSE(std::isnan(cleanRho)) << metrics;
+        EXPECT_GE(cleanRho, 0.95) << "干净平面 ρ 应接近 1";
+        EXPECT_LE(cleanStage, 1.2) << "干净样本应路由到第 1 级（stage_mean≈1）";
+        const double drift = rmseTo(out.out_xyz, clean);
+        std::printf("[dsnet] clean rho=%.3f stage=%.2f drift=%.5f\n", cleanRho, cleanStage, drift);
+        EXPECT_LT(drift, 0.02) << "干净输入不应被明显改动";
+        e.denoise.freeOutput(&out);
+    }
+
+    // 2) 中度噪声：ρ 下降 → 路由层数上升，RMSE 对干净 GT 明显下降
+    const std::vector<float> noisyMid = makeNoisyGrid(0.12f, 20261231u);
+    double midStage = 0.0, midRho = 0.0;
+    {
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(runOnce(noisyMid, out, "{}"), PCDV_OK);
+        const double rmseIn = rmseTo(noisyMid.data(), clean);
+        const double rmseOut = rmseTo(out.out_xyz, clean);
+        const std::string metrics = jsonText(out.metrics_json);
+        midStage = metricValue(metrics, "stage_mean");
+        midRho = metricValue(metrics, "rho_mean");
+        ASSERT_FALSE(std::isnan(midStage)) << metrics;
+        std::printf("[dsnet] noisy(sigma=0.12) rho=%.3f stage=%.2f rmse %.4f -> %.4f (%.0f%%)\n",
+                    midRho, midStage, rmseIn, rmseOut, 100.0 * (1.0 - rmseOut / std::max(rmseIn, 1e-9)));
+        EXPECT_LT(midRho, cleanRho) << "噪声越大初始 ρ 越低";
+        EXPECT_LT(rmseOut, rmseIn) << "DSNet 应降低噪声";
+        e.denoise.freeOutput(&out);
+    }
+
+    // 3) 强噪声：路由应使用更多级（stage_mean > 1），降噪幅度更明显
+    const std::vector<float> noisyStrong = makeNoisyGrid(0.25f, 20261232u);
+    {
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(runOnce(noisyStrong, out, "{}"), PCDV_OK);
+        const double rmseIn = rmseTo(noisyStrong.data(), clean);
+        const double rmseOut = rmseTo(out.out_xyz, clean);
+        const std::string metrics = jsonText(out.metrics_json);
+        const std::string log = jsonText(out.log_text);
+        const double stage = metricValue(metrics, "stage_mean");
+        const double rho = metricValue(metrics, "rho_mean");
+        std::printf("[dsnet] noisy(sigma=0.25) rho=%.3f stage=%.2f rmse %.4f -> %.4f (%.0f%%)\n", rho, stage,
+                    rmseIn, rmseOut, 100.0 * (1.0 - rmseOut / std::max(rmseIn, 1e-9)));
+        EXPECT_LT(rho, midRho);
+        EXPECT_GT(stage, cleanStage + 0.3) << "强噪声应触发多级路由";
+        EXPECT_LE(stage, 4.01);
+        EXPECT_LT(rmseOut, rmseIn * 0.92) << "强噪声下 RMSE 应至少下降 8%";
+        // 输出仍为固定点数（补丁拼接不增删点），且 log 给出路由统计
+        EXPECT_EQ(out.out_count, kN);
+        EXPECT_NE(log.find("平均层数"), std::string::npos) << log;
+        e.denoise.freeOutput(&out);
+    }
+
+    // 4) 确定性：同输入同参数两次执行逐字节一致（固定 FPS 起点 + 无随机数）
+    {
+        PcdvAlgoOutput a{}, b{};
+        ASSERT_EQ(runOnce(noisyStrong, a, "{}"), PCDV_OK);
+        ASSERT_EQ(runOnce(noisyStrong, b, "{}"), PCDV_OK);
+        ASSERT_EQ(a.out_count, b.out_count);
+        EXPECT_EQ(std::memcmp(a.out_xyz, b.out_xyz, static_cast<size_t>(a.out_count) * 3 * sizeof(float)), 0);
+        e.denoise.freeOutput(&a);
+        e.denoise.freeOutput(&b);
+    }
+
+    // 5) 参数生效：缩小补丁/种子密度仍应成功且保持点数
+    {
+        PcdvAlgoOutput out{};
+        ASSERT_EQ(runOnce(clean, out, "{\"patch_size\":500,\"seed_k\":2,\"num_modules\":2}"), PCDV_OK);
+        EXPECT_EQ(out.out_count, kN);
+        const std::string log = jsonText(out.log_text);
+        EXPECT_NE(log.find("L1="), std::string::npos) << log;
+        EXPECT_NE(log.find("L3=0"), std::string::npos) << "num_modules=2 时不应有补丁路由到 L3/L4: " << log;
+        e.denoise.freeOutput(&out);
+    }
+
+    // 6) 取消令牌：分块边界返回 ABORTED
+    {
+        volatile int32_t cancel = 1;
+        PcdvAlgoOutput out{};
+        EXPECT_EQ(runOnce(noisyStrong, out, "{}", &cancel), PCDV_ERR_ABORTED);
         e.denoise.freeOutput(&out);
     }
 }

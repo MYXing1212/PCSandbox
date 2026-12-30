@@ -1,6 +1,6 @@
 # 模型仓库说明（PCDV / 鉴云 CloudSentry）
 
-本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。算法 id 白名单由 `ModelRegistry::validAlgoIds()` 锁定（现 18 个），manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
+本目录是 `ModelRegistry::scan()` 扫描的模型仓库。每个 algo_id 对应 `models/<algo_id>/<version>/model.json`；SOTA 模型另有 `model.onnx`。算法 id 白名单由 `ModelRegistry::validAlgoIds()` 锁定（现 21 个），manifest 采用 Draft-07 schema（`schema/model.schema.json`）。
 
 README 只描述当前仓库里真实存在的文件与已验证的事实。
 
@@ -10,6 +10,7 @@ README 只描述当前仓库里真实存在的文件与已验证的事实。
 |---|---|---|---|
 | denoise.dmrdenoise | ort | `model.onnx`（1.1 MB，已落地） | DMR-Denoise 官方 MIT 权重转 ONNX；固定 1024 点 patch，上层分块 |
 | denoise.sor | open3d | 不需要 | 统计离群点去除基线 |
+| denoise.dsnet | open3d | 不需要（解析移植） | **新**：DSNet「Routing on Demand」渐进路由去噪的 C++ 解析版（法向相似判别 ρ → 反向单调对数决策 → 多级 MLS-jet 投影 → 指数权补丁拼接），CPU 确定性；上游权重/许可未发布，按公开流程复现，详见 `docs/dsnet.md` |
 | register.geotrans-icp | ort | `model.onnx`（291 KB，已落地） | **新**：PointNet 刚体配准网络（合成数据训练）+ ICP 精配；替换原 GeoTransformer（其 CUDA 扩展无法导出可信 ONNX） |
 | register.icp | open3d | 不需要 | point-to-point ICP 基线 |
 | defect.pointnet2-seg | ort | `model.onnx`（62 KB，已落地） | **新**：PointNet 风格 6 类逐点语义分割（合成缺陷训练）；替换原 PointNet++ 13 类 S3DIS 权重（类别语义不符） |
@@ -39,6 +40,12 @@ README 只描述当前仓库里真实存在的文件与已验证的事实。
 - 转换：PyTorch 2.7.1 CPU 导出 ONNX opset17；EMD 自定义算子仅训练期使用，推理图不含。
 - 产物：`model.onnx`，SHA-256 `2a0a4820b53629999227de68c862441118af0bec27cfcb65e18d509dcde4cf0a`。
 - 校验：同输入 torch/ORT 最大绝对差 1.97e-6；固定 1024 点 patch（下采样数固化），上层按 1024 分块。
+
+### DSNet 渐进路由去噪（`denoise.dsnet`，解析移植）
+- 来源：方法参考 `github.com/cz-61/DSNet`（Routing on Demand: DSNet for Efficient Progressive Point Cloud Denoising）；上游仓库当前**未发布**噪声判别器/去噪模块权重与仓库许可，因此本项目未拷贝上游代码/权重，按公开流程与常量以 C++ 解析复现（`algorithms/pcdv_denoise/AlgoDsNet.cpp`），`model.json` 无权重文件。
+- 组成：单位球归一 → FPS 种子 KNN 补丁（`patch_size=1000`、`seed_k=5`）→ 法向相似判别 `ρ=mean exp(-θ⁴/0.003)` → `layer=round(L-(L-N_min)·log(γρ+1)/log(γ+1))`（L=4/N_min=1/γ=0.1）→ 层号 ℓ=4→1 逐级 MLS 二次曲面投影（邻域 `k_ℓ=16·1.5^(ℓ-1)`、迭代 ℓ 次、法向门控 + 色散阻尼保边）→ 每级后重算 ρ 并跳级 → 指数权补丁拼接。
+- 验证：`ProviderExecute.DenoiseDsNetRoutingDenoise`（合成网格：干净 → `stage_mean=1.00`、ρ=1.000、漂移 0.003；σ=0.12 → RMSE 0.1202→0.0640、47%；σ=0.25 → ρ=0.704、`stage_mean=2.00`、RMSE 0.2488→0.0785、68%；确定性逐字节一致；取消 ABORTED）；真实法兰管件 37 180 点（σ=0.1 → 表面 RMSE 0.1738→0.1619、σ=0.2 → 0.3473→0.3069、单次约 1.4 s）。
+- 产出指标：沿用去噪族 `chamfer / p2p_mse / point_ratio / elapsed_ms`，另附只读 `rho_mean`（初始 ρ 均值）与 `stage_mean`（平均执行层数）；`log_text` 给初始层直方图 `L1..L4` 与跨级跳过次数。
 
 ### 深度配准网络（替换 GeoTransformer）
 - 架构：PointNet 全局特征 → 6DoF MLP 回归；输入 `points[1,1024,3]`（前 512 source + 后 512 target），输出 `transform[1,7]`（四元数 w,x,y,z + 平移 tx,ty,tz）。

@@ -10,12 +10,14 @@
 #include "../algo_common/AlgoValidate.h"
 #include "../algo_common/AlgoModelScan.h"
 #include "AlgoDmr.h"
+#include "AlgoDsNet.h"
 #include "AlgoScoreDenoise.h"
 #include "AlgoSor.h"
 #include "AlgoUpsample.h"
 #include "DenoiseMetrics.h"
 
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -43,7 +45,12 @@ const char* kAlgorithmsJson = R"([
  {"id":"denoise.ror","name":"半径离群点剔除（ROR）","kind":"denoise","type":"classic",
   "description":"k 近邻距离超过 μ+kσ 的点判为离群并剔除","backend":"open3d","input_kinds":["pointcloud"],
   "needs_secondary":false,"param_schema_ref":"denoise.ror/v1","model_dir":"",
-  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]}
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","elapsed_ms"]},
+ {"id":"denoise.dsnet","name":"DSNet 渐进路由去噪","kind":"denoise","type":"classic",
+  "description":"DSNet（Routing on Demand）解析移植：法向相似判别 ρ → 反向单调对数决策路由 → 多级 MLS-jet 局部曲面投影 → 指数权补丁拼接（CPU 确定性，无外部权重）",
+  "backend":"open3d","input_kinds":["pointcloud"],
+  "needs_secondary":false,"param_schema_ref":"denoise.dsnet/v1","model_dir":"denoise.dsnet",
+  "metrics":["chamfer","p2p_mse","outlier_precision","outlier_recall","outlier_f1","point_ratio","rho_mean","stage_mean","elapsed_ms"]}
 ])";
 
 const char* kSchemaDmr = R"({"id":"denoise.dmrdenoise/v1","params":[
@@ -69,6 +76,15 @@ const char* kSchemaRor = R"({"id":"denoise.ror/v1","params":[
  {"key":"knn","type":"int","default":8,"min":3,"max":64,"label":"邻域点数"},
  {"key":"radius_mul","type":"double","default":2.0,"min":0.1,"max":5.0,"label":"半径倍数"},
  {"key":"chunk_points","type":"int","default":250000,"min":32768,"max":1000000,"label":"单块点数"}
+]})";
+const char* kSchemaDsNet = R"({"id":"denoise.dsnet/v1","params":[
+ {"key":"patch_size","type":"int","default":1000,"min":64,"max":8192,"label":"补丁点数 K"},
+ {"key":"seed_k","type":"int","default":5,"min":1,"max":40,"label":"种子密度系数"},
+ {"key":"num_modules","type":"int","default":4,"min":1,"max":4,"label":"最大路由层数 L"},
+ {"key":"min_depth","type":"int","default":1,"min":1,"max":4,"label":"最小处理深度"},
+ {"key":"gamma","type":"double","default":0.1,"min":0.01,"max":2.0,"label":"路由曲线 gamma"},
+ {"key":"stage_knn","type":"int","default":16,"min":8,"max":64,"label":"一级邻域点数"},
+ {"key":"kernel_sigma","type":"double","default":0.8,"min":0.3,"max":1.5,"label":"拟合核宽"}
 ]})";
 
 double paramNum(const char* json, const char* key, double def) {
@@ -99,6 +115,7 @@ const char* pcdv_param_schema(const char* algo_id) {
     if (std::strcmp(algo_id, "denoise.upsample") == 0) return kSchemaUpsample;
     if (std::strcmp(algo_id, "denoise.sor") == 0) return kSchemaSor;
     if (std::strcmp(algo_id, "denoise.ror") == 0) return kSchemaRor;
+    if (std::strcmp(algo_id, "denoise.dsnet") == 0) return kSchemaDsNet;
     return "";
 }
 
@@ -114,6 +131,8 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     // 经典基线 / 兜底走 CPU，深度学习走实际选中的后端与设备。
     std::string backend = "classic";
     std::string device = "cpu";
+    pcdv::algo::DsNetStats dsStats;
+    bool hasDsStats = false;
     const char* id = req->algorithm_id;
     if (std::strcmp(id, "denoise.sor") == 0) {
         st = pcdv::algo::runSor(req, *out,
@@ -156,6 +175,18 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
             if (!usedBe.empty()) backend = usedBe;
             if (!usedDev.empty()) device = usedDev;
         }
+    } else if (std::strcmp(id, "denoise.dsnet") == 0) {
+        // DSNet 解析移植（无外部权重，纯 CPU 确定性）：初始 ρ → 对数决策路由 → 多级 MLS-jet → 补丁拼接
+        pcdv::algo::DsNetParams dsp;
+        dsp.patchSize = static_cast<int>(paramNum(req->params_json, "patch_size", 1000));
+        dsp.seedK = static_cast<int>(paramNum(req->params_json, "seed_k", 5));
+        dsp.numModules = static_cast<int>(paramNum(req->params_json, "num_modules", 4));
+        dsp.minDepth = static_cast<int>(paramNum(req->params_json, "min_depth", 1));
+        dsp.gamma = paramNum(req->params_json, "gamma", 0.1);
+        dsp.stageKnn = static_cast<int>(paramNum(req->params_json, "stage_knn", 16));
+        dsp.kernelSigma = paramNum(req->params_json, "kernel_sigma", 0.8);
+        st = pcdv::algo::runDsNet(req, *out, dsp, &dsStats);
+        hasDsStats = (st == PCDV_OK);
     } else if (std::strcmp(id, "denoise.upsample") == 0) {
         const int factor = static_cast<int>(paramNum(req->params_json, "factor", 2));
         std::string usedBe, usedDev;
@@ -187,6 +218,27 @@ PcdvStatus pcdv_algo_execute(const PcdvAlgoRequest* req, PcdvAlgoOutput* out) {
     pcdv::algo::MetricEntry el;
     el.key = "elapsed_ms"; el.value = static_cast<double>(ms); el.unit = "ms"; el.higherIsBetter = false;
     auto all = metrics.entries;
+    if (hasDsStats) {
+        pcdv::algo::MetricEntry rho;
+        rho.key = "rho_mean";
+        rho.value = dsStats.rhoMean;
+        rho.unit = "ratio";
+        rho.higherIsBetter = true;
+        all.push_back(rho);
+        pcdv::algo::MetricEntry stg;
+        stg.key = "stage_mean";
+        stg.value = dsStats.stageMean;
+        stg.unit = "layer";
+        stg.higherIsBetter = false;
+        all.push_back(stg);
+        char logBuf[320];
+        std::snprintf(logBuf, sizeof(logBuf),
+                      "DSNet 解析移植：补丁=%d 层分布 L1=%d/L2=%d/L3=%d/L4=%d 平均层数=%.2f 平均rho=%.3f "
+                      "跨级跳过=%d 归一尺度=%.3f",
+                      dsStats.patches, dsStats.hist[1], dsStats.hist[2], dsStats.hist[3], dsStats.hist[4],
+                      dsStats.stageMean, dsStats.rhoMean, dsStats.skipped, dsStats.scale);
+        pcdv::algo::setCStr(out->log_text, std::string(logBuf));
+    }
     all.push_back(el);
     const std::string deviceJson =
         "{\"backend\":\"" + backend + "\",\"device\":\"" + device + "\"}";
@@ -208,8 +260,8 @@ void pcdv_algo_free_output(PcdvAlgoOutput* out) {
 PcdvStatus pcdv_provider_selftest(const char* model_dir, char* report, size_t cap) {
     if (!report || cap == 0) return PCDV_ERR_INVALID_ARG;
     pcdv::algo::ensureModelsScanned(model_dir);  // selftest 同样需先扫本 DLL 注册表
-    std::string text = "denoise provider: 5 algos (denoise.dmrdenoise, denoise.score-denoise, "
-                       "denoise.upsample, denoise.sor, denoise.ror)\n";
+    std::string text = "denoise provider: 6 algos (denoise.dmrdenoise, denoise.score-denoise, "
+                       "denoise.upsample, denoise.sor, denoise.ror, denoise.dsnet)\n";
     text += std::string("model_dir: ") + (model_dir ? model_dir : "(null)") + "\n";
     text += "ORT/LibTorch 依赖探测见 selftest 汇总；SOR/ROR/几何上采样基线 CPU 可用\n";
     if (text.size() >= cap) text.resize(cap - 1);

@@ -1,10 +1,11 @@
-# pcdv_denoise.dll — 去噪 Provider（DMR-Denoise + SOR 基线）
+# pcdv_denoise.dll — 去噪 Provider（DMR-Denoise + DSNet 解析移植 + SOR 基线）
 add_library(pcdv_denoise SHARED
     DenoiseProvider.cpp
     AlgoSor.cpp
     AlgoDmr.cpp
     AlgoScoreDenoise.cpp
     AlgoUpsample.cpp
+    AlgoDsNet.cpp
     DenoiseMetrics.cpp
     pcdv_denoise.def
 )

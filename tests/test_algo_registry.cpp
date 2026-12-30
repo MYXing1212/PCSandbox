@@ -37,7 +37,7 @@ const std::vector<Provider>& providers() {
     static const std::vector<Provider> kProviders = {
         {"pcdv_denoise.dll", "pcdv.denoise",
          {"denoise.dmrdenoise", "denoise.score-denoise", "denoise.upsample", "denoise.sor",
-          "denoise.ror"}},
+          "denoise.ror", "denoise.dsnet"}},
         {"pcdv_register.dll", "pcdv.register",
          {"register.geotrans-icp", "register.icp", "register.quality-eval"}},
         {"pcdv_defect.dll", "pcdv.defect",
@@ -118,7 +118,7 @@ TEST(AlgoRegistry, AllFourDllsHandshakeAndListAllAlgos) {
     }
 
     EXPECT_EQ(loaded, 4);
-    EXPECT_EQ(allIds.size(), 20u);  // 20 个 algo_id 统一导出（measure 新增 feature-extract / reverse-model）
+    EXPECT_EQ(allIds.size(), 21u);  // 21 个 algo_id 统一导出（v1.9 新增 denoise.dsnet：DSNet 渐进路由去噪解析移植）
 
     // 全部 id 全局唯一
     for (size_t i = 0; i < allIds.size(); ++i)

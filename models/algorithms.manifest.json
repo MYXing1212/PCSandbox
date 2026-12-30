@@ -1,7 +1,7 @@
 {
   "schema": "pcdv.algorithms/1",
   "note": "算法任务级清单（借鉴 CVAT 自动标注函数契约 / FiftyOne Operator 可发现插件）：只补 DLL 参数 schema 不提供的任务级字段（风险、算力、可用后端、输入槽位、验收指标族）。参数 schema 仍以 DLL pcdv_param_schema() 为唯一来源，CLI/UI/MCP/Agent 共用本清单。acceptance 只放规则不放数值阈值（阈值唯一来源是 model.json 的 metrics_def 与 DLL 回吐的 metrics_json，判定消费 MetricsContainer::pass 三态）；measure.primitive-seg 仅报告不参与验收（恒 no_acceptance）。",
-  "updated": "2026-12-23",
+  "updated": "2026-12-31",
   "hash": {
     "algorithm": "sha256",
     "full_point_limit": 2000000,
@@ -147,6 +147,34 @@
         "unknown_policy": "unknown"
       },
       "description": "半径离群点移除基线（半径邻域点数阈值，radius_mul 默认 2.0）"
+    },
+    {
+      "id": "denoise.dsnet",
+      "name": "DSNet 渐进路由去噪",
+      "kind": "denoise",
+      "type": "classic",
+      "risk": "write",
+      "cost": "cpu",
+      "backends": [
+        "ort",
+        "torch",
+        "trt",
+        "open3d"
+      ],
+      "inputs": [
+        "cloud"
+      ],
+      "needs_secondary": false,
+      "fallback": "",
+      "acceptance": {
+        "family": "denoise",
+        "required": [
+          "chamfer"
+        ],
+        "pass_flag_keys": [],
+        "unknown_policy": "unknown"
+      },
+      "description": "DSNet（Routing on Demand）解析移植：法向相似判别 ρ → 反向单调对数决策路由 → 多级 MLS-jet 局部曲面投影 → 指数权补丁拼接；CPU 确定性，无外部权重"
     },
     {
       "id": "register.geotrans-icp",

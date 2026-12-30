@@ -13,7 +13,7 @@ def build():
         f"{SLUG}-class", "去噪模块类图（pcdv_denoise.dll 与去噪页签）",
         classes=[
             dict(name="PcdvDenoisePlugin", stereotype="«module» pcdv_denoise.dll", attrs=[
-                "provider_id = \"pcdv.denoise\"", "kAlgorithmsJson（5 个算法描述）"],
+                "provider_id = \"pcdv.denoise\"", "kAlgorithmsJson（6 个算法描述）"],
                 methods=[
                     "+ pcdv_algo_abi_version() : uint32", "+ pcdv_provider_id() : const char*",
                     "+ pcdv_list_algorithms() : const char*", "+ pcdv_param_schema(algo_id)",
@@ -163,7 +163,7 @@ def build():
     )
 
     b = []
-    b.append(E.p("点云去噪模块由独立的 <code>pcdv_denoise.dll</code> 与 GUI 侧 <code>DenoisePageController</code> 组成，提供 5 个算法 id：3 个深度学习算法（DMR-Denoise、ScoreDenoise、PU-Net 上采样）与 2 个经典基线（SOR、ROR）。页签的固定工作流是「选择算法 → 指定输入 → 参数配置 → 执行 → 结果入右视口 → 与左视口原图并排对比 → 评估指标」。"))
+    b.append(E.p("点云去噪模块由独立的 <code>pcdv_denoise.dll</code> 与 GUI 侧 <code>DenoisePageController</code> 组成，提供 6 个算法 id：3 个深度学习算法（DMR-Denoise、ScoreDenoise、PU-Net 上采样）、2 个经典基线（SOR、ROR）与 1 个 SOTA 方法解析移植（DSNet 渐进路由去噪，法向相似判别 ρ + 反向单调对数决策路由 + 多级 MLS-jet 投影 + 补丁拼接，无外部权重）。页签的固定工作流是「选择算法 → 指定输入 → 参数配置 → 执行 → 结果入右视口 → 与左视口原图并排对比 → 评估指标」。"))
     b.append(E.h2(1, "设计目标与算法清单"))
     b.append(E.table(
         ["算法 id", "名称", "类型", "参数 schema（默认值）", "模型 / 回退", "指标"],
@@ -173,16 +173,18 @@ def build():
             ["<code>denoise.upsample</code>", "PU-Net 上采样 / 补全（深度学习）", "DL", "factor=2（2–8）；knn=6（3–16）；smoothing=0.3（0.0–1.0）", "无权重，回退几何细分上采样（factor、knn、smoothing）", "point_ratio, elapsed_ms"],
             ["<code>denoise.sor</code>", "统计离群点移除（SOR）", "经典", "knn=20（4–200）；std_mul=2.0（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
             ["<code>denoise.ror</code>", "半径离群点剔除（ROR）", "经典", "knn=8（3–64）；radius_mul=2.0（0.1–5）；chunk_points=250000", "纯 CPU，确定性", "chamfer, p2p_mse, point_ratio, elapsed_ms"],
+            ["<code>denoise.dsnet</code>", "DSNet 渐进路由去噪（解析移植）", "经典（SOTA 方法）", "patch_size=1000（64–8192）；seed_k=5（1–40）；num_modules=4（1–4）；min_depth=1（1–4）；gamma=0.1（0.01–2）；stage_knn=16（8–64）；kernel_sigma=0.8（0.3–1.5）", "无外部权重；CPU 确定性（法向相似 ρ → 反向单调对数决策 → 多级 MLS-jet 投影 → 指数权补丁拼接）", "chamfer, p2p_mse, point_ratio, rho_mean, stage_mean, elapsed_ms"],
         ],
     ))
     b.append(E.h2(2, "职责与源码地图"))
     b.append(E.table(
         ["文件", "职责"],
         [
-            ["<code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code>", "7 个 C ABI 导出；算法清单与 5 份参数 schema JSON；<code>pcdv_algo_execute</code> 分派与 DMR / ScoreDenoise / Upsample 的模型回退；汇总指标与 <code>log_text</code>"],
+            ["<code>algorithms/pcdv_denoise/DenoiseProvider.cpp</code>", "7 个 C ABI 导出；算法清单与 6 份参数 schema JSON；<code>pcdv_algo_execute</code> 分派与 DMR / ScoreDenoise / Upsample 的模型回退；汇总指标与 <code>log_text</code>"],
             ["<code>algorithms/pcdv_denoise/AlgoDmr.*</code>", "DMR-Denoise 推理：1024 点 patch、上层按 <code>chunk_points</code> 分块，返回实际 backend / device"],
             ["<code>algorithms/pcdv_denoise/AlgoScoreDenoise.* / AlgoUpsample.*</code>", "score 场去噪与学习型上采样入口；无权重时返回 <code>NO_MODEL</code> 触发 Provider 回退"],
             ["<code>algorithms/pcdv_denoise/AlgoSor.* / AlgoRor.*</code>", "SOR / ROR 经典基线，纯 CPU 确定性实现"],
+            ["<code>algorithms/pcdv_denoise/AlgoDsNet.*</code>", "DSNet 解析移植：单位球归一、FPS 补丁、法向相似 ρ、反向单调对数决策 Γ、多级 MLS-jet 投影（法向门控 + 色散保边）、指数权补丁拼接（详见 <code>docs/dsnet.md</code>）"],
             ["<code>algorithms/pcdv_denoise/DenoiseMetrics.*</code>", "统一去噪指标：chamfer、p2p_mse、point_ratio"],
             ["<code>app/DenoisePageController.*</code>", "去噪页签动作：<code>compare.denoise</code>（切 Split 并排）、<code>data.train.denoise</code>（选择训练集目录）、<code>data.noise.denoise</code>（对选中点云叠加高斯噪声 N(0,0.004²)，seed 20261206，命名「· 合成噪声」）"],
             ["<code>app/AlgorithmPageController.*</code>", "四方向共享基类：算法切换、schema 表单、输入校验、后台执行、结果入场景、指标展示、布局联动"],

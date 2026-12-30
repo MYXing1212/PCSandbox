@@ -1,0 +1,26 @@
+{
+  "algo_id": "denoise.dsnet",
+  "version": "1.0.0",
+  "backend": "open3d",
+  "input_schema": {
+    "input_kinds": ["pointcloud"],
+    "max_points": 250000,
+    "needs_secondary": false,
+    "notes": "DSNet 解析移植（AlgoDsNet.cpp，无外部权重）：内部单位球归一（bbox 中心 + 最大半径）→ FPS 种子 KNN 补丁 → 法向相似判别 ρ → 反向单调对数决策路由 → 多级 MLS-jet 局部曲面投影 → 指数权补丁拼接后反归一化；CPU 确定性，保留输入点数与顺序"
+  },
+  "metrics_def": [
+    { "key": "chamfer", "unit": "mm", "threshold": 50.0, "higher_is_better": false, "label": "Chamfer 距离" },
+    { "key": "p2p_mse", "unit": "mm", "higher_is_better": false, "label": "点到点 MSE" },
+    { "key": "point_ratio", "unit": "ratio", "higher_is_better": false, "label": "点数变化率" },
+    { "key": "rho_mean", "unit": "ratio", "higher_is_better": true, "report_only": true, "label": "初始法向相似 ρ 均值" },
+    { "key": "stage_mean", "unit": "layer", "higher_is_better": false, "report_only": true, "label": "平均执行层数" },
+    { "key": "elapsed_ms", "unit": "ms", "higher_is_better": false, "report_only": true, "label": "耗时" }
+  ],
+  "license": {
+    "spdx": "MIT",
+    "source": "本项目原创 C++ 解析移植（MIT）；方法与常量参考 DSNet: Routing on Demand（github.com/cz-61/DSNet），上游仓库权重与许可尚未发布，未拷贝其源码/权重",
+    "commercial_ok": true,
+    "attribution": "方法参考：DSNet — Routing on Demand: DSNet for Efficient Progressive Point Cloud Denoising"
+  },
+  "description": "DSNet 路由按需渐进点云去噪的解析版：法向相似噪声判别器 ρ（四次方角惩罚）+ 反向单调对数决策函数 Γ + 多级局部曲面（MLS jet）投影 + 指数权补丁拼接；上游 noise discriminator / denoiser 权重未公开，本实现不依赖权重"
+}
